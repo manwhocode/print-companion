@@ -1669,5 +1669,10 @@
   "s50aca356b0a70e97": "Windows: maak die sertifikaat oop → Installeer sertifikaat → Huidige gebruiker → Vertroude wortelsertifiseringsowerhede. Firefox: Instellings → Privaatheid en sekuriteit → Sertifikate → Bekyk sertifikate → Owerhede → Voer in. macOS: maak in Sleutelhangertoegang oop en stel SSL-vertroue in. Installeer slegs jou eie drukker se sertifikaat.",
   "s59715500df6a0e16": "Droging; die tydhouer tel af terwyl die kamer warm is. die hele sessie is tot 8 uur beperk, wagtyd ingesluit. Verhitting skakel af by die kamerdrempel, foute, verlies van sensors of diensontkoppeling. Hervat slegs handmatig nadat die kamer tot 3 °C onder die drempel afgekoel het. Droging hervat nie ná 'n herbegin nie. Om die venster te sluit, stop nie droging nie.",
   "sfbcb22ef31b2c1cc": "Bedtemperatuur, °C (30–100)",
-  "s64ff8e45d08f2ad0": "Bed 30–100°C, duur 1 min–8 h, kamerlimiet 25–60°C."
+  "s64ff8e45d08f2ad0": "Bed 30–100°C, duur 1 min–8 h, kamerlimiet 25–60°C.",
+  "se620046e7f969dd3": "Kry voorraad",
+  "s9c451096f9d9f4f5": "Filamentvoorraad",
+  "sf36adb4cf9282d9b": "Oorblywend, g",
+  "sf93c9defe6f7be42": "Totale filament: {p0} g",
+  "sf332f1c9b30a7858": "Kon nie filamentvoorraad laai nie."
 }

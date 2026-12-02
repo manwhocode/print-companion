@@ -55,6 +55,7 @@
         <div class="library-actions">
           <u1-filament-library ref="library" class="library-controls" @error-history="openErrorHistory('color', $event)" @calibration="openCalibration('color', $event)" @select="selectLibraryPreset" @write-tag="writeTag" @read-tag="readTag(null)" @entries="colors = $event" />
           <u1-spool-inventory ref="spools" class="library-controls" @error-history="openErrorHistory('spool', $event)" @calibration="openCalibration('spool', $event)" :colors="colors" :totals="usageTotals" @inventory="spoolInventory = $event" @write-tag="writeTag" @choose="selectLibraryPreset" />
+          <u1-filament-stock />
           <v-btn color="primary" @click="openCatalog">{{ $u1t("Каталог Snapmaker") }}</v-btn>
         </div>
       </div>
@@ -196,6 +197,7 @@ import QrScanner from '@/utils/reliableQrScanner'
 import U1FilamentLibrary, { type Entry } from '@/components/U1FilamentLibrary.vue'
 import U1Nfc from '@/components/U1Nfc.vue'
 import U1SpoolInventory, { remainingGrams } from '@/components/U1SpoolInventory.vue'
+import U1FilamentStock from '@/components/U1FilamentStock.vue'
 import U1SpoolUsage from '@/components/U1SpoolUsage.vue'
 import U1DataBackup from '@/components/U1DataBackup.vue'
 import U1Calibration from '@/components/U1Calibration.vue'
@@ -224,7 +226,7 @@ import { httpClientActions as http } from '@/api/httpClientActions'
 import { assertWritable, commands, materials, validatePreset, type FilamentPreset, type TaskConfig } from '@/utils/u1Filament'
 
 interface Status { print_stats: { state: string }; print_task_config: TaskConfig; extruder?: {pressure_advance?: number}; extruder1?: {pressure_advance?: number}; extruder2?: {pressure_advance?: number}; extruder3?: {pressure_advance?: number} }
-@Component({ components: { U1UpdateCheck, U1FavoriteModels, U1UpdateNotice, U1Support, U1AI, QrcodeVue, U1FilamentLibrary, U1Nfc, U1SpoolInventory, U1SpoolUsage, U1DataBackup, U1Calibration, U1CalibrationRunner, U1ProgramSettings, U1PrintProfiles, U1PrintErrors, U1Dryer, U1Maintenance, U1Scheduler, U1TimedPause, U1PrintPlayer, U1Recovery } })
+@Component({ components: { U1FilamentStock, U1UpdateCheck, U1FavoriteModels, U1UpdateNotice, U1Support, U1AI, QrcodeVue, U1FilamentLibrary, U1Nfc, U1SpoolInventory, U1SpoolUsage, U1DataBackup, U1Calibration, U1CalibrationRunner, U1ProgramSettings, U1PrintProfiles, U1PrintErrors, U1Dryer, U1Maintenance, U1Scheduler, U1TimedPause, U1PrintPlayer, U1Recovery } })
 export default class U1Filaments extends Vue {
   gptOpen = false
   gptVisited = false

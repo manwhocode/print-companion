@@ -1669,5 +1669,10 @@
   "s50aca356b0a70e97": "Windows: otwórz certyfikat → Zainstaluj certyfikat → Bieżący użytkownik → Zaufane główne urzędy certyfikacji. Firefox: Ustawienia → Prywatność i bezpieczeństwo → Certyfikaty → Wyświetl certyfikaty → Organy certyfikacji → Importuj. macOS: otwórz w Dostępie do pęku kluczy i ustaw zaufanie SSL. Instaluj wyłącznie certyfikat własnej drukarki.",
   "s59715500df6a0e16": "Suszenie; zegar odlicza, gdy komora jest ciepła. cała sesja jest ograniczona do 8 godzin, łącznie z oczekiwaniem. Grzanie wyłącza się po osiągnięciu progu komory, przy błędach, utracie czujnika lub połączenia z usługą. Wznawiaj ręcznie dopiero po ochłodzeniu komory do 3 °C poniżej progu. Suszenie nie wznawia się po restarcie. Zamknięcie okna nie zatrzymuje suszenia.",
   "sfbcb22ef31b2c1cc": "Temperatura stołu, °C (30–100)",
-  "s64ff8e45d08f2ad0": "Stół 30–100°C, czas 1 min–8 h, limit komory 25–60°C."
+  "s64ff8e45d08f2ad0": "Stół 30–100°C, czas 1 min–8 h, limit komory 25–60°C.",
+  "se620046e7f969dd3": "Pokaż pozostałości",
+  "s9c451096f9d9f4f5": "Zapas filamentu",
+  "sf36adb4cf9282d9b": "Pozostało, g",
+  "sf93c9defe6f7be42": "Łącznie filamentu: {p0} g",
+  "sf332f1c9b30a7858": "Nie udało się wczytać zapasu filamentu."
 }

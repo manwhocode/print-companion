@@ -1,3 +1,11 @@
+## Watch U1 Companion in action
+
+[![U1 Companion — Watch the full 18:37 demonstration on YouTube](docs/assets/u1-companion-video.jpg)](https://www.youtube.com/watch?v=a3_lz2_JgmM)
+
+**[▶ Watch the full 18:37 demonstration on YouTube](https://www.youtube.com/watch?v=a3_lz2_JgmM)**
+
+---
+
 <p align="center"><img src="docs/assets/u1-companion.png" width="144" height="144" alt="U1 Companion" /></p>
 
 **Public beta v0.1.1-beta.5.**

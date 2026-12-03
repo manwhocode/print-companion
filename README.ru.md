@@ -1,3 +1,5 @@
+**Независимый проект.** Print Companion (ранее U1 Companion, автор IVde / manwhocode) не связан с `zkasuran/u1-companion` — интеграцией Home Assistant и симулятором Klippy. **Print Companion работает прямо на Snapmaker U1: для основных функций не нужны отдельный сервер, мини-ПК, Raspberry Pi, хост Home Assistant или постоянно включённый компьютер. Покупать дополнительное оборудование не требуется.** Необязательные Alexa, Telegram и GPT используют соответствующие сервисы и аккаунты; открыть интерфейс можно с уже имеющегося телефона или браузера. Авторство и лицензии исходных компонентов Fluidd/Snapmaker сохранены.
+
 ## Посмотрите Print Companion в работе
 
 [![Print Companion — Смотреть полную демонстрацию на YouTube · 18:37](docs/assets/u1-companion-video.jpg)](https://www.youtube.com/watch?v=a3_lz2_JgmM)

@@ -15,9 +15,9 @@
           <p v-if="ready" class="mt-3">{{ $u1t('Всего филамента: {p0} г', { p0: grams(total) }) }}</p>
           <v-simple-table v-if="ready" class="stock-table">
             <thead><tr>
-              <th>{{ $u1t('Цвет') }} / HEX</th><th>{{ $u1t('Катушка') }}</th>
-              <th>{{ $u1t('Производитель') }}</th><th>{{ $u1t('Материал') }}</th>
-              <th class="text-right">{{ $u1t('Остаток, г') }}</th><th>{{ $u1t('Головка') }}</th>
+              <th v-for="column in columns" :key="column.key" :class="column.key === 'remaining' ? 'text-right' : ''" :aria-sort="sortKey === column.key ? (sortDescending ? 'descending' : 'ascending') : 'none'">
+                <button type="button" class="stock-sort" @click="sortBy(column.key)">{{ column.label }} <span aria-hidden="true">{{ sortKey === column.key ? (sortDescending ? '▼' : '▲') : '↕' }}</span></button>
+              </th>
             </tr></thead>
             <tbody>
               <tr v-for="row in rows" :key="row.id">
@@ -42,6 +42,7 @@ import i18n, { u1t } from '@/plugins/i18n'
 import { readU1Item } from '@/utils/u1DataClient'
 import { remainingGrams, type Spool } from '@/components/U1SpoolInventory.vue'
 
+type StockSortKey = 'hex' | 'name' | 'manufacturer' | 'material' | 'remaining' | 'heads'
 interface StockInventory { spools: Spool[]; heads: (string | null)[] }
 
 @Component
@@ -51,6 +52,21 @@ export default class U1FilamentStock extends Vue {
   ready = false
   error = ''
   search = ''
+  sortKey: StockSortKey = 'manufacturer'
+  sortDescending = false
+
+  get columns () {
+    return [
+      { key: 'hex', label: u1t('Цвет') + ' / HEX' }, { key: 'name', label: u1t('Катушка') },
+      { key: 'manufacturer', label: u1t('Производитель') }, { key: 'material', label: u1t('Материал') },
+      { key: 'remaining', label: u1t('Остаток, г') }, { key: 'heads', label: u1t('Головка') }
+    ] as { key: StockSortKey; label: string }[]
+  }
+
+  sortBy (key: StockSortKey) {
+    this.sortDescending = this.sortKey === key ? !this.sortDescending : false
+    this.sortKey = key
+  }
   inventory: StockInventory = { spools: [], heads: [] }
   totals: Record<string, number> = {}
 
@@ -65,7 +81,13 @@ export default class U1FilamentStock extends Vue {
       ...spool,
       remaining: remainingGrams(spool, this.totals),
       heads: this.inventory.heads.flatMap((id, index) => id === spool.id ? [index + 1] : []).join(', ')
-    })).sort((a, b) => [a.manufacturer, a.material, a.name].join(' ').localeCompare([b.manufacturer, b.material, b.name].join(' '), i18n.locale))
+    })).sort((a, b) => {
+      const key = this.sortKey
+      const comparison = key === 'remaining' ? a.remaining - b.remaining
+        : key === 'heads' ? (Number(a.heads.split(',')[0]) || 99) - (Number(b.heads.split(',')[0]) || 99)
+          : String(a[key] || '').localeCompare(String(b[key] || ''), i18n.locale, { numeric: true, sensitivity: 'base' })
+      return (comparison || a.name.localeCompare(b.name, i18n.locale) || a.id.localeCompare(b.id)) * (this.sortDescending ? -1 : 1)
+    })
   }
 
   get total () { return this.rows.reduce((sum, row) => sum + row.remaining, 0) }
@@ -98,6 +120,10 @@ export default class U1FilamentStock extends Vue {
 
 <style scoped>
 .stock-launcher { display: contents }
+.stock-launcher > .v-btn { grid-column: 1 / -1; justify-self: start }
+.stock-sort { width: 100%; text-align: inherit; color: inherit; font: inherit; font-weight: inherit; padding: 12px 0; cursor: pointer }
+.stock-sort:focus-visible { outline: 2px solid currentColor; outline-offset: 3px }
+.stock-sort span { margin-inline-start: 4px }
 .stock-tools { display: flex; align-items: center; gap: 12px }
 .stock-tools .v-input { min-width: 0 }
 .stock-table { overflow-x: auto }

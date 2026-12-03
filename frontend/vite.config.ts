@@ -8,9 +8,11 @@ import content from '@originjs/vite-plugin-content'
 import monacoEditorEsmPlugin from 'vite-plugin-monaco-editor-esm'
 import checker from 'vite-plugin-checker'
 import version from './vite.config.inject-version'
+import securityPatches from './build/securityPatches'
 
 export default defineConfig({
   plugins: [
+    securityPatches(),
     VitePWA({
       srcDir: 'src',
       filename: 'sw.ts',
@@ -28,8 +30,8 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 4 * 1024 ** 2
       },
       manifest: {
-        name: 'U1 Companion',
-        short_name: 'U1 Companion',
+        name: 'Print Companion',
+        short_name: 'Print Companion',
         description: 'Filaments, printing and maintenance for Snapmaker U1',
         theme_color: '#2196F3',
         background_color: '#000000',
@@ -137,7 +139,7 @@ export default defineConfig({
   base: './',
 
   server: {
-    host: '0.0.0.0',
+    host: '127.0.0.1',
     port: 8080
   }
 })

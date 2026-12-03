@@ -2,11 +2,12 @@
 const crypto = require('node:crypto')
 const hash = value => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const phrases = {
+  bedCalibrationStarted: 'Bed calibration has started.', bedCalibrationCompleted: 'Bed calibration is complete.', bedCalibrationStopped: 'Bed calibration has stopped. Please check the printer.',
   started: 'Your print has started.', calibrationStarted: 'Filament calibration has started.', calibrationCompleted: 'Filament calibration is complete.', calibrationStopped: 'Filament calibration has stopped. Please check the printer.',
   finished: 'Your print has finished.', stopped: 'Your print has stopped.', paused: 'Your print is paused.', resumed: 'Your print has resumed.',
   error: 'Your printer reported an error. Please check the printer.', repeat: 'Your printer still needs attention. The error has not been cleared.', recovered: 'The printer error has cleared.',
   shortage: 'A filament spool may run out in about thirty minutes. Please check the printer.',
-  maintenance: 'Your printer requires maintenance.', bed: 'Bed calibration is recommended.', companionUpdate: 'A new U1 Companion update is available.',
+  maintenance: 'Your printer requires maintenance.', bed: 'Bed calibration is recommended.', companionUpdate: 'A new Print Companion update is available.',
   dryerDone: 'Filament drying is complete.', dryerPaused: 'Filament drying has paused and bed heating has been turned off.',
   scheduleFailed: 'Your scheduled print could not start. Please check the printer.'
 }
@@ -31,6 +32,7 @@ function reduce (old, snapshot, now) {
       if (calibration.state === 'completed') kind = 'calibrationCompleted'
       if (['stopped','failed','interrupted'].includes(calibration.state)) kind = 'calibrationStopped'
     }
+    if (kind && calibration.kind === 'bed') kind = 'bed' + kind[0].toUpperCase() + kind.slice(1)
     const key = kind + ':' + calibration.id
     if (kind && !state.once[key]) { state.once[key] = now; add(kind, calibration.id) }
   }
@@ -85,4 +87,11 @@ function activeErrors (snapshot) {
   if (!faults.size && snapshot.print?.state === 'error') faults.set('print-error',{ message:snapshot.print.message || 'Print error' })
   return [...faults.values()]
 }
-module.exports = { phrases, reduce, hash, activeErrors }
+// Keep one identity for an expired session across bridge restarts and polling.
+// A successful connection ends the episode; its next expiration gets a new ID.
+function sessionIssue (current, phase, makeId = crypto.randomUUID) {
+  if (phase === 'connected') return null
+  if (phase === 'login_required' && !current?.id) return { id: makeId() }
+  return current
+}
+module.exports = { phrases, reduce, hash, activeErrors, sessionIssue }

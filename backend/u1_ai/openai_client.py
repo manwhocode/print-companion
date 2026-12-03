@@ -74,7 +74,7 @@ class ChatGPTClient(OpenAIClient):
 
     def response(self, settings, items, tools):
         payload={'model':settings['model'],'input':items,'store':False,'stream':True,
-                 'tools':[{'type':'namespace','name':'u1','description':'U1 Companion tools','tools':tools}],
+                 'tools':[{'type':'namespace','name':'u1','description':'Print Companion tools','tools':tools}],
                  'parallel_tool_calls':False,'include':['reasoning.encrypted_content']}
         req=urllib.request.Request('https://api.openai.com/v1/responses',data=json.dumps(payload).encode(),headers={'Authorization':'Bearer '+self.key,'Content-Type':'application/json'})
         try:

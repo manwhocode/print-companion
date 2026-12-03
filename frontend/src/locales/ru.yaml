@@ -477,7 +477,7 @@ app:
       gcode_preview: Предпросмотр G-кода
       history: История печати
       home: Панель управления
-      u1_filaments: U1 Companion
+      u1_filaments: Print Companion
       jobs: Задания
       job_queue: Очередь заданий
       limits: Ограничения принтера

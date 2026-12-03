@@ -122,6 +122,7 @@ declare module 'vue' {
     VMenu: typeof import('vuetify/lib')['VMenu']
     VNavigationDrawer: typeof import('vuetify/lib')['VNavigationDrawer']
     VOverlay: typeof import('vuetify/lib')['VOverlay']
+    VPagination: typeof import('vuetify/lib')['VPagination']
     VProgressCircular: typeof import('vuetify/lib')['VProgressCircular']
     VProgressLinear: typeof import('vuetify/lib')['VProgressLinear']
     VRadio: typeof import('vuetify/lib')['VRadio']

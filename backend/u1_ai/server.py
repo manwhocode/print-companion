@@ -33,7 +33,7 @@ class Application:
     def authenticate(self, headers):
         token = headers.get('X-U1-AI-Session', '')
         if not re.fullmatch(r'[0-9a-f]{64}', token):
-            raise PermissionError('Откройте AI Assistant через U1 Companion.')
+            raise PermissionError('Откройте AI Assistant через Print Companion.')
         owner = hashlib.sha256(token.encode()).hexdigest()
         session = read(self.root / 'sessions' / (owner + '.json'))
         origin = headers.get('X-U1-Origin', '')
@@ -155,6 +155,14 @@ def handler(app):
             try:
                 if method == 'GET' and self.path == '/health':
                     self.send_json(200, {'service': 'u1-companion-ai', 'version': 1})
+                    return
+                if method == 'POST' and self.path == '/u1-telegram/ai':
+                    length = int(self.headers.get('Content-Length', '-1'))
+                    if not 0 < length <= 32768 or self.headers.get_content_type() != 'application/json': raise ValueError('Invalid Telegram GPT request')
+                    data = json.loads(self.rfile.read(length))
+                    if not isinstance(data, dict): raise ValueError('Invalid Telegram GPT request')
+                    from u1_telegram_ai import handle_request
+                    self.send_json(200, {'ok': True, 'value': handle_request(app, self.headers, data)})
                     return
                 if method == 'POST' and self.path == '/u1-alexa/skill':
                     length=int(self.headers.get('Content-Length','-1'))

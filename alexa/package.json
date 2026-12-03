@@ -1,1 +1,17 @@
-{"name":"u1-alexa-bridge","version":"0.1.0","private":true,"dependencies":{"alexa-remote2":"8.1.1"}}
+{
+  "name": "u1-alexa-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "alexa-remote2": "8.1.1"
+  },
+  "overrides": {
+    "ws": "8.23.1",
+    "http-proxy-middleware": "2.0.12",
+    "cookie": "0.7.2"
+  },
+  "scripts": {
+    "postinstall": "node prepare-runtime.cjs",
+    "test": "node --test *.test.cjs"
+  }
+}

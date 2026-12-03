@@ -1,4 +1,4 @@
-<template><v-alert v-if="info?.updateAvailable" dense type="info" class="mt-2 mb-1">{{ $u1t('Доступна новая версия') }}: U1 Companion {{ info.latest }}</v-alert></template>
+<template><v-alert v-if="info?.updateAvailable" dense type="info" class="mt-2 mb-1">{{ $u1t('Доступна новая версия') }}: Print Companion {{ info.latest }}</v-alert></template>
 <script lang="ts">
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'

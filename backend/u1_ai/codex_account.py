@@ -7,9 +7,19 @@ from .control_plans import EXTRA
 from .gateway import READS
 ACTIONS = ('start_print', 'pause_print', 'resume_print', 'cancel_print') + tuple(EXTRA)
 
+def parameter_properties():
+ props={}
+ for fields in EXTRA.values():
+  for key,value in fields.items():
+   if key=='filename':continue
+   item={**value,'type':[value['type'],'null']}
+   if 'enum' in item:item['enum']=[*item['enum'],None]
+   props[key]=item
+ return props
+
 def plan_schema(control):
  return {'type':'object','additionalProperties':False,'required':['answer','action','filename','parameters','readTools'],
-         'properties':{'readTools':{'type':'array','items':{'type':'string','enum':sorted(READS)},'maxItems':6},'answer':{'type':'string'},'action':{'type':'string','enum':['none']+list(ACTIONS) if control else ['none']},'filename':{'type':['string','null']},'parameters':{'type':'object','additionalProperties':False,'required':['minutes','layers','fan','percent'],'properties':{'minutes':{'type':['number','null']},'layers':{'type':['string','null']},'fan':{'type':['string','null']},'percent':{'type':['integer','null']}}}}}
+         'properties':{'readTools':{'type':'array','items':{'type':'string','enum':sorted(READS)},'maxItems':6},'answer':{'type':'string'},'action':{'type':'string','enum':['none']+list(ACTIONS) if control else ['none']},'filename':{'type':['string','null']},'parameters':{'type':'object','additionalProperties':False,'required':list(parameter_properties()),'properties':parameter_properties()}}}
 
 def parse_plan(text,control):
  try:value=json.loads(text)
@@ -23,7 +33,7 @@ def parse_plan(text,control):
  if action=='start_print' and (not isinstance(filename,str) or not filename or len(filename)>512):raise OpenAIError('Укажите точное имя G-code для запуска.')
  if action not in ('start_print','schedule_print') and filename is not None:raise OpenAIError('Неизвестные параметры действия Codex.')
  params=value.get('parameters') or {}
- if not isinstance(params,dict) or set(params)-{'minutes','layers','fan','percent'}:raise OpenAIError('Некорректные параметры.')
+ if not isinstance(params,dict) or set(params)-set(parameter_properties()):raise OpenAIError('Некорректные параметры.')
  args={k:v for k,v in params.items() if v is not None}
  if filename is not None:args['filename']=filename
  if action in EXTRA and set(args)!=set(EXTRA[action]):raise OpenAIError('Уточните параметры действия.')
@@ -59,7 +69,7 @@ request_permissions_tool = false
    self.proc=subprocess.Popen(['/userdata/u1-addons/codex-runtime/codex','app-server','--stdio'],cwd=work,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,bufsize=1)
    threading.Thread(target=self.read_errors,args=(self.proc,),daemon=True).start()
    threading.Thread(target=self.reader,args=(self.proc,),daemon=True).start()
-   self.rpc('initialize',{'clientInfo':{'name':'u1_companion','title':'U1 Companion','version':'1'},'capabilities':{'experimentalApi':True}})
+   self.rpc('initialize',{'clientInfo':{'name':'u1_companion','title':'Print Companion','version':'1'},'capabilities':{'experimentalApi':True}})
    self.send({'method':'initialized','params':{}})
    effective=self.rpc('config/read',{'includeLayers':False}).get('config',{}).get('features',{})
    if effective.get('shell_tool') is not False or effective.get('apps') is not False or effective.get('plugins') is not False:
@@ -87,7 +97,7 @@ request_permissions_tool = false
       except Exception as e:
        self.last_tool={**getattr(self,'last_tool',{}),'success':False,'errorType':type(e).__name__}
        self.send({'id':m['id'],'result':{'contentItems':[{'type':'inputText','text':'Tool denied or unavailable'}],'success':False}})
-     else:self.send({'id':m['id'],'error':{'code':-32601,'message':'U1 Companion denies this host action'}})
+     else:self.send({'id':m['id'],'error':{'code':-32601,'message':'Print Companion denies this host action'}})
     elif 'id' in m:
      p=self.pending.get(str(m['id']))
      if p:p.put(m)

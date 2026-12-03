@@ -6,7 +6,7 @@ repo=Path(__file__).resolve().parent.parent
 p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);a=p.parse_args();a.output=a.output.resolve();a.output.mkdir(parents=True,exist_ok=True)
 work=a.output/'work';work.mkdir(exist_ok=True)
 notices=work/'THIRD-PARTY-NOTICES.txt'
-parts=['U1 Companion Windows launcher: GPL-3.0. Source: https://github.com/manwhocode/u1-companion\n']
+parts=['Print Companion Windows launcher: GPL-3.0. Source: https://github.com/manwhocode/print-companion\n']
 python_license=Path(sys.base_prefix)/'LICENSE.txt'
 if python_license.is_file():parts.append('\n=== Python runtime license ===\n'+python_license.read_text(encoding='utf-8'))
 for package in ['paramiko','cryptography','bcrypt','PyNaCl','cffi','pycparser','packaging','pyinstaller']:

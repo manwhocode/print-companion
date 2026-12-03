@@ -20,23 +20,29 @@ import urllib.request
 import urllib.error
 
 VERSION = 'v0.1.1-beta.6'
-RELEASE = 'https://github.com/manwhocode/u1-companion/releases/download/' + VERSION
+RELEASE = 'https://github.com/manwhocode/print-companion/releases/download/' + VERSION
 CORE = '/home/lava/u1-addons/filament-ui'
+ROOT_CORE = '/usr/lib/print-companion'
+ROOT_HELPERS = {'u1-boot-start.py', 'u1-ai-bounded-launch.py', 'u1-remote-launch.py', 'u1-alexa-bounded-launch.py'}
 UI = '/home/lava/fluidd/u1-filaments-ui'
 DATA = '/userdata/u1-addons'
 PRINTER = '/oem/printer_data/config/printer.cfg'
 SERVICES = ['S98u1-spool-accounting', 'S97u1-ai', 'S96u1-remote', 'S99u1-alexa-bridge']
 BOOT_TARGET = '/etc/init.d/S99input-event-daemon'
-BOOT_BEGIN = '# BEGIN U1 COMPANION LATE START\n'
-BOOT_END = '# END U1 COMPANION LATE START\n'
-BOOT_BLOCK = (BOOT_BEGIN + 'if [ "$1" = start ] && [ -f /home/lava/u1-addons/filament-ui/u1-boot-start.py ]; then\n'
+BOOT_BEGIN = '# BEGIN PRINT COMPANION LATE START\n'
+BOOT_END = '# END PRINT COMPANION LATE START\n'
+LEGACY_BOOT_BLOCK = (BOOT_BEGIN + 'if [ "$1" = start ] && [ -f /home/lava/u1-addons/filament-ui/u1-boot-start.py ]; then\n'
               '    /usr/bin/python3 /home/lava/u1-addons/filament-ui/u1-boot-start.py >> /run/u1-companion-boot.log 2>&1 &\n'
+              'fi\n' + BOOT_END)
+BOOT_BLOCK = (BOOT_BEGIN + 'if [ "$1" = start ] && [ -f '+ROOT_CORE+'/u1-boot-start.py ]; then\n'
+              '    /usr/bin/python3 -I '+ROOT_CORE+'/u1-boot-start.py >> /run/u1-companion-boot.log 2>&1 &\n'
               'fi\n' + BOOT_END)
 STATUS_REQUESTS = {'voice_state','companion_info','models_state','print_player_state','maintenance_state','night_state','alexa_state','dryer_state','dryer_profiles',
                    'magnet_state','recovery_state','timed_pause_state','schedule_state','calibration_run_state','feeder_state'}
 MODULES = {'u1_filament_profiles': ('u1-filament-profiles.cfg', '[u1_filament_profiles]\n'),
            'u1_dryer': ('u1-dryer.cfg', '[u1_dryer]\nchamber_sensor: cavity\n'),
-           'u1_magnet_pause': ('u1-magnet-pauses.cfg', '[u1_magnet_pause]\n')}
+           'u1_magnet_pause': ('u1-magnet-pauses.cfg', '[u1_magnet_pause]\n'),
+           'u1_camera_hook': ('u1-camera-hook.cfg', '[u1_camera_hook]\n')}
 NATIVE = {'/home/lava/printer_data/config/fluidd.cfg': 'ede05f50709c808e0775498f62e9c44a758f33c1f4684f51fb3cf0d87cb2b46e',
           '/home/lava/klipper/klippy/extras/virtual_sdcard.py': '38e769f078ee637c3393008e8d0dbb87dc4261ea1f1cd6ae9061fdb23673dc1e'}
 
@@ -44,9 +50,10 @@ NATIVE = {'/home/lava/printer_data/config/fluidd.cfg': 'ede05f50709c808e0775498f
 def without_hook(raw):
     text = raw.decode('utf-8')
     if BOOT_BEGIN not in text and BOOT_END not in text: return raw
-    if text.count(BOOT_BEGIN)!=1 or text.count(BOOT_END)!=1 or text.count(BOOT_BLOCK)!=1:
+    blocks = [block for block in (BOOT_BLOCK, LEGACY_BOOT_BLOCK) if text.count(block)==1]
+    if text.count(BOOT_BEGIN)!=1 or text.count(BOOT_END)!=1 or len(blocks)!=1:
         raise ValueError('Modified or ambiguous Companion boot hook')
-    return text.replace(BOOT_BLOCK,'',1).encode('utf-8')
+    return text.replace(blocks[0],'',1).encode('utf-8')
 
 
 def with_hook(raw):
@@ -73,6 +80,24 @@ def no_links(path):
     for part in (path, *path.parents):
         if part.is_symlink(): raise ValueError('Unexpected symlink: ' + str(part))
     return path
+
+
+def trusted_root_path(path, root=Path('/')):
+    """Every existing ancestor must prevent unprivileged replacement, not just the file."""
+    path = no_links(path)
+    root = Path(root).absolute()
+    if path != root and root not in path.parents: raise ValueError('Invalid trusted root path')
+    for part in (path, *path.parents):
+        if part.exists():
+            state = part.stat()
+            if os.name == 'posix' and not root_owned(state):
+                raise ValueError('Root helper path is writable or not root-owned: '+str(part))
+        if part == root: break
+    return path
+
+
+def root_owned(state):
+    return state.st_uid == 0 and not state.st_mode & 0o022
 
 
 class HTTPSRedirect(urllib.request.HTTPRedirectHandler):
@@ -144,7 +169,7 @@ def include(raw, name):
         # Preserve the previously installed owned include, never append duplicates.
         if text.count('[include ' + filename + ']') != 1: raise ValueError('Ambiguous include: ' + filename)
         return raw
-    block = '# BEGIN U1 COMPANION ' + name + '\n[include ' + filename + ']\n# END U1 COMPANION ' + name + '\n'
+    block = '# BEGIN PRINT COMPANION ' + name + '\n[include ' + filename + ']\n# END PRINT COMPANION ' + name + '\n'
     marker = '#*# <---------------------- SAVE_CONFIG ---------------------->'
     return (text.replace(marker, block + '\n' + marker, 1) if marker in text else text.rstrip() + '\n\n' + block).encode()
 
@@ -175,6 +200,9 @@ class Transaction:
 
     def write(self, name, data=b'', mode=0o644, owner=None, link=None, source=None):
         path = self.target(name)
+        if name == ROOT_CORE or name.startswith(ROOT_CORE+'/'):
+            trusted_root_path(path, self.root)
+            if link is not None or owner != (0,0) or mode & 0o022: raise ValueError('Unsafe root helper permissions')
         before = self.state(path)
         after_hash = sha(source) if source else hashlib.sha256(data).hexdigest()
         self.owned[name] = {'link':link} if link is not None else {'hash':after_hash}
@@ -208,7 +236,7 @@ class Transaction:
     @staticmethod
     def program_directory(name):
         return any(name == base or name.startswith(base + '/') for base in
-                   (CORE, UI, DATA+'/alexa-bridge', DATA+'/codex-runtime', DATA+'/remote-access'))
+                   (CORE, ROOT_CORE, UI, DATA+'/alexa-bridge', DATA+'/codex-runtime', DATA+'/remote-access'))
 
     def prepare_parents(self, parent):
         # umask 077 protects downloads and secrets, but lava must traverse public code.
@@ -306,7 +334,7 @@ class Installer:
             if path.exists() and json.loads(path.read_text()).get('state') in states: raise ValueError('Finish/cancel active ' + folder)
         night = self.p(DATA + '/filament-ui-data/night-mode/state.json')
         if night.exists() and (json.loads(night.read_text()).get('mode') != 'off' or json.loads(night.read_text()).get('saved')): raise ValueError('Turn night mode off first')
-        if any(sha(self.p(path)) != digest for path, digest in NATIVE.items()): raise ValueError('This firmware version has not been checked for full U1 Companion compatibility; no installation was performed')
+        if any(sha(self.p(path)) != digest for path, digest in NATIVE.items()): raise ValueError('This firmware version has not been checked for full Print Companion compatibility; no installation was performed')
         try: pending = self.api('/server/database/item?namespace=u1_addon_requests')['value']
         except urllib.error.HTTPError as error:
             if error.code != 404: raise
@@ -322,6 +350,7 @@ class Installer:
         return status
 
     def layout_check(self):
+        trusted_root_path(self.p(ROOT_CORE), self.root)
         boot = self.p(BOOT_TARGET)
         no_links(boot)
         with_hook(boot.read_bytes())
@@ -399,7 +428,7 @@ class Installer:
         sys.path.insert(0,str(package/'backend'))
         self.preflight(); user = pwd.getpwnam('lava'); owner = (user.pw_uid,user.pw_gid)
         self.layout_check()
-        if not (package/'backend/u1-boot-start.py').is_file(): raise ValueError('Release is missing the Companion boot starter')
+        if any(not (package/'backend'/name).is_file() for name in ROOT_HELPERS): raise ValueError('Release is missing a root helper')
         registry=self.p(CORE+'/managed-install.json')
         prior=json.loads(registry.read_text()) if registry.exists() else {'version':1,'files':{}}
         if prior.get('version')!=1 or not isinstance(prior.get('files'),dict):raise ValueError('Unknown installation registry')
@@ -417,7 +446,8 @@ class Installer:
             for p in package.rglob('*'):
                 if not p.is_file(): continue
                 rel = p.relative_to(package).as_posix()
-                if rel.startswith('backend/') and (p.suffix in ('.py','.ps1','.cjs') or rel=='backend/u1_voice_messages.json'): target = CORE + '/' + rel[len('backend/'):]
+                if rel.startswith('backend/') and p.name in ROOT_HELPERS: target = ROOT_CORE + '/' + p.name
+                elif rel.startswith('backend/') and (p.suffix in ('.py','.ps1','.cjs') or rel in ('backend/u1_voice_messages.json','backend/u1_telegram_control_messages.json')): target = CORE + '/' + rel[len('backend/'):]
                 elif rel.startswith('ui/'): target = UI + '/' + rel[len('ui/'):]
                 elif rel.startswith('remote/') and p.name != 'nginx-template.conf': target = CORE + '/' + p.name
                 elif rel.startswith('licenses/'): target = CORE + '/' + rel
@@ -431,7 +461,7 @@ class Installer:
                 else: continue
                 tx.write(target, mode=0o755 if rel.startswith('services/') else 0o644, owner=(0,0), source=p)
             # Root service control is also shipped beside the standalone installer.
-            tx.write(CORE+'/u1-service-stop.py',mode=0o644,owner=(0,0),source=Path(__file__).with_name('u1-service-stop.py'))
+            tx.write(ROOT_CORE+'/u1-service-stop.py',mode=0o644,owner=(0,0),source=Path(__file__).with_name('u1-service-stop.py'))
             boot = self.p(BOOT_TARGET); stat = boot.stat()
             tx.write(BOOT_TARGET,with_hook(boot.read_bytes()),stat.st_mode&0o777,(stat.st_uid,stat.st_gid))
             for name in ['filament-ui-data','ai-private','remote-private','alexa-private']:
@@ -446,12 +476,18 @@ class Installer:
             if not re.fullmatch('[0-9a-f]{64}',control): raise ValueError('Invalid existing remote control key')
             config = self.p(DATA + '/remote-private/config.json')
             if not config.exists(): tx.write(DATA + '/remote-private/config.json',b'{"authMode":"code","enabled":false}',0o600,owner)
-            gateway = (package/'remote/nginx-template.conf').read_text().replace('__CONTROL_KEY__',control)
+            transport_path = DATA+'/filament-ui-data/camera/transport.key'
+            transport_file = self.p(transport_path)
+            no_links(transport_file)
+            if not transport_file.exists(): tx.write(transport_path,secrets.token_hex(32).encode(),0o600,owner)
+            transport = transport_file.read_text().strip()
+            if not re.fullmatch('[0-9a-f]{64}',transport): raise ValueError('Invalid camera transport key')
+            gateway = (package/'remote/nginx-template.conf').read_text().replace('__CONTROL_KEY__',control).replace('__CAMERA_TRANSPORT_KEY__',transport)
             tx.write('/etc/nginx/sites-enabled/u1-companion-remote',gateway.encode(),0o600)
             for name in MODULES:
                 filename, contents = MODULES[name]; path = '/oem/printer_data/config/' + filename
                 if self.p(path).exists() and [line.strip() for line in self.p(path).read_text().splitlines() if line.strip() and not line.lstrip().startswith('#')] != contents.strip().splitlines(): raise ValueError('Modified include file: ' + filename)
-                tx.write(path,('# U1 Companion\n'+contents).encode())
+                tx.write(path,('# Print Companion\n'+contents).encode())
                 link = '/home/lava/klipper/klippy/extras/' + name + '.py'
                 if self.p(link).exists() or self.p(link).is_symlink():
                     if not self.p(link).is_symlink() or os.readlink(self.p(link)) != CORE+'/'+name+'.py': raise ValueError('Foreign Klipper module')
@@ -513,7 +549,7 @@ class Installer:
         for name in ['ca.key','ca.crt','server.key','server.crt']:
             if (tls/name).exists(): shutil.copy2(tls/name,staging/name)
         if not (staging/'ca.key').exists():
-            self.run('openssl','req','-x509','-newkey','rsa:2048','-sha256','-nodes','-days','3650','-subj','/CN=U1 Companion Local CA','-addext','basicConstraints=critical,CA:TRUE','-addext','keyUsage=critical,keyCertSign,cRLSign','-keyout',str(staging/'ca.key'),'-out',str(staging/'ca.crt'))
+            self.run('openssl','req','-x509','-newkey','rsa:2048','-sha256','-nodes','-days','3650','-subj','/CN=Print Companion Local CA','-addext','basicConstraints=critical,CA:TRUE','-addext','keyUsage=critical,keyCertSign,cRLSign','-keyout',str(staging/'ca.key'),'-out',str(staging/'ca.crt'))
         ext=staging/'server.ext';ext.write_text('basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:'+ip+',DNS:u1.local\n')
         self.run('openssl','req','-new','-newkey','rsa:2048','-nodes','-subj','/CN='+ip,'-keyout',str(staging/'server.key'),'-out',str(staging/'server.csr'))
         self.run('openssl','x509','-req','-in',str(staging/'server.csr'),'-CA',str(staging/'ca.crt'),'-CAkey',str(staging/'ca.key'),'-CAcreateserial','-days','365','-sha256','-extfile',str(ext),'-out',str(staging/'server.crt'))
@@ -522,17 +558,18 @@ class Installer:
         tx.write(UI+'/u1-local-ca.crt',(staging/'ca.crt').read_bytes())
         import plistlib,uuid
         der=subprocess.check_output(['openssl','x509','-in',str(staging/'ca.crt'),'-outform','DER'])
-        profile={'PayloadContent':[{'PayloadCertificateFileName':'u1-local-ca.crt','PayloadContent':der,'PayloadDisplayName':'U1 Companion CA','PayloadIdentifier':'local.u1.companion.root','PayloadType':'com.apple.security.root','PayloadUUID':str(uuid.uuid4()),'PayloadVersion':1}],'PayloadDisplayName':'U1 Companion HTTPS','PayloadIdentifier':'local.u1.companion','PayloadType':'Configuration','PayloadUUID':str(uuid.uuid4()),'PayloadVersion':1}
+        profile={'PayloadContent':[{'PayloadCertificateFileName':'u1-local-ca.crt','PayloadContent':der,'PayloadDisplayName':'Print Companion CA','PayloadIdentifier':'local.u1.companion.root','PayloadType':'com.apple.security.root','PayloadUUID':str(uuid.uuid4()),'PayloadVersion':1}],'PayloadDisplayName':'Print Companion HTTPS','PayloadIdentifier':'local.u1.companion','PayloadType':'Configuration','PayloadUUID':str(uuid.uuid4()),'PayloadVersion':1}
         tx.write(UI+'/U1-Camera.mobileconfig',plistlib.dumps(profile))
         sys.path.insert(0,str(package/'backend'))
         from u1_entry_install import WRAPPER
         tx.write(CORE+'/u1-root-entry-sw.js',WRAPPER.encode())
-        tx.write(UI+'/addon-status.json',json.dumps({'name':'U1 Companion','version':VERSION}).encode())
+        tx.write(UI+'/addon-status.json',json.dumps({'name':'Print Companion','version':VERSION}).encode())
         tx.write(CORE+'/remote-config.json',b'{"endpoints":[],"hosted":false}')
         native=self.p('/etc/nginx/sites-available/fluidd');stat=native.stat()
         tx.write('/etc/nginx/sites-available/fluidd',self.proxy_text(native.read_text()).encode(),stat.st_mode&0o777,(stat.st_uid,stat.st_gid))
-        template=(package/'nginx-local.conf').read_text()
-        tx.write('/etc/nginx/sites-enabled/u1-companion-local',template.replace('__IP__',ip).encode())
+        transport=self.p(DATA+'/filament-ui-data/camera/transport.key').read_text().strip()
+        template=(package/'nginx-local.conf').read_text().replace('__CAMERA_TRANSPORT_KEY__',transport)
+        tx.write('/etc/nginx/sites-enabled/u1-companion-local',template.replace('__IP__',ip).encode(),0o600,(0,0))
 
     def rollback_guard(self, restarted):
         # A failed Klipper configuration cannot pass the normal ready check.
@@ -597,7 +634,7 @@ def main():
             if installed_version==VERSION:
                 print('Already up to date. No installation or restart required.');return
     if args.update:
-        if not installer.p(UI+'/index.html').is_file():raise ValueError('U1 Companion is not installed; choose Install')
+        if not installer.p(UI+'/index.html').is_file():raise ValueError('Print Companion is not installed; choose Install')
         args.install=True
     if args.rollback:
         backup=no_links(args.rollback).resolve()
@@ -629,7 +666,7 @@ def main():
     if needs_persistence: print('Persistence: /oem/.debug will be enabled so Companion survives reboot. Other system changes will also persist.')
     if needs_persistence and args.yes and not args.enable_persistence: raise ValueError('Unattended installation requires --enable-persistence')
     print('Will back up owned files, add owned config includes, install local HTTPS, and restart idle Klipper. No print/heating/motion commands.')
-    if not args.yes: confirm('Install U1 Companion? [y/N] ')
+    if not args.yes: confirm('Install Print Companion? [y/N] ')
     if needs_persistence: args.enable_persistence=True
     minimum=1500*1024*1024
     if shutil.disk_usage('/userdata').free<minimum: raise ValueError('At least 1.5 GiB free /userdata space is needed for installation and backup; no existing files were deleted')

@@ -2,7 +2,7 @@
 # Portable macOS Terminal launcher. Uses Apple's SSH, no password storage.
 set -eu
 cd "$(dirname "$0")"
-printf '\nU1 Companion — macOS\nInstall / Update / Uninstall over SSH\n\n'
+printf '\nPrint Companion — macOS\nInstall / Update / Uninstall over SSH\n\n'
 printf 'Enable Root Access / SSH on U1 first. Keep the printer idle with heaters off.\n'
 printf 'Read LICENSE and AGREEMENT.en.txt bundled beside this launcher.\n'
 cat AGREEMENT.en.txt
@@ -24,10 +24,10 @@ def download(url,limit):
     with urllib.request.urlopen(request,timeout=45) as response:data=response.read(limit+1)
     if len(data)>limit:raise SystemExit('\"'\"'Unexpected installer download size'\"'\"')
     return data
-release=json.loads(download('\"'\"'https://api.github.com/repos/manwhocode/u1-companion/releases/latest'\"'\"',262144))
+release=json.loads(download('\"'\"'https://api.github.com/repos/manwhocode/print-companion/releases/latest'\"'\"',262144))
 tag=release.get('\"'\"'tag_name'\"'\"','\"'\"''\"'\"')
 if release.get('\"'\"'draft'\"'\"') or not re.fullmatch(r'\"'\"'v[0-9]+\\.[0-9]+\\.[0-9]+(?:-[A-Za-z0-9.-]+)?'\"'\"',tag):raise SystemExit('\"'\"'Invalid published release metadata'\"'\"')
-base='\"'\"'https://github.com/manwhocode/u1-companion/releases/download/'\"'\"'+tag+'\"'\"'/'\"'\"'
+base='\"'\"'https://github.com/manwhocode/print-companion/releases/download/'\"'\"'+tag+'\"'\"'/'\"'\"'
 checks={}
 for line in download(base+'\"'\"'SHA256SUMS'\"'\"',16384).decode('\"'\"'ascii'\"'\"').splitlines():
     match=re.fullmatch(r'\"'\"'([0-9a-f]{64})  ([A-Za-z0-9][A-Za-z0-9._-]*)'\"'\"',line)

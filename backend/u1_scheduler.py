@@ -341,7 +341,7 @@ class Scheduler:
         if not used or any(weights[i]<=0 for i in used):raise ValueError('Не определена масса используемого филамента.')
         if not isinstance(mapping,list) or len(mapping)!=4 or any(type(x) is not int or x not in range(4) for x in mapping) or len({mapping[i] for i in used})!=len(used):
             raise ValueError('Каждому используемому филаменту назначьте отдельную головку.')
-        types=(metadata.get('filament_type') or '').split(';');colors=(metadata.get('filament_colour') or '').split(';')
+        types=(metadata.get('filament_type') or '').split(';')
         task=status['print_task_config'];inventory=store.get('fluidd','u1_spool_inventory_v1',{});library=store.get('fluidd','u1_filament_library_v1',{})
         usage=store.get('fluidd','u1_spool_usage_v1',{});spools={s['id']:s for s in inventory.get('spools',[])};presets={p['id']:p for p in library.get('entries',[])}
         rows=[];bindings=[]
@@ -349,8 +349,9 @@ class Scheduler:
             head=mapping[logical];why=reason(status,head)
             if why:raise ValueError('Головка '+str(head+1)+': '+why)
             material=task['filament_type'][head].upper();hexcode='#'+task['filament_color_rgba'][head][:6].upper()
-            if logical>=len(types) or logical>=len(colors) or types[logical].upper()!=material or colors[logical].upper()!=hexcode:
-                raise ValueError('T'+str(logical+1)+': материал/цвет файла не совпадает с головкой '+str(head+1)+'.')
+            file_material=types[logical].strip().upper() if logical<len(types) else ''
+            if file_material!=material:
+                raise ValueError('T%d: в файле %s, а в головке %d — %s.' % (logical+1,file_material or '—',head+1,material))
             spool=spools.get((inventory.get('heads') or [None]*4)[head])
             if not spool or spool['material'].upper()!=material or spool['hex'].upper()!=hexcode:raise ValueError('Привяжите подходящую «Мою катушку» к головке '+str(head+1)+'.')
             remaining=spool['grams']-max(0,usage.get('totals',{}).get(spool['id'],0)-spool.get('accountedGrams',0))

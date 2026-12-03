@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import U1AI from '@/views/U1AI.vue'
 import { aiRequest } from '@/utils/u1AIClient'
+import { u1t } from '@/plugins/i18n'
 vi.mock('@/utils/u1AIClient', () => ({ aiRequest: vi.fn() }))
 afterEach(() => vi.mocked(aiRequest).mockReset())
 
@@ -37,7 +38,7 @@ it('shows model loading failures next to the model controls and releases loading
 })
 it('reports an empty model list instead of silently showing no options', async () => {
  const vm = new U1AI(); vi.mocked(aiRequest).mockResolvedValue({job:'test-job'}); vm.wait=vi.fn().mockResolvedValue({models:[]})
- await vm.loadModels(); expect(vm.modelNotice).toContain('пустой список'); vm.$destroy()
+ await vm.loadModels(); expect(vm.modelNotice).toBe(u1t('OpenAI вернул пустой список моделей. Проверьте доступ проекта или аккаунта.')); vm.$destroy()
 })
 it('deletes only a confirmed selected chat and clears it from the visible pane', async () => {
  const vm = new U1AI(); vm.chat='one'; vm.messages=[{role:'user',content:'old'}]; vm.deleteTarget={id:'one',title:'old'}

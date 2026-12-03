@@ -12,9 +12,9 @@ import subprocess
 CORE = '/home/lava/u1-addons/filament-ui/'
 SERVICES = {
     'S98u1-spool-accounting': ('u1-spool-accounting', (CORE+'spool-accounting.py',), None),
-    'S97u1-ai': ('u1-ai', (CORE+'u1-ai-bounded-launch.py', CORE+'u1-ai-server.py'), 'ai'),
-    'S96u1-remote': ('u1-remote', (CORE+'u1-remote-launch.py', CORE+'u1-remote-manager.py'), 'remote'),
-    'S99u1-alexa-bridge': ('u1-alexa-bridge', (CORE+'u1-alexa-bounded-launch.py', '/userdata/u1-addons/alexa-bridge/bridge.cjs'), 'alexa'),
+    'S97u1-ai': ('u1-ai', ('/usr/lib/print-companion/u1-ai-bounded-launch.py', CORE+'u1-ai-bounded-launch.py', CORE+'u1-ai-server.py'), 'ai'),
+    'S96u1-remote': ('u1-remote', ('/usr/lib/print-companion/u1-remote-launch.py', CORE+'u1-remote-launch.py', CORE+'u1-remote-manager.py'), 'remote'),
+    'S99u1-alexa-bridge': ('u1-alexa-bridge', ('/usr/lib/print-companion/u1-alexa-bounded-launch.py', CORE+'u1-alexa-bounded-launch.py', '/userdata/u1-addons/alexa-bridge/bridge.cjs'), 'alexa'),
 }
 
 

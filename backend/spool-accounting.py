@@ -235,6 +235,8 @@ def run():
     defaults = {'totals': {}, 'records': [], 'tracked': None, 'active': None}
     with open('/tmp/u1-spool-accounting.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        from u1_camera import start_preview
+        start_preview()
         store = DataStore(api, calibration_execute=lambda script: api('/printer/gcode/script', {'script': script}, timeout=1800), print_start=native_start)
         error_monitor = ErrorMonitor(api, get_item)
         error_stream = None

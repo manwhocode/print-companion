@@ -24,8 +24,11 @@
         </v-alert>
         <v-divider class="my-3" />
         <h3>{{ $u1t("Импорт") }}</h3>
-        <label class="d-block my-2">{{ $u1t("Выбрать файл данных (.json или .json.txt)") }} <input ref="file" type="file" accept="application/json,text/plain,.json,.txt" :disabled="!!busy" @change="readFile"></label>
-        <p v-if="sourceName">{{ sourceName }}</p>
+        <div class="my-2 backup-file-picker">
+          <v-btn outlined :disabled="!!busy" @click="chooseFile">{{ $u1t("Выбрать файл данных (.json или .json.txt)") }}</v-btn>
+          <input ref="file" type="file" hidden style="display:none" accept="application/json,text/plain,.json,.txt" :disabled="!!busy" @change="readFile">
+          <p class="mt-2">{{ sourceName || $u1t("Файл не выбран") }}</p>
+        </div>
         <v-select v-model="importScope" :items="scopes" :label="$u1t('Что импортировать из файла')" outlined dense :disabled="!!busy || !imported" @change="preview = null" />
         <p>{{ $u1t("При частичном импорте расход, история и остальные разделы сохраняются. Файл катушек содержит их текущий остаток и связанные цвета/типы пустых катушек; недостающие справочники будут добавлены. Привязки к головкам из другого принтера не переносятся.") }}</p>
         <v-radio-group v-model="mode" :disabled="!!busy" hide-details class="my-2" @change="preview = null">
@@ -148,6 +151,7 @@ export default class U1DataBackup extends Vue {
     }
   }
 
+  chooseFile () { (this.$refs.file as HTMLInputElement).click() }
   async readFile (event: Event) {
     this.preview = null
     this.imported = null
@@ -211,4 +215,7 @@ export default class U1DataBackup extends Vue {
 <style scoped>
 .backup-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 6px; margin-bottom: 8px }
 .backup-actions .v-btn { text-transform: none; letter-spacing: normal }
+.backup-file-picker .v-btn { max-width:100%; height:auto; min-height:36px; padding:8px 12px }
+.backup-file-picker .v-btn >>> .v-btn__content { white-space:normal; line-height:1.3 }
+.backup-file-picker p { overflow-wrap:anywhere }
 </style>

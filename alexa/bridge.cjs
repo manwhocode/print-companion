@@ -1,6 +1,6 @@
 'use strict'
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), http = require('node:http')
-const { phrases, reduce, hash } = require('./events.cjs')
+const { phrases, reduce, hash, sessionIssue } = require('./events.cjs')
 const { maintenanceStatus } = require('./maintenance-status.cjs')
 const { loginDomain, returnShape } = require('./external-login.cjs')
 const Alexa = require('alexa-remote2')
@@ -18,7 +18,12 @@ config.language = speech.valid(config.language) ? config.language : 'auto'
 let testHistory = read('tests', {})
 let model = read('events', null), previousEnabled = false, busy = false, sourceBusy = false, auth = null, generation = 0, timer = null, externalComplete = null
 let publicState = { phase: 'disconnected', message: 'Amazon не подключён.', devices: [], loginUrl: null, test: null, lastEvent: null }
-function publish () { write('status', { ...publicState, config: { ...config, phrases: { ...speech.defaults(config.language), ...config.phrases } }, speechLocales:speech.locales, speechCatalogs:speech.catalogs, updatedAt: Date.now()/1000, pid: process.pid }) }
+function publish () {
+  const previous = read('session-issue', null)
+  const issue = sessionIssue(previous, publicState.phase)
+  if (issue !== previous) write('session-issue', issue)
+  write('status', { ...publicState, sessionIssueId: issue?.id || null, config: { ...config, phrases: { ...speech.defaults(config.language), ...config.phrases } }, speechLocales:speech.locales, speechCatalogs:speech.catalogs, updatedAt: Date.now()/1000, pid: process.pid })
+}
 function resetAuth () { generation++; publicState.loginDiagnostic = null; externalComplete = null; publicState.externalLoginUrl = null; if (timer) clearTimeout(timer); timer = null; if (auth) { try { auth.stopProxyServer(); auth.stop() } catch {} }; auth = null; publicState.devices = []; publicState.loginUrl = null; publicState.test = null }
 const permittedRegions = ['amazon.de', 'amazon.com', 'amazon.co.uk', 'amazon.fr', 'amazon.it', 'amazon.es', 'amazon.co.jp', 'amazon.com.au', 'amazon.ca']
 function call (fn, seconds = 20) { return new Promise((resolve,reject) => { let settled = false; const timeout = setTimeout(() => { settled = true; reject(new Error('timeout')) }, seconds*1000); fn((error,result) => { if (settled) return; settled = true; clearTimeout(timeout); error ? reject(new Error('request_failed')) : resolve(result) }) }) }
@@ -38,6 +43,7 @@ async function refreshDevices () {
 }
 function connect (host, manual = false, external = false) {
   let externalSubmitted = false
+  if (manual) write('session-issue', null)
   resetAuth(); publicState.authTrace = []; const stamp = generation; const remote = auth = new Alexa()
   const saved = read('auth', null)
   if (!manual && !saved) { publicState.phase = 'disconnected'; publicState.message = 'Нажмите «Подключить Amazon».'; publish(); return }
@@ -134,7 +140,7 @@ async function collect () {
   const dueState=maintenanceStatus(m,notice?.value)
   const schedule=(()=>{try{return JSON.parse(fs.readFileSync('/userdata/u1-addons/filament-ui-data/schedule/state.json'))}catch{return {}}})()
   const dryerNotify=(()=>{try{return JSON.parse(fs.readFileSync('/userdata/u1-addons/filament-ui-data/drying/notifications.json')).enabled===true}catch(error){return error.code==='ENOENT'}})()
-  const calibration=(()=>{try{const c=JSON.parse(fs.readFileSync('/userdata/u1-addons/filament-ui-data/calibration-jobs/state.json'));return {id:c.id,state:c.state}}catch{return {}}})()
+  const calibration=(()=>{try{const c=JSON.parse(fs.readFileSync('/userdata/u1-addons/filament-ui-data/calibration-jobs/state.json'));return {id:c.id,state:c.state,kind:c.kind}}catch{return {}}})()
   return {companionUpdate:companionUpdate?.value,calibration,dryerNotify,print:s.print_stats,job:history.jobs[0] ? hash([history.jobs[0].job_id,history.jobs[0].start_time]) : null,errors:s.exception_manager?.exceptions || [],dryer:s.u1_dryer,dryerSession:hash([s.u1_dryer?.deadline]),schedule,scheduleVersion:hash([schedule.id,schedule.state,schedule.updatedAt]),shortages:u.active?.changed ? [] : u.active?.rows || [],paused:!!u.active?.paused,
     maintenance:{due:dueState.serviceDue,revision:hash([marker?.time,m.periods?.service])},bed:{due:dueState.bedDue,revision:hash([bed?.time,m.periods?.bed])}}
 }

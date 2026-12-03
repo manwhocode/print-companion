@@ -1,7 +1,9 @@
 """Typed adapters for Companion print-control workflows. Preparation never executes."""
 import math
+from .companion_tools import TOOLS as COMPANION, LABELS as COMPANION_LABELS, prepare as prepare_companion
 
 EXTRA = {
+ **COMPANION,
  'pause_lower': {}, 'clear_layer_pauses': {}, 'restore_print': {},
  'pause_with_timer': {'minutes': {'type':'number'}},
  'cancel_pause_timer': {}, 'cancel_scheduled_print': {},
@@ -13,6 +15,7 @@ LABELS = {'pause_lower':'Пауза с опусканием стола', 'clear_
  'restore_print':'Восстановить печать из контрольной точки', 'pause_with_timer':'Пауза с продолжением по таймеру',
  'cancel_pause_timer':'Отменить таймер продолжения', 'cancel_scheduled_print':'Отменить отложенный запуск',
  'schedule_print':'Запланировать печать', 'set_layer_pauses':'Паузы по слоям текущей печати', 'set_cover_fan':'Изменить вентилятор крышки'}
+LABELS.update(COMPANION_LABELS)
 
 def minutes(args):
  v=args['minutes']
@@ -20,6 +23,7 @@ def minutes(args):
  return v
 
 def prepare(moon, name, args):
+ if name in COMPANION:return prepare_companion(moon,name,args)
  if set(args)!=set(EXTRA[name]):raise ValueError('Неизвестные параметры управления.')
  filename=None
  if name=='pause_with_timer':

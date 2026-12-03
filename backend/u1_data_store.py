@@ -610,6 +610,9 @@ class DataStore:
                 raise ValueError('Request expired; no command was executed.')
         operation = request.get('operation')
         payload = request.get('payload', {})
+        if operation == 'telegram_control':
+            from u1_telegram_control import apply_control
+            return apply_control(self, ident, payload)
         if operation in ('voice_state','voice_setup','voice_enable','voice_pair'):
             from u1_voice_control import settings
             return settings(operation,payload,self.folder/'alexa-voice')

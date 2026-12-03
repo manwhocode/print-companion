@@ -2,6 +2,7 @@
 import copy
 import importlib.util
 import tempfile
+import threading
 import time
 import unittest
 from unittest.mock import patch
@@ -36,6 +37,9 @@ class BedTests(unittest.TestCase):
         self.jobs = self.store.calibration_jobs
     def execute(self, script):
         self.calls.append(script)
+        if script == 'M140 S0' and self.mode == 'heater_settling':
+            self.api.idle_state = 'Printing'
+            threading.Timer(.05, lambda: setattr(self.api, 'idle_state', 'Ready')).start()
         if script.startswith('G28'):
             if self.mode == 'timeout': raise TimeoutError('native response unknown')
             if self.mode != 'old_log':
@@ -72,6 +76,19 @@ class BedTests(unittest.TestCase):
                 self.assertEqual(self.jobs.state()['state'], 'failed')
                 self.assertIsNone(self.store.get('fluidd', KEY)['bed'])
                 self.assertEqual(self.calls[calls_before:], ['G28\nAUTO_BED_MESH_CALIBRATE', 'M140 S0'])
+    def test_heater_off_transient_printing_does_not_lose_verified_result(self):
+        self.mode = 'heater_settling'
+        self.start(); self.finish()
+        self.assertEqual(self.jobs.state()['state'], 'completed')
+        self.assertEqual(len(self.store.get('fluidd', KEY)['history']), 1)
+    def test_manual_confirmation_accepts_ready_but_rejects_machine_operation(self):
+        self.api.idle_state = 'Ready'
+        revision = self.store.get('fluidd', KEY)['revision']
+        self.store.maintenance.change(self.store, 'manual', {'action': 'bed', 'confirmed': True, 'revision': revision})
+        self.assertIsNotNone(self.store.get('fluidd', KEY)['bed'])
+        self.api.machine_state = 1
+        with self.assertRaises(ValueError):
+            self.store.maintenance.change(self.store, 'blocked', {'action': 'bed', 'confirmed': True, 'revision': revision})
     def test_unsafe_state_and_unconfirmed_or_expired_plan_never_send_commands(self):
         self.api.idle = False
         with self.assertRaises(ValueError): self.jobs.prepare_bed()

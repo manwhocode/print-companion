@@ -1,4 +1,4 @@
-U1 Companion — macOS Terminal installer
+Print Companion — macOS Terminal installer
 
 ENGLISH
 1. Extract the ZIP on your Mac. Keep all files together.

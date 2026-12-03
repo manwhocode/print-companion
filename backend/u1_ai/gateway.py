@@ -10,12 +10,15 @@ import threading
 from pathlib import Path
 from .storage import atomic, read, audit, ident, redact
 from .control_plans import EXTRA, prepare as prepare_extra, cover_script
+from .companion_tools import TOOLS as COMPANION, READ_OPERATIONS, camera, execute as execute_companion
 
 QUERY = '/printer/objects/query?webhooks&print_stats&pause_resume&toolhead&heater_bed&extruder&extruder1&extruder2&extruder3&purifier&exception_manager&print_task_config'
 READS = {'get_printable_files', 'get_control_state', 'get_printer_status', 'get_print_progress', 'get_temperatures', 'get_filament_status',
          'get_active_print', 'get_error_history', 'get_moonraker_status',
          'get_available_macros', 'get_current_configuration', 'get_klipper_logs'}
 CONTROL = {'pause_print': 'pause', 'resume_print': 'resume', 'cancel_print': 'cancel', 'start_print': 'start', **{name: name for name in EXTRA}}
+READS.update(READ_OPERATIONS)
+READS.update(('get_camera_state','get_consumption_summary'))
 
 
 class Moonraker:
@@ -96,8 +99,8 @@ class Gateway:
             plan = prepare_extra(self.moon, name, args)
             action_id = str(uuid.uuid4())
             row = {'id':action_id, 'tool':name, 'action':name, 'owner':owner, 'chat':chat,
-                   'time':self.clock(), 'expires':self.clock()+120, 'revision':config['revision'],
-                   'state':'pending', **plan}
+                   'time':self.clock(), 'expires':self.clock()+plan.pop('expiresIn',120), 'revision':config['revision'],
+                   'state':'pending', 'parameters': args, **plan}
             atomic(self.root / 'actions' / (action_id+'.json'), row)
             audit(self.root, {'kind':'proposed','id':action_id,'tool':name,'chat':chat})
             return {'status':'requires_confirmation','actionId':action_id,'summary':row['summary'],
@@ -123,7 +126,7 @@ class Gateway:
             old.unlink()  # Unknown/deleted IDs always reject; no request is reconstructed.
         row = {'id': action_id, 'tool': name, 'action': action, 'owner': owner, 'chat': chat,
                'time': self.clock(), 'expires': self.clock() + 120, 'revision': config['revision'],
-               'state': 'pending', 'payload': payload, 'plan': plan,
+               'state': 'pending', 'payload': payload, 'plan': plan, 'parameters': args,
                'summary': {'pause': 'Поставить печать на паузу', 'resume': 'Продолжить печать',
                            'cancel': 'Отменить печать', 'start': 'Запустить печать'}[action],
                'filename': plan.get('filename') if plan else state.get('filename')}
@@ -133,6 +136,14 @@ class Gateway:
                 'filename': row['filename'], 'expires': row['expires'], 'executed': False}
 
     def get(self, name):
+        if name in READ_OPERATIONS:
+            value = self.moon.relay(READ_OPERATIONS[name], {})
+            if name == 'get_drying_state': value = {'state': value, 'profiles': self.moon.relay('dryer_profiles', {})}
+            return value
+        if name == 'get_camera_state': return camera()
+        if name == 'get_consumption_summary':
+            value = self.moon.item('u1_spool_usage_v1', {})
+            return {'totals':value.get('totals',{}),'recentPrints':value.get('records',[])[-30:]}
         if name == 'get_printable_files':
             rows = self.moon.api('/server/files/list?root=gcodes')
             files = sorted([{'path': r['path'], 'modified': r.get('modified', 0)} for r in rows
@@ -207,14 +218,16 @@ class Gateway:
             row = read(p)
             if (not row or row.get('owner') != owner or row.get('state') != 'pending'
                     or config['access'] != 'control' or row['revision'] != config['revision']
-                    or not 0 <= self.clock() - row['time'] < 120):
+                    or not 0 <= self.clock() - row['time'] < 120 or row.get('expires',0) <= self.clock()):
                 raise ValueError('Действие устарело, уже отправлено или изменились разрешения.')
             # Reserve durably before any write to the printer. No automatic retries.
             row.update(state='sent', sentAt=self.clock())
             atomic(p, row)
         audit(self.root, {'kind': 'confirmed', 'id': action_id, 'tool': row['tool']})
         try:
-            if row['action'] in EXTRA:
+            if row['action'] in COMPANION:
+                result = execute_companion(self.moon, row)
+            elif row['action'] in EXTRA:
                 if row['operation'] == 'cover_fan':
                     p = self.moon.api('/printer/objects/query?purifier')['status']['purifier']
                     result = self.moon.api('/printer/gcode/script', {'script':cover_script(p, **row['payload'])}, timeout=60)

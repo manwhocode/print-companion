@@ -1,7 +1,12 @@
 """Remove only inventoried Companion files; preserve all personal state."""
 from pathlib import Path
 import json,re,secrets,shutil,time
-from install import CORE,UI,DATA,PRINTER,MODULES,SERVICES,Transaction,sha,no_links,confirm,BOOT_TARGET,without_hook
+from install import CORE,ROOT_CORE,UI,DATA,PRINTER,MODULES,SERVICES,Transaction,sha,no_links,confirm,BOOT_TARGET,without_hook
+
+# Older releases can remove the optional camera hook installed by a local update.
+# Keep this allowlist independent from install.MODULES: adding an uninstall adapter
+# must not require a hook missing from an older installation package.
+MODULES = {**MODULES, 'u1_camera_hook': ('u1-camera-hook.cfg', '[u1_camera_hook]\n')}
 
 
 def allowed(name):
@@ -10,7 +15,7 @@ def allowed(name):
     exact.update('/etc/init.d/'+s for s in SERVICES)
     exact.update('/oem/printer_data/config/'+v[0] for v in MODULES.values())
     exact.update('/home/lava/klipper/klippy/extras/'+name+'.py' for name in MODULES)
-    return name in exact or any(name.startswith(p) for p in (CORE+'/',UI+'/',DATA+'/alexa-bridge/',DATA+'/codex-runtime/',DATA+'/remote-access/'))
+    return name in exact or any(name.startswith(p) for p in (CORE+'/',ROOT_CORE+'/',UI+'/',DATA+'/alexa-bridge/',DATA+'/codex-runtime/',DATA+'/remote-access/'))
 
 
 def preserve(name):
@@ -28,7 +33,7 @@ def strip_block(text,begin,end):
 def config_without_addon(raw):
     text=raw.decode()
     for name,(filename,_) in MODULES.items():
-        begin='# BEGIN U1 COMPANION '+name+'\n';end='# END U1 COMPANION '+name+'\n'
+        begin='# BEGIN PRINT COMPANION '+name+'\n';end='# END PRINT COMPANION '+name+'\n'
         text=strip_block(text,begin,end)
         if filename in text:raise ValueError('Unrecognized module include; removal stopped: '+filename)
     return text.encode()
@@ -36,7 +41,7 @@ def config_without_addon(raw):
 
 def nginx_without_addon(raw):
     text=raw.decode()
-    for name in ('U1 ADDON ENTRY','U1 COMPANION AI'):
+    for name in ('U1 ADDON ENTRY','PRINT COMPANION AI'):
         text=strip_block(text,'    # BEGIN '+name+'\n','    # END '+name+'\n')
     return text.encode()
 
@@ -64,7 +69,7 @@ def uninstall(inst,yes=False):
         files.append(name)
     print('Will stop Companion services, back up/remove owned program files, restore native Fluidd routes and restart idle Klipper.')
     print('Personal libraries, logs, credentials, certificates and /oem/.debug persistence are retained. No print, heat or movement commands.')
-    if not yes:confirm('Uninstall U1 Companion? [y/N] ')
+    if not yes:confirm('Uninstall Print Companion? [y/N] ')
     size=sum(inst.p(n).stat().st_size for n in files if inst.p(n).is_file() and not inst.p(n).is_symlink())
     if shutil.disk_usage(inst.p('/userdata')).free<size+100*1024*1024:raise ValueError('Not enough space for removal backup')
     backup=inst.p('/userdata/u1-addons-backups/uninstall-'+time.strftime('%Y%m%d-%H%M%S')+'-'+secrets.token_hex(3))

@@ -1,6 +1,6 @@
 """Pure nginx transformation used by the backup-first AI installer."""
-BEGIN = '    # BEGIN U1 COMPANION AI\n'
-END = '    # END U1 COMPANION AI\n'
+BEGIN = '    # BEGIN PRINT COMPANION AI\n'
+END = '    # END PRINT COMPANION AI\n'
 BLOCK = BEGIN + '''    location /u1-ai/api/ {
         proxy_pass http://127.0.0.1:4547;
         proxy_set_header Host $host;

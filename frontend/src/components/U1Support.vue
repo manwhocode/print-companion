@@ -1,7 +1,7 @@
 <template>
   <v-card tag="footer" outlined class="u1-support-panel">
     <h2>{{ $u1t("Поддержать разработку") }}</h2>
-    <p>{{ $u1t("Ваша поддержка помогает мне развивать U1 Companion, добавлять новые функции и исправлять ошибки. Спасибо!") }}</p>
+    <p>{{ $u1t("Ваша поддержка помогает мне развивать Print Companion, добавлять новые функции и исправлять ошибки. Спасибо!") }}</p>
     <div class="support-actions">
       <div class="support-donation">
         <a href="https://www.buymeacoffee.com/snapIV"><picture><source :srcset="coffeeButton" type="image/svg+xml"><img src="https://img.buymeacoffee.com/button-api/?text=Buy me a coffee&emoji=&slug=snapIV&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" /></picture></a>

@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import U1MagnetPause from '@/components/U1MagnetPause.vue'
 import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1t } from '@/plugins/i18n'
 
 vi.mock('@/utils/u1DataClient', () => ({ u1DataRequest: vi.fn() }))
 afterEach(() => { vi.restoreAllMocks(); vi.mocked(u1DataRequest).mockReset() })
@@ -43,7 +44,7 @@ it('changed jobs block submission instead of silently applying pauses to another
 })
 it('switching tabs invalidates preview and confirmation without sending commands', () => {
   const vm = new U1MagnetPause(); vm.state = { ...state(), printState: 'standby' }; vm.plan = { token: 'old' }; vm.confirmed = true
-  vm.switchMode('current'); expect(vm.plan).toBe(null); expect(vm.confirmed).toBe(false); expect(vm.modeReason).toBe('Сейчас печать не идёт. Запустите её с ПК или приложения, затем откройте эту вкладку.')
+  vm.switchMode('current'); expect(vm.plan).toBe(null); expect(vm.confirmed).toBe(false); expect(vm.modeReason).toBe(u1t('Сейчас печать не идёт. Запустите её с ПК или приложения, затем откройте эту вкладку.'))
   expect(u1DataRequest).not.toHaveBeenCalled(); vm.$destroy()
 })
 

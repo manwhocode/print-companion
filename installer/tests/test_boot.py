@@ -24,7 +24,7 @@ class Boot(unittest.TestCase):
             root=Path(folder);marker=root/'started';recorder=root/'record.py'
             recorder.write_text('from pathlib import Path\nPath('+repr(str(marker))+').write_text("started")\n')
             raw=installer.with_hook(b'#!/bin/sh\nexit 7\n').decode()
-            raw=raw.replace('/home/lava/u1-addons/filament-ui/u1-boot-start.py',shlex.quote(str(recorder)))
+            raw=raw.replace(installer.ROOT_CORE+'/u1-boot-start.py',shlex.quote(str(recorder)))
             raw=raw.replace('/usr/bin/python3',shlex.quote(sys.executable))
             raw=raw.replace('/run/u1-companion-boot.log',shlex.quote(str(root/'boot.log')))
             script=root/'native-init';script.write_text(raw)

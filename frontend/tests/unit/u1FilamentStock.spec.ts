@@ -41,6 +41,21 @@ describe('filament stock report', () => {
     expect(stock.loading).toBe(false)
   })
 
+  it('sorts numeric weights and head numbers in both directions', () => {
+    const stock = new Stock()
+    stock.inventory = { spools: [spool, { ...spool, id: 'two', name: 'Another', grams: 90 }] as any, heads: ['two', 'one', null, null] }
+    stock.sortBy('remaining')
+    expect(stock.rows.map(row => row.id)).toEqual(['two', 'one'])
+    stock.sortBy('remaining')
+    expect(stock.rows.map(row => row.id)).toEqual(['one', 'two'])
+    stock.sortBy('heads')
+    expect(stock.rows.map(row => row.id)).toEqual(['two', 'one'])
+    stock.sortBy('name')
+    expect(stock.rows.map(row => row.name)).toEqual(['Another', 'Yellow roll'])
+    stock.sortBy('name')
+    expect(stock.rows.map(row => row.name)).toEqual(['Yellow roll', 'Another'])
+  })
+
   it('has all report messages in every shipped language, preserving the total placeholder', () => {
     const catalogs = import.meta.glob('../../src/locales/u1/*.json', { eager: true, import: 'default' }) as Record<string, Record<string, string>>
     for (const [path, catalog] of Object.entries(catalogs)) {

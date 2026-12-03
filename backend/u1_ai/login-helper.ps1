@@ -23,10 +23,10 @@ try {
    if ($line -notmatch '^GET (/auth/callback\?[^ ]{1,16000}) HTTP/1\.[01]$') { $client.Close();continue }
    $callback='http://127.0.0.1:'+ $port + $Matches[1]
    $done=Send-U1 'finish' @{pair=$pair;callback=$callback}
-   $body=[Text.Encoding]::UTF8.GetBytes('<html><body><h2>U1 Companion connected</h2>Return to U1 Companion and select your model.</body></html>')
+   $body=[Text.Encoding]::UTF8.GetBytes('<html><body><h2>Print Companion connected</h2>Return to Print Companion and select your model.</body></html>')
    $head=[Text.Encoding]::ASCII.GetBytes("HTTP/1.1 200 OK`r`nContent-Type: text/html; charset=utf-8`r`nCache-Control: no-store`r`nContent-Length: $($body.Length)`r`nConnection: close`r`n`r`n")
    $stream.Write($head,0,$head.Length);$stream.Write($body,0,$body.Length)
-   Write-Host 'Connected. Return to U1 Companion settings.';break
+   Write-Host 'Connected. Return to Print Companion settings.';break
   } finally {$client.Close()}
  }
 } catch { Write-Host ('Connection not confirmed: '+$_.Exception.Message) -ForegroundColor Red }

@@ -161,6 +161,10 @@ class CalibrationJobs:
             require_idle(after)
             self.execute('M140 S0')
             touched = False
+            # Even a heater-off command briefly sets Klipper's idle_timeout to
+            # Printing. Wait for that command to settle before the data worker
+            # checks its own idle guard and commits the maintenance marker.
+            self.settled()
             event = threading.Event()
             task = {'event': event, 'kind': 'bed', 'id': self.state()['id']}
             with self.lock:

@@ -11,10 +11,10 @@
       <div class="ai-messages" role="log" aria-live="polite">
         <p v-if="!messages.length" class="text--secondary">{{ $u1t("Чем помочь с U1?") }}</p>
         <article v-for="(message, i) in messages" :key="i" :class="['ai-message', message.role]">
-          <strong>{{ message.role === 'user' ? $u1t("Вы") : 'GPT' }}</strong><div class="ai-message-text">{{ message.content }}</div>
+          <strong>{{ message.role === 'user' ? $u1t("Вы") : 'GPT' }}</strong><div class="ai-message-text">{{ message.role === 'assistant' ? translatedMessage(message.content) : message.content }}</div>
           <small v-if="message.reads?.length" class="text--secondary">{{ $u1t("Проверено:") }} {{ message.reads.join(', ') }}</small>
           <v-card v-for="proposal in message.proposals || []" :key="proposal.actionId" outlined class="pa-3 mt-2">
-            <strong>{{ proposal.summary }}</strong><p class="mb-2">{{ proposal.filename }}</p><p v-if="!decisions[proposal.actionId]" class="text-caption mb-2">{{ $u1t("Это предложение. Принтер ещё не получил команду.") }}</p>
+            <strong>{{ translatedAction(proposal.summary) }}</strong><p class="mb-2">{{ proposal.filename }}</p><p v-if="!decisions[proposal.actionId]" class="text-caption mb-2">{{ $u1t("Это предложение. Принтер ещё не получил команду.") }}</p>
             <p v-if="decisions[proposal.actionId]" role="status">{{ decisions[proposal.actionId] }}</p>
             <div v-else class="ai-actions"><v-btn color="primary" :disabled="busy || expired(proposal)" @click="ask(proposal)">{{ $u1t("Проверить и подтвердить") }}</v-btn><v-btn outlined :disabled="busy" @click="reject(proposal)">{{ $u1t("Отклонить") }}</v-btn></div>
             <small v-if="expired(proposal)">{{ $u1t("Срок подтверждения истёк. Запросите новое предложение.") }}</small>
@@ -74,7 +74,7 @@
     <v-row dense><v-col cols="12" sm="6"><v-text-field v-model.number="edit.contextChars" type="number" outlined dense :label="$u1t('История в контексте, символов')" min="4000" max="100000" :hint="$u1t('Инструкции и результаты инструментов добавляются отдельно.')" persistent-hint /></v-col><v-col cols="12" sm="6"><v-text-field v-model.number="edit.maxOutputTokens" type="number" outlined dense :label="$u1t('Максимум токенов ответа')" min="256" max="8000" /></v-col></v-row>
     <v-btn color="primary" block :disabled="saving" :loading="saving" @click="save(true)">{{ $u1t("Сохранить") }}</v-btn>
   </v-card-text></v-card></div>
-  <v-dialog v-model="confirmOpen" content-class="u1-dialog u1-unified-dialog" max-width="520"><v-card><u1-dialog-close @close="confirmOpen = false" /><v-card-title>{{ $u1t("Подтверждение действия") }}</v-card-title><v-card-text><h3>{{ selected?.summary }}</h3><p>{{ selected?.filename }}</p><p>{{ $u1t("Приложение повторно проверит текущее задание и ограничения U1. Закрытие чата после отправки не отменяет команду.") }}</p><v-checkbox v-model="confirmed" :label="$u1t('Подтверждаю это действие; зона движения свободна')" /><v-btn color="primary" :disabled="!confirmed || busy || !selected || expired(selected)" @click="confirm">{{ $u1t("Выполнить один раз") }}</v-btn></v-card-text></v-card></v-dialog>
+  <v-dialog v-model="confirmOpen" content-class="u1-dialog u1-unified-dialog" max-width="520"><v-card><u1-dialog-close @close="confirmOpen = false" /><v-card-title>{{ $u1t("Подтверждение действия") }}</v-card-title><v-card-text><h3>{{ selected ? translatedAction(selected.summary) : '' }}</h3><p>{{ selected?.filename }}</p><p>{{ $u1t("Приложение повторно проверит текущее задание и ограничения U1. Закрытие чата после отправки не отменяет команду.") }}</p><v-checkbox v-model="confirmed" :label="$u1t('Подтверждаю это действие; зона движения свободна')" /><v-btn color="primary" :disabled="!confirmed || busy || !selected || expired(selected)" @click="confirm">{{ $u1t("Выполнить один раз") }}</v-btn></v-card-text></v-card></v-dialog>
 </div>
 </template>
 <script lang="ts">
@@ -86,6 +86,7 @@ import { Component, Prop } from 'vue-property-decorator'
 import { v4 as uuid } from 'uuid'
 import { mdiCog, mdiSend } from '@mdi/js'
 import { aiRequest } from '@/utils/u1AIClient'
+import { localizeU1AIMessage, localizeU1AIAction } from '@/utils/u1LocaleMessages'
 interface Proposal { actionId: string; summary: string; filename?: string; expires: number }
 interface Message { role: string; content: string; reads?: string[]; proposals?: Proposal[] }
 interface Config { requireConfirmation?: boolean; provider?: string; revision: string; enabled: boolean; consent: boolean; model: string; access: string; instructions: string; keepHistory: boolean; contextChars: number; maxOutputTokens: number; hasKey?: boolean }
@@ -96,6 +97,8 @@ interface CodexState { connected: boolean; login?: DeviceLogin }
 interface State { codex?: CodexState; accounts?: Accounts; settings: Config; busy: boolean; chats: { id: string; title: string }[]; usage: Record<string, number>; audit: { time: number; kind: string; tool?: string }[]; printer: {webhooks?: {state?: string}; print_stats?: {state?: string; filename?: string}}; actions?: {id: string; state: string; sameSession: boolean}[] }
 @Component({components:{QrcodeVue}})
 export default class U1AI extends Vue {
+  translatedMessage (content: string) { return localizeU1AIMessage(content, u1t) }
+  translatedAction (summary: string) { return localizeU1AIAction(summary, u1t) }
   @Prop({ default: false, type: Boolean }) readonly settingsOnly!: boolean
   codex: CodexState = {connected:false}
   deviceLogin: DeviceLogin | null = null
@@ -175,7 +178,7 @@ export default class U1AI extends Vue {
     while (this.alive && Date.now() < deadline) {
       const value = await aiRequest<Job>('jobs/' + job)
       if (value.state === 'completed') return value.result || {}
-      if (['failed', 'needs_review'].includes(value.state)) throw new Error(value.message || u1t("Запрос не выполнен."))
+      if (['failed', 'needs_review'].includes(value.state)) throw new Error(u1t(value.message || "Запрос не выполнен."))
       await new Promise(resolve => setTimeout(resolve, 1000))
     }
     throw new Error(u1t("Ожидание прекращено. Проверьте историю; повторного запроса нет."))

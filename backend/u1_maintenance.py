@@ -228,7 +228,7 @@ class Maintenance:
                   **{k: value[k] for k in ('serviceDue', 'bedDue', 'serviceDueAt', 'bedDueAt')}})
 
     def change(self, store, ident, payload):
-        store.require_idle()
+        store.require_idle(calibration=True)
         self.poll(store,force=True)
         raw = store.raw()
         data = copy.deepcopy(raw.get(KEY))
@@ -241,6 +241,11 @@ class Maintenance:
         elif action == 'periods':
             data['periods'] = copy.deepcopy(validate_periods(payload.get('value')))
             data['bedEnabled'] = data['periods']['bed']['enabled']
+        elif action in ('delete_history', 'delete_bed_history') and payload.get('confirmed') is True:
+            row = next((row for row in data['history'] if row['id'] == payload.get('id') and (action == 'delete_history' or row['kind'] == 'bed')), None)
+            if row is None:
+                raise ValueError('Данные изменились. Обновите окно обслуживания.')
+            data['history'].remove(row)
         elif action in ('service','bed') and payload.get('confirmed') is True:
             if len(data['history']) >= 10000: raise ValueError('История подтверждений заполнена. Экспортируйте данные.')
             seconds, completed = totals(data)
@@ -250,7 +255,7 @@ class Maintenance:
         else: raise ValueError('Подтвердите выполненные работы.')
         data['revision'] = str(uuid.uuid4());validate(data)
         after = copy.deepcopy(raw);after[KEY] = data
-        store.require_idle()
+        store.require_idle(calibration=True)
         store.commit(after,ident,{**view(data),**self.health})
         self.publish_status(store, data)
         return self.state(store)

@@ -11,7 +11,7 @@ import re
 import shutil
 import subprocess
 import tarfile
-from install import sha, VERSION
+from install import sha, VERSION, ROOT_HELPERS
 
 RUNTIMES = {
     'node-runtime.tar.gz': 'f728182437fc0f67ad80e9904870b857cd36087e2445c938bff17d5386fd9e89',
@@ -39,7 +39,7 @@ def main():
         if path.is_symlink() or not path.is_file():continue
         if path.name.startswith('test-') or '.test.' in path.name:continue
         folder,_,tail=name.partition('/')
-        if folder=='backend' and (path.suffix in ('.py','.ps1','.cjs') or tail=='u1_voice_messages.json'):files['backend/'+tail]=path
+        if folder=='backend' and (path.suffix in ('.py','.ps1','.cjs') or tail in ('u1_voice_messages.json','u1_telegram_control_messages.json')):files['backend/'+tail]=path
         elif folder=='services':files['services/'+tail]=path
         elif folder=='alexa' and path.suffix in ('.cjs','.json'):files['alexa/'+tail]=path
         elif folder=='remote-access' and path.suffix in ('.conf','.html','.js','.json'):files['remote/'+tail]=path
@@ -69,6 +69,8 @@ def main():
                 raise ValueError('Private data / key pattern in payload: '+name)
     for required in ['backend/spool-accounting.py','backend/u1-boot-start.py','backend/u1-alexa-bounded-launch.py','ui/index.html','alexa/bridge.cjs','remote/nginx-template.conf','licenses/Node.js-LICENSE.txt','licenses/Codex-LICENSE.txt','licenses/cloudflared-LICENSE.txt']:
         if required not in files:raise ValueError('Release source not staged: '+required)
+    for helper in ROOT_HELPERS:
+        if 'backend/'+helper not in files:raise ValueError('Release root helper not staged: '+helper)
     with (args.output/'u1-companion.tar.gz').open('wb') as raw,gzip.GzipFile(fileobj=raw,mode='wb',mtime=0,filename='') as gz,tarfile.open(fileobj=gz,mode='w') as tar:
         for name,path in sorted(files.items()):
             info=tarfile.TarInfo(name);info.size=path.stat().st_size;info.mode=0o644

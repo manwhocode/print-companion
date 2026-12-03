@@ -62,7 +62,7 @@ import { Component } from 'vue-property-decorator'
 import { u1DataRequest } from '@/utils/u1DataClient'
 interface Device { id: string; name: string; family: string; online: boolean; confirmed: boolean }
 interface Config { language?: string; phraseLanguages?: Record<string, Record<string,string>>; region: string; method: string; enabled: boolean; targets: string[]; phrases: Record<string, string> }
-interface State { speechLocales?: {value:string;text:string}[]; speechCatalogs?: Record<string,Record<string,string>>; phase: string; message: string; devices: Device[]; loginUrl: string | null; externalLoginUrl?: string | null; config?: Config; test?: {id: string; phase: string}; operation?: {id: string; ok: boolean; error?: string}; lastEvent?: {kind: string; phase: string} }
+interface State { speechLocales?: {value:string;text:string}[]; speechCatalogs?: Record<string,Record<string,string>>; phase: string; sessionIssueId?: string | null; message: string; devices: Device[]; loginUrl: string | null; externalLoginUrl?: string | null; config?: Config; test?: {id: string; phase: string}; operation?: {id: string; ok: boolean; error?: string}; lastEvent?: {kind: string; phase: string} }
 @Component({ components: { U1VoiceControl } })
 export default class U1Alexa extends Vue {
   state: State | null = null
@@ -85,7 +85,7 @@ export default class U1Alexa extends Vue {
   timer: number | null = null
   disposed = false
   regions = ['amazon.de', 'amazon.com', 'amazon.co.uk', 'amazon.fr', 'amazon.it', 'amazon.es', 'amazon.co.jp', 'amazon.com.au', 'amazon.ca'].map(value => ({ value, text: value }))
-  get labels (): Record<string,string> { return { companionUpdate: u1t("Доступна новая версия"), started: u1t("Печать началась"), calibrationStarted: u1t("Калибровка K началась"), calibrationCompleted: u1t("Калибровка K завершена"), calibrationStopped: u1t("Калибровка K остановлена или не завершена"), finished: u1t("Печать завершена"), stopped: u1t("Печать остановлена"), paused: u1t("Печать на паузе"), resumed: u1t("Печать продолжена"), error: u1t("Ошибка принтера"), repeat: u1t("Напоминание об ошибке"), recovered: u1t("Ошибка устранена"), shortage: u1t("Филамент заканчивается"), maintenance: u1t("Напоминание об обслуживании"), bed: u1t("Напоминание о калибровке стола"), dryerDone: u1t("Сушка завершена"), dryerPaused: u1t("Сушка приостановлена"), scheduleFailed: u1t("Отложенный запуск не выполнен") } }
+  get labels (): Record<string,string> { return { bedCalibrationStarted: u1t("Калибровка стола началась"), bedCalibrationCompleted: u1t("Калибровка стола завершена"), bedCalibrationStopped: u1t("Калибровка стола остановлена или не завершена"), companionUpdate: u1t("Доступна новая версия"), started: u1t("Печать началась"), calibrationStarted: u1t("Калибровка K началась"), calibrationCompleted: u1t("Калибровка K завершена"), calibrationStopped: u1t("Калибровка K остановлена или не завершена"), finished: u1t("Печать завершена"), stopped: u1t("Печать остановлена"), paused: u1t("Печать на паузе"), resumed: u1t("Печать продолжена"), error: u1t("Ошибка принтера"), repeat: u1t("Напоминание об ошибке"), recovered: u1t("Ошибка устранена"), shortage: u1t("Филамент заканчивается"), maintenance: u1t("Напоминание об обслуживании"), bed: u1t("Напоминание о калибровке стола"), dryerDone: u1t("Сушка завершена"), dryerPaused: u1t("Сушка приостановлена"), scheduleFailed: u1t("Отложенный запуск не выполнен") } }
   get secure () { return window.isSecureContext && window.location.protocol === 'https:' }
   get available () { return !!this.state && this.state.phase !== 'offline' }
   get canEnable () { return this.state?.phase === 'connected' && this.targets.length > 0 && this.targets.every(id => this.state?.devices.some(d => d.id === id && d.confirmed)) && this.method === this.state?.config?.method && this.language === (this.state?.config?.language || 'auto') }
@@ -107,14 +107,14 @@ export default class U1Alexa extends Vue {
   async refresh () {
     if (this.reading || this.disposed) return
     this.reading = true
-    try { this.state = await u1DataRequest<State>('alexa_state', {}, 8000); if (!this.initialized) this.sync() } catch (error) { this.error = (error as Error).message } finally { this.reading = false }
+    try { this.state = await u1DataRequest<State>('alexa_state', {}, 8000); this.$root.$emit('u1-alexa-state', this.state); if (!this.initialized) this.sync() } catch (error) { this.error = (error as Error).message } finally { this.reading = false }
   }
   async command (action: string, payload: unknown) {
     this.progress = action === 'test' ? u1t("Проверка звука: ожидаю ответ Amazon…") : u1t("Сохраняю настройки Alexa…")
     const result = await u1DataRequest<{id: string}>('alexa_command', { action, payload }, 10000)
     const end = Date.now() + 25000
     while (!this.disposed && Date.now() < end) {
-      const state = await u1DataRequest<State>('alexa_state', {}, 8000); this.state = state
+      const state = await u1DataRequest<State>('alexa_state', {}, 8000); this.state = state; this.$root.$emit('u1-alexa-state', state)
       if (state.operation?.id === result.id) { if (!state.operation.ok) throw new Error(({ test_required: u1t("Сначала подтвердите звук на выбранных устройствах."), invalid_return_url: u1t("Нужен полный адрес www.Amazon после входа, без изменения домена."), missing_authorization_code: u1t("В адресе нет одноразового кода. Скопируйте адрес страницы, открывшейся после входа по кнопке программы."), login_expired: u1t("Время входа истекло. Начните вход ключом заново.") } as Record<string,string>)[state.operation.error || ''] || u1t("Операция Alexa не выполнена. Обновите состояние и повторите.")); return }
       await new Promise(resolve => setTimeout(resolve, 1000))
     }

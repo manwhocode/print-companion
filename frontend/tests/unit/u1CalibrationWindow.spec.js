@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import U1CalibrationRunner from '@/components/U1CalibrationRunner.vue'
 import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1t } from '@/plugins/i18n'
 
 vi.mock('@/utils/u1DataClient', () => ({ u1DataRequest: vi.fn() }))
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.mocked(u1DataRequest).mockReset() })
@@ -35,7 +36,7 @@ it('ends the visible spinner after a bounded timeout', async () => {
   await request
   expect(vm.refreshing).toBe(false)
   expect(vm.polling).toBe(false)
-  expect(vm.message).toContain('12 секунд')
+  expect(vm.message).toContain(u1t('Не удалось обновить состояние за 12 секунд. Нажмите «Обновить датчики».'))
   vm.$destroy()
 })
 

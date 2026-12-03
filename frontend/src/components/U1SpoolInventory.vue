@@ -24,6 +24,7 @@
                         <div>{{ spoolTemperatures(spool) }}</div>
               <div v-if="spool.pricePerGram != null">{{ formatUnitPrice(spool.pricePerGram) }} {{ $u1t("за грамм") }}</div>
               <v-btn v-if="target !== null" small class="ma-1" color="primary" :disabled="busy" @click="choose(spool)">{{ $u1t("В головку") }} {{ target + 1 }}</v-btn>
+              <v-btn v-else small outlined class="ma-1" color="primary" :disabled="busy" @click="assignment = spool">{{ $u1t("Добавить в головку") }}</v-btn>
               <v-btn small class="ma-1" :disabled="busy" @click="editSpool(spool)">{{ $u1t("Изменить") }}</v-btn>
               <v-btn small outlined class="ma-1" :disabled="busy" @click="$emit('error-history', {id: spool.id, name: spool.name})">{{ $u1t("История ошибок") }}</v-btn>
                         <v-btn small class="ma-1" :disabled="busy" @click="$emit('calibration', spool.id)">{{ $u1t("Калибровка") }}</v-btn>
@@ -48,6 +49,7 @@
                         <div>{{ spoolTemperatures(spool) }}</div>
                         <div v-if="spool.pricePerGram != null">{{ formatUnitPrice(spool.pricePerGram) }} {{ $u1t("за грамм") }}</div>
                         <v-btn v-if="target !== null" small class="ma-1" color="primary" :disabled="busy" @click="choose(spool)">{{ $u1t("В головку") }} {{ target + 1 }}</v-btn>
+                        <v-btn v-else small outlined class="ma-1" color="primary" :disabled="busy" @click="assignment = spool">{{ $u1t("Добавить в головку") }}</v-btn>
                         <v-btn small class="ma-1" :disabled="busy" @click="editSpool(spool)">{{ $u1t("Изменить") }}</v-btn>
                         <v-btn small outlined class="ma-1" :disabled="busy" @click="$emit('error-history', {id: spool.id, name: spool.name})">{{ $u1t("История ошибок") }}</v-btn>
                         <v-btn small class="ma-1" :disabled="busy" @click="$emit('calibration', spool.id)">{{ $u1t("Калибровка") }}</v-btn>
@@ -86,6 +88,23 @@
         </template>
       </v-card-text>
       
+    </v-card>
+  </v-dialog>
+  <v-dialog content-class="u1-dialog u1-unified-dialog" :value="assignment !== null && opened" max-width="520" @input="!$event && (assignment = null)">
+    <v-card v-if="assignment" class="pa-5">
+      <u1-dialog-close @close="assignment = null" />
+      <h2>{{ $u1t("Добавить в головку") }}</h2>
+      <p><span class="spool-swatch" :style="{ backgroundColor: assignment.hex }" />{{ assignment.name }} · {{ assignment.manufacturer }} · {{ assignment.material }} · {{ assignment.hex }}</p>
+      <p>{{ $u1t("Выберите головку, в которую установлен филамент этой катушки.") }}</p>
+      <v-list>
+        <v-list-item v-for="head in headOptions" :key="head.slot" :disabled="busy || head.disabled" @click="choose(assignment, head.slot)">
+          <span class="spool-swatch" :style="{ backgroundColor: head.hex }" />
+          <v-list-item-content>
+            <v-list-item-title>{{ $u1t("Головка") }} {{ head.slot + 1 }}</v-list-item-title>
+            <v-list-item-subtitle>{{ head.description }}</v-list-item-subtitle>
+          </v-list-item-content>
+        </v-list-item>
+      </v-list>
     </v-card>
   </v-dialog>
   <v-dialog content-class="u1-dialog u1-unified-dialog" :value="qrSpool !== null" max-width="520" @input="closeSpoolQr">
@@ -145,7 +164,7 @@
       <v-text-field v-model="spoolPrice" type="number" min="0" step="any" :label="$u1t('Цена для клиента за грамм, €')" dense :disabled="busy" />
       <v-alert v-if="draftError" type="error">{{ draftError }}</v-alert>
       <v-btn :disabled="busy" @click="spoolDraft = null">{{ $u1t("Отмена") }}</v-btn>
-      <v-btn color="primary" :loading="busy" @click="saveSpool">{{ $u1t("Сохранить") }}</v-btn>
+      <v-btn color="primary" :loading="busy" @click="saveSpool()">{{ $u1t("Сохранить") }}</v-btn>
     </v-card>
   </v-dialog>
   <v-dialog content-class="u1-dialog u1-unified-dialog" :value="coreDraft !== null" max-width="480" persistent>
@@ -205,6 +224,7 @@ function grams (input: string, allowZero: boolean) {
 @Component
 export default class U1SpoolInventory extends Vue {
   @Prop({ default: () => [] }) readonly colors!: Color[]
+  @Prop({ default: () => [] }) readonly headOptions!: { slot: number; hex: string; description: string; disabled: boolean }[]
   @Prop({ default: () => ({}) }) readonly totals!: Record<string, number>
   inventory = emptyInventory()
   opened = false
@@ -212,6 +232,7 @@ export default class U1SpoolInventory extends Vue {
   busy = false
   section: 'spools' | 'cores' = 'spools'
   target: number | null = null
+  assignment: Spool | null = null
   spoolSearch = ''
   error = ''
   draftError = ''
@@ -343,6 +364,8 @@ export default class U1SpoolInventory extends Vue {
   }
 
   open (section: 'spools' | 'cores', slot: number | null = null) {
+    this.assignment = null
+    if (slot !== null && slot !== this.target) this.spoolSearch = ''
     this.section = section
     this.target = slot
     this.opened = true
@@ -421,9 +444,11 @@ export default class U1SpoolInventory extends Vue {
             records: {state: string; rows: {spoolId?: string}[]}[];
           }>('u1_spool_usage_v1')
           const value = usage.data.result.value
-          if (value.tracked?.rows.some(row => row.spoolId === spool.id) ||
-              value.records.some(record => record.state === 'review' && record.rows.some(row => row.spoolId === spool.id))) {
-            throw new Error(u1t("Сначала дождитесь списания или подтвердите расход в журнале."))
+          if (value.tracked?.rows.some(row => row.spoolId === spool.id)) {
+            throw new Error(u1t("Дождитесь завершения обработки расхода текущей печати."))
+          }
+          if (value.records.some(record => record.state === 'review' && record.rows.some(row => row.spoolId === spool.id))) {
+            throw new Error(u1t('Вы изменили вес, но у этой катушки есть неподтверждённые списания. Откройте «{p0}», проверьте и подтвердите их. Затем снова сохраните новый вес.', { p0: u1t('Списание филамента') }))
           }
           totals = value.totals
         } catch (error) {
@@ -548,10 +573,11 @@ export default class U1SpoolInventory extends Vue {
       : u1t("Выделите и скопируйте адрес вручную.")
   }
 
-  choose (spool: Spool) {
-    if (this.target === null) return
+  choose (spool: Spool, slot: number | null = this.target) {
+    if (slot === null || this.busy || !this.headOptions.some(head => head.slot === slot && !head.disabled)) return
+    this.assignment = null
     this.opened = false
-    this.$emit('choose', { slot: this.target, preset: { ...spool, spoolId: spool.id } })
+    this.$emit('choose', { slot, preset: { ...spool, spoolId: spool.id } })
   }
 
   mounted () { this.load() }

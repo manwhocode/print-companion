@@ -6,8 +6,8 @@ import paramiko
 DEFAULT_PASSWORD='snapmaker'
 ROOT=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent.parent))
 TEXT={
- 'ru':{'title':'U1 Companion — установка и удаление','address':'IP или имя принтера:','password':'SSH-пароль root:','agree':'Я ознакомился(лась) с GPL-3.0, отсутствием гарантий и ограничением ответственности.','install':'Установить модуль','update':'Обновить модуль','uninstall':'Удалить модуль','cancel':'Отмена','required':'Укажите адрес принтера и SSH-пароль.','fingerprint':'Первое подключение. Сверьте отпечаток SSH с вашим принтером:\n\n{fingerprint}\n\nДоверять этому принтеру?','changed':'SSH-ключ принтера изменился. Подключение остановлено.','done':'Готово. Нажмите Enter, чтобы закрыть окно.','failed':'Операция не завершена. Проверьте сообщение выше. Нажмите Enter для выхода.'},
- 'en':{'title':'U1 Companion — install and uninstall','address':'Printer IP or hostname:','password':'Root SSH password:','agree':'I have read GPL-3.0, the warranty disclaimer and limitation of liability.','install':'Install module','update':'Update module','uninstall':'Uninstall module','cancel':'Cancel','required':'Enter the printer address and SSH password.','fingerprint':'First connection. Compare this SSH fingerprint with your printer:\n\n{fingerprint}\n\nTrust this printer?','changed':'The printer SSH key has changed. Connection stopped.','done':'Done. Press Enter to close.','failed':'Operation did not complete. Review the message above. Press Enter to exit.'}}
+ 'ru':{'title':'Print Companion — установка и удаление','address':'IP или имя принтера:','password':'SSH-пароль root:','agree':'Я ознакомился(лась) с GPL-3.0, отсутствием гарантий и ограничением ответственности.','install':'Установить модуль','update':'Обновить модуль','uninstall':'Удалить модуль','cancel':'Отмена','required':'Укажите адрес принтера и SSH-пароль.','fingerprint':'Первое подключение. Сверьте отпечаток SSH с вашим принтером:\n\n{fingerprint}\n\nДоверять этому принтеру?','changed':'SSH-ключ принтера изменился. Подключение остановлено.','done':'Готово. Нажмите Enter, чтобы закрыть окно.','failed':'Операция не завершена. Проверьте сообщение выше. Нажмите Enter для выхода.'},
+ 'en':{'title':'Print Companion — install and uninstall','address':'Printer IP or hostname:','password':'Root SSH password:','agree':'I have read GPL-3.0, the warranty disclaimer and limitation of liability.','install':'Install module','update':'Update module','uninstall':'Uninstall module','cancel':'Cancel','required':'Enter the printer address and SSH password.','fingerprint':'First connection. Compare this SSH fingerprint with your printer:\n\n{fingerprint}\n\nTrust this printer?','changed':'The printer SSH key has changed. Connection stopped.','done':'Done. Press Enter to close.','failed':'Operation did not complete. Review the message above. Press Enter to exit.'}}
 
 
 TEXT['ru'].update(changed_password='SSH-пароль меняли',prerequisite='Перед подключением включите Root Access / SSH в настройках принтера. Названия пунктов зависят от прошивки. Принтер должен быть свободен, нагрев выключен.',factory_password='Если SSH-пароль не меняли, установщик использует стандартный автоматически.',required='Укажите адрес принтера. Если SSH-пароль меняли, введите свой пароль.')
@@ -28,7 +28,7 @@ def window():
     from tkinter import ttk,messagebox
     from tkinter.scrolledtext import ScrolledText
     language='ru' if (locale.getlocale()[0] or '').startswith(('ru','uk','be')) else 'en'
-    root=tk.Tk();root.geometry('780x760');root.minsize(640,680);root.title('U1 Companion')
+    root=tk.Tk();root.geometry('780x760');root.minsize(640,680);root.title('Print Companion')
     root.iconbitmap(default=str(ROOT/'desktop/assets/u1-companion.ico'))
     frame=ttk.Frame(root,padding=14);frame.pack(fill='both',expand=True)
     lang=tk.StringVar(value=language);host=tk.StringVar();password=tk.StringVar();accepted=tk.BooleanVar(value=False);changed_password=tk.BooleanVar(value=False);result={}
@@ -58,7 +58,7 @@ def window():
         h=host.get().strip()
         credential=connection_password(changed_password.get(),password.get())
         if not h or not re.fullmatch(r'[A-Za-z0-9.:-]{1,253}',h) or not credential:
-            messagebox.showerror('U1 Companion',text['required'],parent=root);return
+            messagebox.showerror('Print Companion',text['required'],parent=root);return
         result.update(host=h,password=credential,action=action,language=lang.get());password.set('');root.destroy()
     for action in ['install','update','uninstall']:
         buttons[action]=ttk.Button(actions,command=lambda a=action:choose(a));buttons[action].pack(side='left',padx=(0,8),fill='x',expand=True)
@@ -101,12 +101,12 @@ def execute(options):
     from tkinter import Tk,messagebox
     text=TEXT[options['language']];transport=None
     try:
-        print('U1 Companion — '+text[options['action']],flush=True)
+        print('Print Companion — '+text[options['action']],flush=True)
         print('Keep this window open until the operation finishes.\n',flush=True)
         transport=paramiko.Transport(socket.create_connection((options['host'],22),timeout=15));transport.start_client(timeout=20)
         def ask(fingerprint):
             prompt=Tk();prompt.withdraw()
-            try:return messagebox.askyesno('U1 Companion',text['fingerprint'].format(fingerprint=fingerprint),parent=prompt)
+            try:return messagebox.askyesno('Print Companion',text['fingerprint'].format(fingerprint=fingerprint),parent=prompt)
             finally:prompt.destroy()
         try:keys,path=verify_host(options['host'],transport.get_remote_server_key(),ask)
         except ValueError as error:
@@ -133,7 +133,7 @@ def execute(options):
 
 
 def main():
-    parser=argparse.ArgumentParser(description='Universal U1 Companion installer/uninstaller; no module version is embedded.')
+    parser=argparse.ArgumentParser(description='Universal Print Companion installer/uninstaller; no module version is embedded.')
     parser.add_argument('--self-test',action='store_true',help='Check bundled imports and license files; no UI acceptance or network activity')
     args=parser.parse_args()
     if args.self_test:

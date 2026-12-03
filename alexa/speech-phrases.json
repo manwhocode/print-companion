@@ -17,7 +17,10 @@
     "dryerDone": "Die Filamenttrocknung ist abgeschlossen.",
     "dryerPaused": "Die Filamenttrocknung ist pausiert. Die Bettheizung wurde ausgeschaltet.",
     "scheduleFailed": "Ihr geplanter Druck konnte nicht starten. Bitte prüfen Sie den Drucker.",
-    "companionUpdate": "Ein neues Update für U eins Companion ist verfügbar."
+    "companionUpdate": "Ein neues Update für U eins Companion ist verfügbar.",
+    "bedCalibrationStarted": "Die Druckbettkalibrierung wurde gestartet.",
+    "bedCalibrationCompleted": "Die Druckbettkalibrierung ist abgeschlossen.",
+    "bedCalibrationStopped": "Die Druckbettkalibrierung wurde gestoppt. Bitte prüfen Sie den Drucker."
   },
   "fr": {
     "started": "Votre impression a démarré.",
@@ -37,7 +40,10 @@
     "dryerDone": "Le séchage du filament est terminé.",
     "dryerPaused": "Le séchage du filament est en pause. Le chauffage du plateau est éteint.",
     "scheduleFailed": "Votre impression programmée n'a pas pu démarrer. Vérifiez l'imprimante.",
-    "companionUpdate": "Une mise à jour de U un Companion est disponible."
+    "companionUpdate": "Une mise à jour de U un Companion est disponible.",
+    "bedCalibrationStarted": "L’étalonnage du plateau a commencé.",
+    "bedCalibrationCompleted": "L’étalonnage du plateau est terminé.",
+    "bedCalibrationStopped": "L’étalonnage du plateau s’est arrêté. Vérifiez l’imprimante."
   },
   "it": {
     "started": "La stampa è iniziata.",
@@ -57,7 +63,10 @@
     "dryerDone": "L'asciugatura del filamento è terminata.",
     "dryerPaused": "L'asciugatura del filamento è in pausa. Il riscaldamento del piano è spento.",
     "scheduleFailed": "La stampa programmata non è partita. Controlla la stampante.",
-    "companionUpdate": "È disponibile un aggiornamento di U uno Companion."
+    "companionUpdate": "È disponibile un aggiornamento di U uno Companion.",
+    "bedCalibrationStarted": "La calibrazione del piano è iniziata.",
+    "bedCalibrationCompleted": "La calibrazione del piano è completata.",
+    "bedCalibrationStopped": "La calibrazione del piano si è interrotta. Controlla la stampante."
   },
   "es": {
     "started": "La impresión ha comenzado.",
@@ -77,7 +86,10 @@
     "dryerDone": "El secado del filamento ha terminado.",
     "dryerPaused": "El secado del filamento está en pausa. La calefacción de la cama está apagada.",
     "scheduleFailed": "La impresión programada no pudo comenzar. Revisa la impresora.",
-    "companionUpdate": "Hay una actualización de U uno Companion disponible."
+    "companionUpdate": "Hay una actualización de U uno Companion disponible.",
+    "bedCalibrationStarted": "La calibración de la cama ha comenzado.",
+    "bedCalibrationCompleted": "La calibración de la cama ha terminado.",
+    "bedCalibrationStopped": "La calibración de la cama se ha detenido. Comprueba la impresora."
   },
   "pt": {
     "started": "A impressão começou.",
@@ -97,7 +109,10 @@
     "dryerDone": "A secagem do filamento foi concluída.",
     "dryerPaused": "A secagem do filamento está pausada. O aquecimento da mesa foi desligado.",
     "scheduleFailed": "A impressão agendada não pôde começar. Verifique a impressora.",
-    "companionUpdate": "Está disponível uma atualização do U um Companion."
+    "companionUpdate": "Está disponível uma atualização do U um Companion.",
+    "bedCalibrationStarted": "A calibração da mesa começou.",
+    "bedCalibrationCompleted": "A calibração da mesa foi concluída.",
+    "bedCalibrationStopped": "A calibração da mesa foi interrompida. Verifique a impressora."
   },
   "ja": {
     "started": "印刷を開始しました。",
@@ -117,7 +132,10 @@
     "dryerDone": "フィラメントの乾燥が完了しました。",
     "dryerPaused": "フィラメントの乾燥を一時停止しました。ベッドの加熱は停止しています。",
     "scheduleFailed": "予約した印刷を開始できませんでした。プリンターを確認してください。",
-    "companionUpdate": "U1コンパニオンの新しい更新が利用できます。"
+    "companionUpdate": "U1コンパニオンの新しい更新が利用できます。",
+    "bedCalibrationStarted": "ベッドのキャリブレーションを開始しました。",
+    "bedCalibrationCompleted": "ベッドのキャリブレーションが完了しました。",
+    "bedCalibrationStopped": "ベッドのキャリブレーションが停止しました。プリンターを確認してください。"
   },
   "hi": {
     "started": "आपकी प्रिंटिंग शुरू हो गई है।",
@@ -137,7 +155,10 @@
     "dryerDone": "फिलामेंट का सूखना पूरा हो गया है।",
     "dryerPaused": "फिलामेंट सुखाना रोक दिया गया है। बेड की हीटिंग बंद कर दी गई है।",
     "scheduleFailed": "आपकी निर्धारित प्रिंटिंग शुरू नहीं हो सकी। कृपया प्रिंटर जाँचें।",
-    "companionUpdate": "यू वन कंपैनियन का नया अपडेट उपलब्ध है।"
+    "companionUpdate": "यू वन कंपैनियन का नया अपडेट उपलब्ध है।",
+    "bedCalibrationStarted": "प्रिंट बेड का कैलिब्रेशन शुरू हो गया है।",
+    "bedCalibrationCompleted": "प्रिंट बेड का कैलिब्रेशन पूरा हो गया है।",
+    "bedCalibrationStopped": "प्रिंट बेड का कैलिब्रेशन रुक गया है। कृपया प्रिंटर की जाँच करें।"
   },
   "ar": {
     "started": "بدأت الطباعة.",
@@ -157,6 +178,9 @@
     "dryerDone": "اكتمل تجفيف الفتيل.",
     "dryerPaused": "تم إيقاف تجفيف الفتيل مؤقتًا وإيقاف تسخين المنصة.",
     "scheduleFailed": "تعذر بدء الطباعة المجدولة. يرجى فحص الطابعة.",
-    "companionUpdate": "يتوفر تحديث جديد لتطبيق يو ون كومبانيون."
+    "companionUpdate": "يتوفر تحديث جديد لتطبيق يو ون كومبانيون.",
+    "bedCalibrationStarted": "بدأت معايرة سطح الطباعة.",
+    "bedCalibrationCompleted": "اكتملت معايرة سطح الطباعة.",
+    "bedCalibrationStopped": "توقفت معايرة سطح الطباعة. يرجى فحص الطابعة."
   }
 }

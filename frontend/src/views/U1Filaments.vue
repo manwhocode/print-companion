@@ -5,12 +5,12 @@
         <div class="companion-brand">
           <img class="companion-logo" src="../assets/u1-companion.png" alt="" width="64" height="64">
           <div>
-          <h1>U1 Companion</h1>
+          <h1>Print Companion</h1><small>Your smart 3D printing assistant</small>
           <p>{{ $u1t("Катушки, печать и обслуживание вашего U1.") }}</p>
           </div>
         </div>
-        <div class="companion-main-menu"><u1-update-check compact /><u1-program-settings class="companion-settings" @gpt="openGpt">
-          <template #installer><v-btn outlined color="primary" href="https://github.com/manwhocode/u1-companion/releases/latest/download/U1-Companion-Setup.exe" target="_blank" rel="noopener noreferrer">{{ $u1t("Скачать EXE") }}</v-btn><p class="mt-3"><v-btn outlined href="https://github.com/manwhocode/u1-companion/releases/latest/download/U1-Companion-macOS.zip" target="_blank" rel="noopener noreferrer">{{ $u1t("Скачать установщик macOS") }}</v-btn></p></template>
+        <div class="companion-main-menu"><u1-update-check compact /><u1-program-settings ref="programSettings" class="companion-settings" @gpt="openGpt">
+          <template #installer><v-btn outlined color="primary" href="https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-Setup.exe" target="_blank" rel="noopener noreferrer">{{ $u1t("Скачать EXE") }}</v-btn><p class="mt-3"><v-btn outlined href="https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-macOS.zip" target="_blank" rel="noopener noreferrer">{{ $u1t("Скачать установщик macOS") }}</v-btn></p></template>
           <template #connection>
 <v-expansion-panels accordion flat class="connection-sections">
 
@@ -41,9 +41,10 @@
 <v-expansion-panel><v-expansion-panel-header>{{ $u1t("Температуры и K") }}</v-expansion-panel-header><v-expansion-panel-content><u1-print-profiles inline /></v-expansion-panel-content></v-expansion-panel>
 </v-expansion-panels></template>
         </u1-program-settings>
-        <v-btn icon outlined class="main-gpt-button" :aria-label="$u1t('Открыть чат GPT')" title="GPT" :aria-expanded="gptOpen" aria-controls="companion-gpt-chat" @click="toggleGpt"><svg width="26" height="26" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"><path v-for="n in 6" :key="n" :transform="'rotate(' + ((n - 1) * 60) + ' 24 24)'" d="M24 5 C34 2 43 13 37 23 L25 30 L17 25 L17 13 L24 9 L31 13 L31 23" /></g></svg></v-btn></div>
+        <v-btn icon outlined class="main-gpt-button" :aria-label="$u1t('Открыть чат GPT')" title="GPT" :aria-expanded="gptOpen" aria-controls="companion-gpt-chat" @click="toggleGpt"><svg width="26" height="26" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"><path v-for="n in 6" :key="n" :transform="'rotate(' + ((n - 1) * 60) + ' 24 24)'" d="M24 5 C34 2 43 13 37 23 L25 30 L17 25 L17 13 L24 9 L31 13 L31 23" /></g></svg></v-btn><u1-printer-camera /></div>
       </div>
       <u1-calibration ref="calibrations" hide-launcher @saved="reloadUserData" /><u1-maintenance /><u1-update-notice />
+      <u1-alexa-session-notice @settings="openAlexaSettings" />
     </v-card>
     <v-dialog v-model="gptOpen" max-width="760" scrollable content-class="u1-dialog u1-unified-dialog"><v-card><u1-dialog-close @close="gptOpen = false" /><v-card-title>GPT</v-card-title><v-card-text><U1AI v-if="gptVisited" /></v-card-text></v-card></v-dialog>
     <u1-print-player ref="printPlayer" @timer="openPauseTimer">
@@ -54,9 +55,9 @@
         <h2>{{ $u1t("Библиотека") }}</h2>
         <div class="library-actions">
           <u1-filament-library ref="library" class="library-controls" @error-history="openErrorHistory('color', $event)" @calibration="openCalibration('color', $event)" @select="selectLibraryPreset" @write-tag="writeTag" @read-tag="readTag(null)" @entries="colors = $event" />
-          <u1-spool-inventory ref="spools" class="library-controls" @error-history="openErrorHistory('spool', $event)" @calibration="openCalibration('spool', $event)" :colors="colors" :totals="usageTotals" @inventory="spoolInventory = $event" @write-tag="writeTag" @choose="selectLibraryPreset" />
-          <u1-filament-stock />
+          <u1-spool-inventory ref="spools" class="library-controls" @error-history="openErrorHistory('spool', $event)" @calibration="openCalibration('spool', $event)" :colors="colors" :totals="usageTotals" :head-options="spoolHeadOptions" @inventory="spoolInventory = $event" @write-tag="writeTag" @choose="chooseHeadSpool" />
           <v-btn color="primary" @click="openCatalog">{{ $u1t("Каталог Snapmaker") }}</v-btn>
+          <u1-filament-stock />
         </div>
       </div>
       <div class="workspace-section">
@@ -92,9 +93,10 @@
           <p v-if="assignedSpools[slot] && head.loaded">{{ $u1t("Привязана катушка «") }}{{ assignedSpools[slot].name }}» · {{ assignedSpools[slot].grams }} {{ $u1t("г") }}</p>
           <p>{{ assignedSpools[slot] ? savedCalibration(slot) : $u1t("Сохранённая калибровка: выберите катушку") }} {{ $u1t("(текущая") }} {{ livePressureAdvance[slot] ?? $u1t("нет данных") }})</p>
           <p v-if="selectedSpools[slot]">{{ $u1t("Выбрана катушка «") }}{{ selectedSpools[slot].name }}{{ $u1t("» · подтвердите через «Проверить и применить»") }}</p>
+          <v-text-field :value="headSpoolLabel(slot)" :label="$u1t('Катушка для головки {p0}', { p0: slot + 1 })" :append-icon="spoolChevronIcon" :disabled="busy || !head.loaded || !head.editable" readonly dense outlined class="head-spool-picker" @click="openHeadSpoolPicker(slot)" @click:append="openHeadSpoolPicker(slot)" @keydown.enter.prevent="openHeadSpoolPicker(slot)" @keydown.space.prevent="openHeadSpoolPicker(slot)" />
           <div class="head-fields">
             <v-select v-model="head.material" :items="materials" :label="$u1t('Материал')" :disabled="busy" dense outlined hide-details />
-            <v-combobox v-model="head.manufacturer" :items="manufacturers" :label="$u1t('Производитель')" :disabled="busy" dense outlined hide-details />
+            <v-combobox v-model="head.manufacturer" :items="manufacturers" :label="$u1t('Производитель')" :disabled="busy" dense outlined hide-details @change="rememberManufacturer(slot)" />
             <v-text-field v-model="head.hex" :label="$u1t('HEX цвета')" placeholder="#39FF14" :disabled="busy" maxlength="7" dense outlined hide-details />
             <div class="color-controls">
               <label class="color-input">
@@ -190,13 +192,14 @@
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
-import { mdiQrcodeScan, mdiPaletteOutline, mdiContentSaveOutline } from '@mdi/js'
+import { mdiQrcodeScan, mdiPaletteOutline, mdiContentSaveOutline, mdiChevronDown } from '@mdi/js'
 import { Component, Watch } from 'vue-property-decorator'
 import QrcodeVue from 'qrcode.vue'
 import QrScanner from '@/utils/reliableQrScanner'
 import U1FilamentLibrary, { type Entry } from '@/components/U1FilamentLibrary.vue'
 import U1Nfc from '@/components/U1Nfc.vue'
 import U1SpoolInventory, { remainingGrams } from '@/components/U1SpoolInventory.vue'
+import U1PrinterCamera from '@/components/U1PrinterCamera.vue'
 import U1FilamentStock from '@/components/U1FilamentStock.vue'
 import U1SpoolUsage from '@/components/U1SpoolUsage.vue'
 import U1DataBackup from '@/components/U1DataBackup.vue'
@@ -204,6 +207,7 @@ import U1Calibration from '@/components/U1Calibration.vue'
 import U1CalibrationRunner from '@/components/U1CalibrationRunner.vue'
 import U1AI from '@/views/U1AI.vue'
 import U1UpdateNotice from '@/components/U1UpdateNotice.vue'
+import U1AlexaSessionNotice from '@/components/U1AlexaSessionNotice.vue'
 import U1UpdateCheck from '@/components/U1UpdateCheck.vue'
 import U1ProgramSettings from '@/components/U1ProgramSettings.vue'
 import U1Dryer from '@/components/U1Dryer.vue'
@@ -224,10 +228,12 @@ import { printPng } from '@/utils/pngPrintSize'
 import { snapSpeedPalette } from '@/utils/snapmakerCatalog'
 import { httpClientActions as http } from '@/api/httpClientActions'
 import { assertWritable, commands, materials, validatePreset, type FilamentPreset, type TaskConfig } from '@/utils/u1Filament'
+import { assignedHeadSpool, headReviewPreset, matchesHeadPreset, readHeadManufacturers, rememberHeadManufacturer, restoredHeadManufacturer } from '@/utils/u1HeadSpool'
 
 interface Status { print_stats: { state: string }; print_task_config: TaskConfig; extruder?: {pressure_advance?: number}; extruder1?: {pressure_advance?: number}; extruder2?: {pressure_advance?: number}; extruder3?: {pressure_advance?: number} }
-@Component({ components: { U1FilamentStock, U1UpdateCheck, U1FavoriteModels, U1UpdateNotice, U1Support, U1AI, QrcodeVue, U1FilamentLibrary, U1Nfc, U1SpoolInventory, U1SpoolUsage, U1DataBackup, U1Calibration, U1CalibrationRunner, U1ProgramSettings, U1PrintProfiles, U1PrintErrors, U1Dryer, U1Maintenance, U1Scheduler, U1TimedPause, U1PrintPlayer, U1Recovery } })
+@Component({ components: { U1PrinterCamera, U1FilamentStock, U1AlexaSessionNotice, U1UpdateCheck, U1FavoriteModels, U1UpdateNotice, U1Support, U1AI, QrcodeVue, U1FilamentLibrary, U1Nfc, U1SpoolInventory, U1SpoolUsage, U1DataBackup, U1Calibration, U1CalibrationRunner, U1ProgramSettings, U1PrintProfiles, U1PrintErrors, U1Dryer, U1Maintenance, U1Scheduler, U1TimedPause, U1PrintPlayer, U1Recovery } })
 export default class U1Filaments extends Vue {
+  openAlexaSettings () { (this.$refs.programSettings as U1ProgramSettings).openAlexa() }
   gptOpen = false
   gptVisited = false
   toggleGpt () { this.gptVisited = true; this.gptOpen = !this.gptOpen }
@@ -265,6 +271,33 @@ export default class U1Filaments extends Vue {
   colors: Entry[] = []
   spoolInventory: U1SpoolInventory['inventory'] | null = null
   usageTotals: Record<string, number> = {}
+  get manufacturerStorageKey () { return 'u1-head-manufacturers:' + this.$typedState.config.apiUrl }
+  rememberManufacturer (slot: number) {
+    try { rememberHeadManufacturer(localStorage, this.manufacturerStorageKey, slot, this.heads[slot]) }
+    catch (error) { this.error(error) }
+  }
+  spoolChevronIcon = mdiChevronDown
+  headSpoolLabel (slot: number) {
+    const spool = this.selectedSpools[slot] || this.assignedSpools[slot]
+    return spool ? [spool.manufacturer, spool.name].filter(Boolean).join(' · ') : ''
+  }
+  openHeadSpoolPicker (slot: number) {
+    if (!this.busy && this.heads[slot].loaded && this.heads[slot].editable) this.openSpools(slot)
+  }
+  async chooseHeadSpool (selection: { slot: number; preset: NfcPreset }) {
+    if (!this.spoolHeadOptions.some(head => head.slot === selection.slot && !head.disabled)) return
+    this.selectLibraryPreset(selection)
+    if (this.selectedSpools[selection.slot]?.spoolId === selection.preset.spoolId) await this.review(selection.slot)
+  }
+  get spoolHeadOptions () {
+    return this.heads.map((head, slot) => ({
+      slot,
+      hex: this.validColor(head.hex),
+      disabled: this.busy || !!this.pending || !head.loaded || !head.editable,
+      description: !head.loaded ? u1t("Нет филамента") : !head.editable ? u1t("Изменение заблокировано") :
+        [head.material, this.headSpoolLabel(slot) || head.hex].filter(Boolean).join(' · ')
+    }))
+  }
   livePressureAdvance: (number | null)[] = [null, null, null, null]
   openFavoritePrint (filename: string) { void (this.$refs.printPlayer as U1PrintPlayer).chooseFavorite(filename) }
   openPauseTimer () { (this.$refs.pauseTimer as U1TimedPause).open() }
@@ -281,19 +314,26 @@ export default class U1Filaments extends Vue {
   get selectedSpools () {
     return this.heads.map((head, slot) => {
       const choice = this.spoolChoices[slot]
-      return choice && choice.material === head.material && choice.hex === head.hex?.toUpperCase() &&
-        (choice.manufacturer || '') === head.manufacturer ? choice : null
+      return choice && matchesHeadPreset(choice, head) ? choice : null
     })
   }
 
   get assignedSpools () {
     const inventory = this.spoolInventory
     return this.heads.map((head, slot) => {
-      const spool = head.loaded && inventory?.spools.find(spool =>
-        spool.id === inventory.heads[slot] && spool.hex === head.liveHex && spool.material === head.liveMaterial)
+      const spool = assignedHeadSpool(head, slot, inventory)
         const basis = !spool ? undefined : spool.inheritPurchasePrice === false ? spool : this.colors.find(c => c.id === spool.colorId)
         const purchasePerGram = basis?.purchasePrice == null ? undefined : basis.purchasePrice / (basis.purchaseWeight ?? 1000)
         return spool ? { ...spool, purchasePerGram, grams: remainingGrams(spool, this.usageTotals) } : undefined
+    })
+  }
+  @Watch('spoolInventory')
+  restoreHeadManufacturers () {
+    this.heads.forEach((head, slot) => {
+      const spool = assignedHeadSpool(head, slot, this.spoolInventory)
+      if (spool && !this.spoolChoices[slot] && head.hex === head.liveHex && head.material === head.liveMaterial) {
+        head.manufacturer = spool.manufacturer || ''
+      }
     })
   }
   qrSlot: number | null = null
@@ -370,19 +410,23 @@ export default class U1Filaments extends Vue {
       const st = await this.status()
       this.livePressureAdvance = [st.extruder, st.extruder1, st.extruder2, st.extruder3].map(extruder => typeof extruder?.pressure_advance === 'number' ? extruder.pressure_advance : null)
       const t = st.print_task_config
+      const manufacturers = readHeadManufacturers(localStorage, this.manufacturerStorageKey)
       this.spoolChoices = [null, null, null, null]
       this.heads = this.heads.map((head, i) => {
         const hex = '#' + (t.filament_color_rgba?.[i] || 'FFFFFF').slice(0, 6).toUpperCase()
         const material = t.filament_type?.[i] || ''
-        return { hex, material, manufacturer: head.manufacturer || '', loaded: t.filament_exist?.[i] === true, editable: t.filament_edit?.[i] === true, liveHex: hex, liveMaterial: material }
+        const refreshed = { hex, material, manufacturer: hex === head.liveHex && material === head.liveMaterial ? head.manufacturer || '' : '', loaded: t.filament_exist?.[i] === true, editable: t.filament_edit?.[i] === true, liveHex: hex, liveMaterial: material }
+        refreshed.manufacturer = restoredHeadManufacturer(refreshed, assignedHeadSpool(refreshed, i, this.spoolInventory), manufacturers[i])
+        return refreshed
       })
+      this.restoreHeadManufacturers()
     } catch (e) { this.error(e) } finally { this.busy = false }
   }
   async review (slot: number, tag?: NfcPreset) {
     if (this.busy || this.pending) return
     this.busy = true; this.message = ''
     try {
-      const input: NfcPreset = tag || this.selectedSpools[slot] || this.heads[slot]
+      const input: NfcPreset = tag || headReviewPreset(this.heads[slot], this.selectedSpools[slot], this.assignedSpools[slot])
       const { spoolId } = input
       const inventory = this.$refs.spools as U1SpoolInventory
       const spool = spoolId ? await inventory.findSpool(spoolId) : undefined
@@ -428,6 +472,7 @@ export default class U1Filaments extends Vue {
       const after = (await this.status()).print_task_config
       if (after.filament_color_rgba[slot].toUpperCase() !== preset.hex.slice(1) + 'FF' || after.filament_type[slot] !== preset.material || after.filament_vendor[slot] === 'NONE') throw new Error(u1t("Принтер не подтвердил все данные. Возможна частичная запись — обновите состояние и проверьте экран U1."))
       this.heads[slot].manufacturer = preset.manufacturer || ''
+      rememberHeadManufacturer(localStorage, this.manufacturerStorageKey, slot, preset)
       try { await inventory.assign(slot, spoolId || null) }
       catch (e) { throw new Error(u1t("Принтер подтвердил материал и цвет, но привязка катушки не сохранена. {p0}", { p0: String(e) })) }
       this.failed = false; this.message = u1t("Головка {p0}: {p1} {p2} — подтверждено принтером", { p0: slot + 1, p1: preset.material, p2: preset.hex })
@@ -603,7 +648,7 @@ export default class U1Filaments extends Vue {
 .usage-actions-grid .v-btn { width:100%; min-width:0; height:44px !important; margin:0 !important; padding:6px 8px !important; border-radius:4px; letter-spacing:.01em; text-transform:none; font-size:14px; font-weight:500 }
 .usage-actions-grid .v-btn .v-btn__content { white-space:normal; flex-shrink:1; line-height:1.2; text-align:center }
 @media(max-width:600px) { .usage-actions-grid .v-btn { font-size:12px } }
-.u1-dialog input[type="file"] { display:block; max-width:100%; margin-top:8px; font-size:14px; color:inherit }
+.u1-dialog input[type="file"]:not([hidden]) { display:block; max-width:100%; margin-top:8px; font-size:14px; color:inherit }
 .u1-dialog input[type="file"]::file-selector-button { background:#36363c; color:#fff; border:1px solid #929298; border-radius:8px; padding:10px 14px; margin-right:10px; font:inherit; font-weight:600; cursor:pointer }
 .u1-dialog input[type="file"]:focus-visible { outline:2px solid var(--v-primary-base); outline-offset:3px }
 .u1-dialog input[type="file"]:disabled::file-selector-button { opacity:.5; cursor:default }

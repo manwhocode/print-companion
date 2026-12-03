@@ -27,13 +27,13 @@ export async function aiRequest<T> (path: string, payload?: unknown): Promise<T>
       method: payload === undefined ? 'GET' : 'POST', data: payload, timeout: 15000,
       headers: { 'Content-Type': 'application/json', 'X-U1-AI-Session': session }
     })
-    if (!result.data.ok) throw new Error(result.data.error || u1t("Запрос AI не выполнен."))
+    if (!result.data.ok) throw new Error(u1t(result.data.error || "Запрос AI не выполнен."))
     return result.data.value
   } catch (error) {
     if (axios.isAxiosError(error)) {
       if (error.response?.status === 403) { session = ''; expires = 0 }
       const message = error.response?.data?.error
-      throw new Error(typeof message === 'string' ? message : u1t("Нет подтверждённого ответа AI. Команда автоматически не повторяется."))
+      throw new Error(u1t(typeof message === 'string' ? message : "Нет подтверждённого ответа AI. Команда автоматически не повторяется."))
     }
     throw error
   }

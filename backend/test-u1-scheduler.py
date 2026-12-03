@@ -81,7 +81,14 @@ class Tests(unittest.TestCase):
    with self.assertRaises(ValueError):self.s.check(self.store,'part.gcode',[0,1,2,3])
    self.status=status;self.queue=[];self.store.calibration_jobs.active=False
    if name=='dryer':(self.root/'drying/state.json').unlink()
- def test_filament_type_color_and_stock_required(self):
+ def test_file_color_can_differ_and_material_error_names_both_materials(self):
+  self.meta['filament_colour']='#FFFFFF;#FFFFFF;#FFFFFF;#FFFFFF'
+  self.assertTrue(self.prepare()['rows'])
+  self.meta['filament_type']='ABS;PLA;PLA;PLA'
+  with self.assertRaisesRegex(ValueError,'T1: в файле ABS, а в головке 1 — PLA'):
+   self.prepare()
+  self.assertEqual(self.calls,[])
+ def test_filament_type_physical_spool_color_and_stock_required(self):
   for change in ('material','color','missing','stock','nozzle'):
    status=copy.deepcopy(self.status);data=copy.deepcopy(self.data)
    if change=='material':self.status['print_task_config']['filament_type'][0]='ABS'

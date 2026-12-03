@@ -41,10 +41,17 @@
           <template #item.time="{ item }">{{ date(item.time) }}</template>
           <template #item.kind="{ item }">{{ item.kind === 'service' ? $u1t("Обслуживание") : $u1t("Калибровка стола") }}</template>
           <template #item.seconds="{ item }">{{ hours(item.seconds) }} {{ $u1t("ч") }}</template>
+          <template #item.actions="{ item }"><v-btn icon small :disabled="saving" :title="$u1t('Удалить')" :aria-label="$u1t('Удалить')" @click="askDelete(item.id)"><v-icon small>{{ deleteIcon }}</v-icon></v-btn></template>
         </v-data-table>
       </v-card-text>
       <v-card-text v-else>{{ $u1t("Счётчики ещё не получены.") }} {{ error || state?.message }}</v-card-text>
       
+    </v-card>
+  </v-dialog>
+  <v-dialog v-model="deleteOpen" content-class="u1-maintenance-dialog u1-unified-dialog" max-width="490" :persistent="saving">
+    <v-card><u1-dialog-close @close="!saving && (deleteOpen = false)" /><v-card-title>{{ $u1t("Удалить") }}</v-card-title>
+      <v-card-text><p>{{ $u1t("Удалить эту запись из истории? Счётчики обслуживания и калибровки не изменятся.") }}</p><v-alert v-if="error" dense type="error">{{ error }}</v-alert></v-card-text>
+      <v-card-actions class="maintenance-actions"><v-btn outlined :disabled="saving" @click="deleteOpen = false">{{ $u1t("Отмена") }}</v-btn><v-spacer /><v-btn color="error" :disabled="saving" :loading="saving" @click="deleteHistory">{{ $u1t("Удалить") }}</v-btn></v-card-actions>
     </v-card>
   </v-dialog>
   <v-dialog v-model="bedConfirmOpen" content-class="u1-maintenance-dialog u1-unified-dialog" max-width="560">
@@ -84,6 +91,7 @@ import { u1t } from '@/plugins/i18n'
 
 
 import Vue from 'vue'
+import { mdiDeleteOutline } from '@mdi/js'
 import { Component } from 'vue-property-decorator'
 import { u1DataRequest } from '@/utils/u1DataClient'
 interface Period { enabled: boolean; hours: number | null; days: number | null; months: number | null; prints: number | null }
@@ -114,6 +122,11 @@ export default class U1Maintenance extends Vue {
     }
     if (await this.change({ action: 'periods', value })) this.periodsOpen = false
   }
+  deleteIcon = mdiDeleteOutline
+  deleteOpen = false
+  deleteId = ''
+  askDelete (id: string) { this.deleteId = id; this.error = ''; this.deleteOpen = true }
+  async deleteHistory () { if (this.deleteId && await this.change({ action: 'delete_history', id: this.deleteId, confirmed: true })) { this.deleteOpen = false; this.deleteId = '' } }
   opened = false
   bedConfirmOpen = false
   bedConfirmed = false
@@ -125,7 +138,7 @@ export default class U1Maintenance extends Vue {
   saving = false
   loading = false
   timer: number | null = null
-  get historyHeaders () { return [{ text: u1t("Дата"), value: 'time' }, { text: u1t("Работы"), value: 'kind' }, { text: u1t("Общая наработка"), value: 'seconds' }] }
+  get historyHeaders () { return [{ text: u1t("Дата"), value: 'time' }, { text: u1t("Работы"), value: 'kind' }, { text: u1t("Общая наработка"), value: 'seconds' }, { text: '', value: 'actions', sortable: false, align: 'end', width: 48 }] }
   hours (value: number) { return (value / 3600).toLocaleString(this.$i18n.locale, { maximumFractionDigits: 2 }) }
   date (value?: number | null) { return value == null ? u1t("не указана") : new Date(value * 1000).toLocaleDateString(this.$i18n.locale) }
   ask (action: 'service' | 'bed') { this.action = action; this.confirmed = false; this.error = ''; this.confirmOpen = true }

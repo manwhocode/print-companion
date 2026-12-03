@@ -1,8 +1,8 @@
-# U1 Companion Alexa skill privacy notice
+# Print Companion Alexa skill privacy notice
 
 Last updated: 18 November 2026.
 
-U1 Companion is an independent, self-hosted printer companion. The personal Alexa skill connects an Amazon account to the printer installation chosen by its owner. It is not an Amazon or Snapmaker product.
+Print Companion is an independent, self-hosted printer companion. The personal Alexa skill connects an Amazon account to the printer installation chosen by its owner. It is not an Amazon or Snapmaker product.
 
 ## Data used by the voice skill
 
@@ -16,10 +16,10 @@ The voice relay does not request your name, postal address, email address, phone
 
 Pairing configuration and authentication secrets are stored privately on the owner's printer; the relay configuration is stored in the owner's Alexa-hosted project. The printer keeps request identifiers and replies to prevent duplicate actions. Entries older than 24 hours are pruned when new requests are processed; inactive installations may retain the last file until another request or owner deletion. Other printer histories and Companion records have their own local retention and are not erased by disabling the skill.
 
-The supplied relay code does not deliberately log request envelopes, pairing codes, account identifiers or authentication keys. Amazon hosting and any external tunnel provider can process operational and network metadata under their own terms. If the owner uses the optional Cloudflare tunnel, Cloudflare also handles the HTTPS connection to the printer. No central U1 Companion account or developer-operated collection server is required by this implementation.
+The supplied relay code does not deliberately log request envelopes, pairing codes, account identifiers or authentication keys. Amazon hosting and any external tunnel provider can process operational and network metadata under their own terms. If the owner uses the optional Cloudflare tunnel, Cloudflare also handles the HTTPS connection to the printer. No central Print Companion account or developer-operated collection server is required by this implementation.
 
 ## Owner control and removal
 
 The printer owner controls the installation and who may pair with it. Disable voice control in Companion and disable the skill in Alexa to stop using it. Disabling access does not automatically delete existing local files or backups. The owner can remove the private voice configuration and request records from their printer and remove the private relay configuration from their Alexa-hosted project. Keep credentials out of public repositories, issues and exports.
 
-For questions about this implementation or removal instructions, contact the project through [GitHub issues](https://github.com/manwhocode/u1-companion/issues). Do not include private identifiers, addresses, pairing codes, credentials or printer files in a public issue. For data held by Amazon or your tunnel provider, use that provider's privacy controls and support.
+For questions about this implementation or removal instructions, contact the project through [GitHub issues](https://github.com/manwhocode/print-companion/issues). Do not include private identifiers, addresses, pairing codes, credentials or printer files in a public issue. For data held by Amazon or your tunnel provider, use that provider's privacy controls and support.

@@ -1,6 +1,28 @@
 const test = require('node:test'), assert = require('node:assert/strict')
-const {reduce} = require('./events.cjs')
+const {reduce, sessionIssue} = require('./events.cjs')
 const baseline = () => ({job:'job1',print:{state:'printing'},errors:[],maintenance:{due:false},bed:{due:false}})
+
+test('expired session identity survives polling and restarts until reconnected', () => {
+ const first = sessionIssue(null, 'login_required', () => 'first')
+ const restarted = JSON.parse(JSON.stringify(first))
+ assert.equal(sessionIssue(restarted, 'connecting'), restarted)
+ assert.equal(sessionIssue(restarted, 'login_required'), restarted)
+ assert.equal(sessionIssue(first, 'connected'), null)
+ assert.deepEqual(sessionIssue(null, 'login_required', () => 'second'), { id: 'second' })
+})
+
+test('bed queues use bed phrases for every run, never filament phrases', () => {
+ let result = reduce(null, {}, 0)
+ for (const [i, terminal] of ['completed', 'failed', 'completed'].entries()) {
+  const calibration = { id: String(i), kind: 'bed', state: 'calibrating' }
+  result = reduce(result.state, { calibration }, i * 10 + 1)
+  assert.deepEqual(result.events.map(e => e.kind), ['bedCalibrationStarted'])
+  result = reduce(result.state, { calibration: { ...calibration, state: terminal } }, i * 10 + 2)
+  assert.deepEqual(result.events.map(e => e.kind), [terminal === 'completed' ? 'bedCalibrationCompleted' : 'bedCalibrationStopped'])
+  result = reduce(result.state, { calibration: { ...calibration, state: terminal } }, i * 10 + 3)
+  assert.deepEqual(result.events, [])
+ }
+})
 
 test('print_stats faults announce their cause instead of an ordinary pause or stop',()=>{
  const fault={id:523,index:0,code:38,level:2,message:'detect filament tangled!'}

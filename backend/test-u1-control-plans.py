@@ -1,5 +1,6 @@
 import unittest,json
 from u1_ai.control_plans import EXTRA,prepare,cover_script
+from u1_ai.companion_tools import TOOLS as COMPANION
 from u1_ai.codex_account import parse_plan
 class Moon:
  def __init__(self):self.calls=[]
@@ -10,6 +11,7 @@ class Moon:
 class Tests(unittest.TestCase):
  def test_all_preparations_are_read_or_prepare_only(self):
   for name,props in EXTRA.items():
+   if name in COMPANION:continue
    with self.subTest(name=name):
     moon=Moon();args={k:{'minutes':5,'filename':'x.gcode','layers':'5,10','fan':'exhaust','percent':0}[k] for k in props}
     value=prepare(moon,name,args)

@@ -4,6 +4,21 @@
 
 **[▶ Watch the full 18:37 demonstration on YouTube](https://www.youtube.com/watch?v=a3_lz2_JgmM)**
 
+## Inside U1 Companion
+
+**My spools — material, color, balance and calibration**
+
+<img src="docs/assets/showcase-spools.png" alt="My spools — material, color, balance and calibration" width="600">
+
+**Toolhead material and color settings**
+
+<img src="docs/assets/showcase-toolheads.png" alt="Toolhead material and color settings" width="900">
+
+**Telegram — print controls, photos, lighting and GPT**
+
+<img src="docs/assets/showcase-telegram.png" alt="Telegram — print controls, photos, lighting and GPT" width="600">
+
+
 ---
 
 <p align="center"><img src="docs/assets/u1-companion.png" width="144" height="144" alt="U1 Companion" /></p>

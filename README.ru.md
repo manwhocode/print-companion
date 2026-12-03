@@ -4,6 +4,21 @@
 
 **[▶ Смотреть полную демонстрацию на YouTube · 18:37](https://www.youtube.com/watch?v=a3_lz2_JgmM)**
 
+## Внутри U1 Companion
+
+**Мои катушки — материал, цвет, остаток и калибровки**
+
+<img src="docs/assets/showcase-spools.png" alt="Мои катушки — материал, цвет, остаток и калибровки" width="600">
+
+**Материалы и цвета головок принтера**
+
+<img src="docs/assets/showcase-toolheads.png" alt="Материалы и цвета головок принтера" width="900">
+
+**Telegram — управление печатью, фото, свет и GPT**
+
+<img src="docs/assets/showcase-telegram.png" alt="Telegram — управление печатью, фото, свет и GPT" width="600">
+
+
 ---
 
 <p align="center"><img src="docs/assets/u1-companion.png" width="144" height="144" alt="U1 Companion" /></p>

@@ -11,7 +11,7 @@ it('checks public metadata directly without queuing a printer request', async ()
   expect(await checkCompanionVersion()).toMatchObject({updateAvailable:true,latest:'v0.1.1-alpha.15'})
   expect(axios.get).toHaveBeenCalledTimes(2)
   expect(vi.mocked(axios.get).mock.calls[0][0]).toBe('/u1-filaments-ui/addon-status.json')
-  expect(vi.mocked(axios.get).mock.calls[1][0]).toBe('https://raw.githubusercontent.com/manwhocode/u1-companion/main/install.sh')
+  expect(vi.mocked(axios.get).mock.calls[1][0]).toBe('https://raw.githubusercontent.com/manwhocode/print-companion/main/install.sh')
   expect(rememberedCompanionVersion()).toMatchObject({installed:'v0.1.1-alpha.13',latest:'v0.1.1-alpha.15',updateAvailable:true})
 })
 

@@ -9,13 +9,13 @@ The installer runs on **Snapmaker U1**, not on your computer. Windows/macOS only
 3. Paste this command in the SSH session, review the plan, and type `y`:
 
 ```sh
-curl -fL https://raw.githubusercontent.com/manwhocode/u1-companion/main/install.sh -o /userdata/u1-companion-install.sh && sh /userdata/u1-companion-install.sh
+curl -fL https://raw.githubusercontent.com/manwhocode/print-companion/main/install.sh -o /userdata/u1-companion-install.sh && sh /userdata/u1-companion-install.sh
 ```
 
 If the printer has wget but no curl, use this download command instead:
 
 ```sh
-wget -O /userdata/u1-companion-install.sh https://raw.githubusercontent.com/manwhocode/u1-companion/main/install.sh && sh /userdata/u1-companion-install.sh
+wget -O /userdata/u1-companion-install.sh https://raw.githubusercontent.com/manwhocode/print-companion/main/install.sh && sh /userdata/u1-companion-install.sh
 ```
 
 Wait for `Installation verified` and open the printed HTTP address. The installed settings contain the HTTPS certificate/trust instructions. Certificates and remote pairing codes are generated separately on each printer. Never install a certificate supplied by someone else's printer.

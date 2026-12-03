@@ -1,5 +1,5 @@
 #!/bin/sh
-# U1 Companion bounded AI. Entire AI process tree is capped; native services stay outside.
+# Print Companion bounded AI. Entire AI process tree is capped; native services stay outside.
 worker=/home/lava/u1-addons/filament-ui/u1-ai-bounded-launch.py
 pid=/run/u1-ai.pid
 case "$1" in

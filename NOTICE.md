@@ -1,6 +1,6 @@
 # Attribution and licensing
 
-U1 Companion is an unofficial Snapmaker U1 companion interface and service layer. It is not an official Snapmaker product.
+Print Companion is an unofficial Snapmaker U1 companion interface and service layer. It is not an official Snapmaker product.
 
 The frontend derives from Snapmaker/u1-fluidd and Fluidd (fluidd-core/fluidd), including original copyright notices, under GNU GPL version 3. LICENSE preserves the upstream license. This distribution remains GPL-3.0; permission to change this repository is separate from the rights GPL gives recipients to modify and redistribute their own copies.
 

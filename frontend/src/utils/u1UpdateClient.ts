@@ -33,7 +33,7 @@ export async function readInstalledCompanionVersion (): Promise<string> {
 export async function checkCompanionVersion (): Promise<CompanionVersion> {
   const [installedResponse, releaseResponse] = await Promise.all([
     axios.get<{version:string}>('/u1-filaments-ui/addon-status.json', {baseURL:window.location.origin,timeout:15000,params:{check:Date.now()}}),
-    axios.get<string>('https://raw.githubusercontent.com/manwhocode/u1-companion/main/install.sh', {timeout:15000,responseType:'text',params:{check:Date.now()}})
+    axios.get<string>('https://raw.githubusercontent.com/manwhocode/print-companion/main/install.sh', {timeout:15000,responseType:'text',params:{check:Date.now()}})
   ])
   const installed = installedResponse.data.version
   const latest = /^VERSION=(v[0-9A-Za-z.-]+)\r?$/m.exec(releaseResponse.data)?.[1]

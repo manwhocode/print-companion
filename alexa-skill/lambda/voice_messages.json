@@ -4,7 +4,7 @@
     "pair": "First link the printer. Say link printer followed by the six digit code shown in Companion.",
     "linked": "Your Alexa account is linked to this printer.",
     "badcode": "The pairing code is incorrect or expired.",
-    "blocked": "This action is not available in the current printer state. Check U1 Companion.",
+    "blocked": "This action is not available in the current printer state. Check Print Companion.",
     "unknown": "The command result is not confirmed. Check the printer. I will not repeat the command automatically.",
     "sent": "The request was sent to the printer. Check its state in Companion.",
     "resume": "Are the tools and magnets clear, and is the printer ready to resume? Say yes to continue.",
@@ -36,7 +36,7 @@
     "deadline": "Calendar deadline in {days} days. Print hours may require earlier maintenance.",
     "timer": "Pause the print and resume automatically after {minutes} minutes? Is the movement area clear? Say yes.",
     "failure": "The printer response is not confirmed. Check Companion. Commands are not retried automatically.",
-    "setup": "U1 Companion is ready. Connect your printer in Companion settings to use voice control."
+    "setup": "Print Companion is ready. Connect your printer in Companion settings to use voice control."
   },
   "de": {
     "help": "Sage Druckerstatus, verbleibende Zeit, Druck pausieren, Druck fortsetzen, letzten Druck wiederholen, Druck abbrechen, Pause mit abgesenktem Bett oder Nachtmodus einschalten.",
@@ -75,7 +75,7 @@
     "deadline": "Kalenderfrist in {days} Tagen. Die Druckstunden können eine frühere Wartung erfordern.",
     "timer": "Druck pausieren und nach {minutes} Minuten automatisch fortsetzen? Ist der Bewegungsbereich frei? Bestätige mit Ja.",
     "failure": "Die Verbindung zum Drucker ist nicht bestätigt. Prüfe Companion. Befehle werden nicht automatisch wiederholt.",
-    "setup": "U1 Companion ist bereit. Verbinde deinen Drucker in den Companion-Einstellungen, um die Sprachsteuerung zu verwenden."
+    "setup": "Print Companion ist bereit. Verbinde deinen Drucker in den Companion-Einstellungen, um die Sprachsteuerung zu verwenden."
   },
   "fr": {
     "help": "Dites état de l’imprimante, temps restant, pause, reprise, dernière impression, annulation, pause pour les aimants ou mode nuit.",
@@ -114,7 +114,7 @@
     "deadline": "Échéance calendaire dans {days} jours. Le nombre d’heures d’impression peut nécessiter un entretien plus tôt.",
     "timer": "Mettre en pause et reprendre automatiquement après {minutes} minutes ? La zone de mouvement est-elle dégagée ? Dites oui.",
     "failure": "La réponse de l’imprimante n’est pas confirmée. Vérifiez Companion. Les commandes ne sont pas répétées automatiquement.",
-    "setup": "U1 Companion est prêt. Connectez votre imprimante dans les paramètres de Companion pour utiliser les commandes vocales."
+    "setup": "Print Companion est prêt. Connectez votre imprimante dans les paramètres de Companion pour utiliser les commandes vocales."
   },
   "es": {
     "help": "Di estado de la impresora, tiempo restante, pausar, reanudar, repetir la última impresión, cancelar, pausa para imanes o modo nocturno.",
@@ -153,7 +153,7 @@
     "deadline": "El plazo del calendario vence en {days} días. Las horas de impresión pueden requerir mantenimiento antes.",
     "timer": "¿Pausar y reanudar automáticamente después de {minutes} minutos? ¿Está libre la zona de movimiento? Di sí.",
     "failure": "No se ha confirmado la respuesta de la impresora. Comprueba Companion. Las órdenes no se repiten automáticamente.",
-    "setup": "U1 Companion está listo. Conecta la impresora en los ajustes de Companion para usar el control por voz."
+    "setup": "Print Companion está listo. Conecta la impresora en los ajustes de Companion para usar el control por voz."
   },
   "it": {
     "help": "Di stato della stampante, tempo rimanente, pausa, ripresa, ripeti l’ultima stampa, annulla, pausa per i magneti o modalità notturna.",
@@ -192,7 +192,7 @@
     "deadline": "Scadenza di calendario tra {days} giorni. Le ore di stampa possono richiedere una manutenzione anticipata.",
     "timer": "Mettere in pausa e riprendere automaticamente dopo {minutes} minuti? La zona di movimento è libera? Di sì.",
     "failure": "La risposta della stampante non è confermata. Controlla Companion. I comandi non vengono ripetuti automaticamente.",
-    "setup": "U1 Companion è pronto. Collega la stampante nelle impostazioni di Companion per usare il controllo vocale."
+    "setup": "Print Companion è pronto. Collega la stampante nelle impostazioni di Companion per usare il controllo vocale."
   },
   "pt": {
     "help": "Diga estado da impressora, tempo restante, pausar, retomar, repetir a última impressão, cancelar, pausa para ímãs ou modo noturno.",
@@ -231,7 +231,7 @@
     "deadline": "O prazo de calendário vence em {days} dias. As horas de impressão podem exigir manutenção antecipada.",
     "timer": "Pausar e retomar automaticamente após {minutes} minutos? A área de movimento está livre? Diga sim.",
     "failure": "A resposta da impressora não foi confirmada. Confira o Companion. Os comandos não são repetidos automaticamente.",
-    "setup": "O U1 Companion está pronto. Conecte sua impressora nas configurações do Companion para usar o controle por voz."
+    "setup": "O Print Companion está pronto. Conecte sua impressora nas configurações do Companion para usar o controle por voz."
   },
   "nl": {
     "help": "Zeg printerstatus, resterende tijd, afdruk pauzeren, hervatten, laatste afdruk herhalen, annuleren, pauze voor magneten of nachtmodus.",
@@ -270,7 +270,7 @@
     "deadline": "Kalenderdeadline over {days} dagen. De afdrukuren kunnen eerder onderhoud vereisen.",
     "timer": "De afdruk pauzeren en na {minutes} minuten automatisch hervatten? Is het bewegingsgebied vrij? Zeg ja.",
     "failure": "Het antwoord van de printer is niet bevestigd. Controleer Companion. Opdrachten worden niet automatisch herhaald.",
-    "setup": "U1 Companion is klaar. Verbind je printer in de Companion-instellingen om spraakbesturing te gebruiken."
+    "setup": "Print Companion is klaar. Verbind je printer in de Companion-instellingen om spraakbesturing te gebruiken."
   },
   "ja": {
     "help": "プリンターの状態、残り時間、一時停止、再開、前回の印刷の繰り返し、キャンセル、マグネット用の一時停止、ナイトモードなどを指定してください。",
@@ -309,7 +309,7 @@
     "deadline": "カレンダー上の期限まで{days}日です。印刷時間によっては、それより早いメンテナンスが必要です。",
     "timer": "印刷を一時停止し、{minutes}分後に自動再開しますか。移動範囲に障害物がないことを確認し、はいと言ってください。",
     "failure": "プリンターからの応答を確認できません。Companionを確認してください。コマンドは自動的に再送信されません。",
-    "setup": "U1 Companionの準備ができました。音声操作を使うには、Companionの設定でプリンターを接続してください。"
+    "setup": "Print Companionの準備ができました。音声操作を使うには、Companionの設定でプリンターを接続してください。"
   },
   "ar": {
     "help": "يمكنك طلب حالة الطابعة أو الوقت المتبقي أو الإيقاف المؤقت أو الاستئناف أو تكرار آخر طباعة أو الإلغاء أو التوقف لتركيب المغناطيس أو الوضع الليلي.",

@@ -76,7 +76,7 @@ class Fixture(unittest.TestCase):
         self.package_file('backend/spool-accounting.py',b'# fixture accounting\n')
         self.package_file('backend/u1-boot-start.py',(REPO/'backend/u1-boot-start.py').read_bytes())
         self.package_file('backend/u1_voice_messages.json',b'{"en":{"help":"fixture"}}')
-        self.package_file('ui/index.html',b'<title>U1 Companion</title>')
+        self.package_file('ui/index.html',b'<title>Print Companion</title>')
         self.package_file('ui/config.json',b'{"endpoints":[],"hosted":false}')
         for name in m.SERVICES:self.package_file('services/'+name,b'#!/bin/sh\n# fixture service\n')
         self.package_file('alexa/bridge.cjs',b'// fixture bridge\n')
@@ -112,7 +112,7 @@ class Fixture(unittest.TestCase):
         raw=self.p('/etc/nginx/sites-available/fluidd').read_text()
         tx.write('/etc/nginx/sites-available/fluidd',self.inst.proxy_text(raw).encode())
         tx.write('/etc/nginx/sites-enabled/u1-companion-local',b'# fixture TLS proxy\n')
-        tx.write(m.UI+'/addon-status.json',b'{"name":"U1 Companion"}')
+        tx.write(m.UI+'/addon-status.json',b'{"name":"Print Companion"}')
     def health(self,since):
         if self.health_failure:raise ValueError('injected health failure')
         if set(self.live)!=set(m.SERVICES):raise ValueError('missing service')

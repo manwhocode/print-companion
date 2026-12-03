@@ -9,7 +9,7 @@ interface Info {installed:string;latest:string;updateAvailable:boolean;checkFail
 export default class U1UpdateCheck extends Vue {
   @Prop({type:Boolean,default:false}) readonly compact!: boolean
   get installerBase () {
-    return 'https://github.com/manwhocode/u1-companion/releases/latest/download/'
+    return 'https://github.com/manwhocode/print-companion/releases/latest/download/'
   }
   updateIcon = mdiUpdate
   busy = false; error = ''; result: Info | null = null

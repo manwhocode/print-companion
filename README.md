@@ -1,10 +1,10 @@
-## Watch U1 Companion in action
+## Watch Print Companion in action
 
-[![U1 Companion — Watch the full 18:37 demonstration on YouTube](docs/assets/u1-companion-video.jpg)](https://www.youtube.com/watch?v=a3_lz2_JgmM)
+[![Print Companion — Watch the full 18:37 demonstration on YouTube](docs/assets/u1-companion-video.jpg)](https://www.youtube.com/watch?v=a3_lz2_JgmM)
 
 **[▶ Watch the full 18:37 demonstration on YouTube](https://www.youtube.com/watch?v=a3_lz2_JgmM)**
 
-## Inside U1 Companion
+## Inside Print Companion
 
 **My spools — material, color, balance and calibration**
 
@@ -21,14 +21,16 @@
 
 ---
 
-<p align="center"><img src="docs/assets/u1-companion.png" width="144" height="144" alt="U1 Companion" /></p>
+<p align="center"><img src="docs/assets/u1-companion.png" width="144" height="144" alt="Print Companion" /></p>
 
 **Public beta v0.1.1-beta.5.**
 
-Download the universal installers: **[Windows EXE](https://github.com/manwhocode/u1-companion/releases/latest/download/U1-Companion-Setup.exe)** · **[macOS ZIP](https://github.com/manwhocode/u1-companion/releases/latest/download/U1-Companion-macOS.zip)**. Installation, updating and removal are supported. This is beta software; physical print recovery remains experimental.
+Download the universal installers: **[Windows EXE](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-Setup.exe)** · **[macOS ZIP](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-macOS.zip)**. Installation, updating and removal are supported. This is beta software; physical print recovery remains experimental.
 
 
-# U1 Companion
+# Print Companion
+
+**Your smart 3D printing assistant.**
 
 Spools, printing and maintenance for Snapmaker U1. Unofficial companion UI built on Snapmaker Fluidd, with local Python services.
 
@@ -46,7 +48,7 @@ These features are planned or under development and are not yet presented as ful
 
 ## Install
 
-**Windows:** [Download the universal EXE](https://github.com/manwhocode/u1-companion/releases/latest/download/U1-Companion-Setup.exe). Enable Root Access / SSH in the printer settings, enter its IP and choose Install, Update or Uninstall. The factory password is used automatically; check “I changed the SSH password” only if you need to enter your own. It includes a license/risk acknowledgement checkbox and always fetches the current module installer. [Details and limitations](desktop/README.md).
+**Windows:** [Download the universal EXE](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-Setup.exe). Enable Root Access / SSH in the printer settings, enter its IP and choose Install, Update or Uninstall. The factory password is used automatically; check “I changed the SSH password” only if you need to enter your own. It includes a license/risk acknowledgement checkbox and always fetches the current module installer. [Details and limitations](desktop/README.md).
 
 **Command line:** the SSH method below remains available on Windows/macOS/Linux.
 
@@ -59,7 +61,7 @@ ssh root@PRINTER_IP
 Replace `PRINTER_IP` with your printer's address and enter its SSH password. Then paste **inside that SSH session**:
 
 ```sh
-curl -fL https://raw.githubusercontent.com/manwhocode/u1-companion/main/install.sh -o /userdata/u1-companion-install.sh && sh /userdata/u1-companion-install.sh
+curl -fL https://raw.githubusercontent.com/manwhocode/print-companion/main/install.sh -o /userdata/u1-companion-install.sh && sh /userdata/u1-companion-install.sh
 ```
 
 Confirm the displayed plan once. The installer downloads all components, checks their hashes, backs up replaced files, installs the UI/services, restarts idle Klipper and prints the browser address. You do not need npm, Python or a desktop installer on your PC. See [INSTALL.md](INSTALL.md) for prerequisites, verification and rollback.
@@ -74,7 +76,7 @@ Confirm the displayed plan once. The installer downloads all components, checks 
 - Filament K calibration, profile inheritance, nozzle/bed temperatures, usage/error export, maintenance reminders, cover-fan night mode and bed drying.
 - Optional Alexa voice notifications and GPT/Codex assistant, with separately stored credentials and configurable action confirmation.
 - Optional temporary HTTPS external access with a locally generated pairing code, protected API and revocable WebSocket sessions.
-- U1 Companion translations in 21 supported UI languages.
+- Print Companion translations in 21 supported UI languages.
 
 ## Repository layout
 
@@ -128,12 +130,12 @@ GPL-3.0; see LICENSE and NOTICE.md. Snapmaker and Fluidd retain their names and 
 
 ## Support development
 
-Enjoying U1 Companion? Buy me a coffee! Your support helps me keep improving the product, add useful features, fix bugs and make it easier for everyone to use. Thank you for supporting the project!
+Enjoying Print Companion? Buy me a coffee! Your support helps me keep improving the product, add useful features, fix bugs and make it easier for everyone to use. Thank you for supporting the project!
 
 <a href="https://www.buymeacoffee.com/snapIV"><picture><source srcset="frontend/src/assets/buy-me-a-coffee.svg" type="image/svg+xml"><img src="https://img.buymeacoffee.com/button-api/?text=Buy me a coffee&emoji=&slug=snapIV&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" /></picture></a>
 
 Follow my projects and models: [Instagram](https://www.instagram.com/3dlabstorex/) · [MakerWorld](https://makerworld.com/ru/@user_110109506) · [Snapmaker Space](https://space.snapmaker.com/en/creator/75133?tab=models).
 
-**macOS installer:** [U1-Companion-macOS.zip](https://github.com/manwhocode/u1-companion/releases/latest/download/U1-Companion-macOS.zip). Extract the ZIP and open U1-Companion.command in Terminal. Uses built-in SSH; supports install, update and uninstall. macOS execution has not yet been verified on a Mac.
+**macOS installer:** [U1-Companion-macOS.zip](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-macOS.zip). Extract the ZIP and open U1-Companion.command in Terminal. Uses built-in SSH; supports install, update and uninstall. macOS execution has not yet been verified on a Mac.
 
 [Personal Alexa voice skill setup](alexa-skill/README.md): control, status and timing commands with German/English sample phrases. Requires pairing and your own Alexa-hosted skill; physical Echo testing is pending.

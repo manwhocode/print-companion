@@ -1,6 +1,6 @@
 # Universal Windows launcher
 
-[Download U1-Companion-Setup.exe](https://github.com/manwhocode/u1-companion/releases/download/windows-installer-v1.0.1/U1-Companion-Setup.exe)
+[Download U1-Companion-Setup.exe](https://github.com/manwhocode/print-companion/releases/download/windows-installer-v1.0.1/U1-Companion-Setup.exe)
 
 Portable Windows x64 application. Python and SSH dependencies are bundled; Windows administrator access is not required. This EXE does not install an application on the PC: it operates on your U1 over SSH.
 

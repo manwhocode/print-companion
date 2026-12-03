@@ -20,15 +20,15 @@ import urllib.request
 import urllib.error
 
 VERSION = 'v0.1.1-beta.6'
-RELEASE = 'https://github.com/manwhocode/u1-companion/releases/download/' + VERSION
+RELEASE = 'https://github.com/manwhocode/print-companion/releases/download/' + VERSION
 CORE = '/home/lava/u1-addons/filament-ui'
 UI = '/home/lava/fluidd/u1-filaments-ui'
 DATA = '/userdata/u1-addons'
 PRINTER = '/oem/printer_data/config/printer.cfg'
 SERVICES = ['S98u1-spool-accounting', 'S97u1-ai', 'S96u1-remote', 'S99u1-alexa-bridge']
 BOOT_TARGET = '/etc/init.d/S99input-event-daemon'
-BOOT_BEGIN = '# BEGIN U1 COMPANION LATE START\n'
-BOOT_END = '# END U1 COMPANION LATE START\n'
+BOOT_BEGIN = '# BEGIN PRINT COMPANION LATE START\n'
+BOOT_END = '# END PRINT COMPANION LATE START\n'
 BOOT_BLOCK = (BOOT_BEGIN + 'if [ "$1" = start ] && [ -f /home/lava/u1-addons/filament-ui/u1-boot-start.py ]; then\n'
               '    /usr/bin/python3 /home/lava/u1-addons/filament-ui/u1-boot-start.py >> /run/u1-companion-boot.log 2>&1 &\n'
               'fi\n' + BOOT_END)
@@ -144,7 +144,7 @@ def include(raw, name):
         # Preserve the previously installed owned include, never append duplicates.
         if text.count('[include ' + filename + ']') != 1: raise ValueError('Ambiguous include: ' + filename)
         return raw
-    block = '# BEGIN U1 COMPANION ' + name + '\n[include ' + filename + ']\n# END U1 COMPANION ' + name + '\n'
+    block = '# BEGIN PRINT COMPANION ' + name + '\n[include ' + filename + ']\n# END PRINT COMPANION ' + name + '\n'
     marker = '#*# <---------------------- SAVE_CONFIG ---------------------->'
     return (text.replace(marker, block + '\n' + marker, 1) if marker in text else text.rstrip() + '\n\n' + block).encode()
 
@@ -306,7 +306,7 @@ class Installer:
             if path.exists() and json.loads(path.read_text()).get('state') in states: raise ValueError('Finish/cancel active ' + folder)
         night = self.p(DATA + '/filament-ui-data/night-mode/state.json')
         if night.exists() and (json.loads(night.read_text()).get('mode') != 'off' or json.loads(night.read_text()).get('saved')): raise ValueError('Turn night mode off first')
-        if any(sha(self.p(path)) != digest for path, digest in NATIVE.items()): raise ValueError('This firmware version has not been checked for full U1 Companion compatibility; no installation was performed')
+        if any(sha(self.p(path)) != digest for path, digest in NATIVE.items()): raise ValueError('This firmware version has not been checked for full Print Companion compatibility; no installation was performed')
         try: pending = self.api('/server/database/item?namespace=u1_addon_requests')['value']
         except urllib.error.HTTPError as error:
             if error.code != 404: raise
@@ -451,7 +451,7 @@ class Installer:
             for name in MODULES:
                 filename, contents = MODULES[name]; path = '/oem/printer_data/config/' + filename
                 if self.p(path).exists() and [line.strip() for line in self.p(path).read_text().splitlines() if line.strip() and not line.lstrip().startswith('#')] != contents.strip().splitlines(): raise ValueError('Modified include file: ' + filename)
-                tx.write(path,('# U1 Companion\n'+contents).encode())
+                tx.write(path,('# Print Companion\n'+contents).encode())
                 link = '/home/lava/klipper/klippy/extras/' + name + '.py'
                 if self.p(link).exists() or self.p(link).is_symlink():
                     if not self.p(link).is_symlink() or os.readlink(self.p(link)) != CORE+'/'+name+'.py': raise ValueError('Foreign Klipper module')
@@ -513,7 +513,7 @@ class Installer:
         for name in ['ca.key','ca.crt','server.key','server.crt']:
             if (tls/name).exists(): shutil.copy2(tls/name,staging/name)
         if not (staging/'ca.key').exists():
-            self.run('openssl','req','-x509','-newkey','rsa:2048','-sha256','-nodes','-days','3650','-subj','/CN=U1 Companion Local CA','-addext','basicConstraints=critical,CA:TRUE','-addext','keyUsage=critical,keyCertSign,cRLSign','-keyout',str(staging/'ca.key'),'-out',str(staging/'ca.crt'))
+            self.run('openssl','req','-x509','-newkey','rsa:2048','-sha256','-nodes','-days','3650','-subj','/CN=Print Companion Local CA','-addext','basicConstraints=critical,CA:TRUE','-addext','keyUsage=critical,keyCertSign,cRLSign','-keyout',str(staging/'ca.key'),'-out',str(staging/'ca.crt'))
         ext=staging/'server.ext';ext.write_text('basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:'+ip+',DNS:u1.local\n')
         self.run('openssl','req','-new','-newkey','rsa:2048','-nodes','-subj','/CN='+ip,'-keyout',str(staging/'server.key'),'-out',str(staging/'server.csr'))
         self.run('openssl','x509','-req','-in',str(staging/'server.csr'),'-CA',str(staging/'ca.crt'),'-CAkey',str(staging/'ca.key'),'-CAcreateserial','-days','365','-sha256','-extfile',str(ext),'-out',str(staging/'server.crt'))
@@ -522,12 +522,12 @@ class Installer:
         tx.write(UI+'/u1-local-ca.crt',(staging/'ca.crt').read_bytes())
         import plistlib,uuid
         der=subprocess.check_output(['openssl','x509','-in',str(staging/'ca.crt'),'-outform','DER'])
-        profile={'PayloadContent':[{'PayloadCertificateFileName':'u1-local-ca.crt','PayloadContent':der,'PayloadDisplayName':'U1 Companion CA','PayloadIdentifier':'local.u1.companion.root','PayloadType':'com.apple.security.root','PayloadUUID':str(uuid.uuid4()),'PayloadVersion':1}],'PayloadDisplayName':'U1 Companion HTTPS','PayloadIdentifier':'local.u1.companion','PayloadType':'Configuration','PayloadUUID':str(uuid.uuid4()),'PayloadVersion':1}
+        profile={'PayloadContent':[{'PayloadCertificateFileName':'u1-local-ca.crt','PayloadContent':der,'PayloadDisplayName':'Print Companion CA','PayloadIdentifier':'local.u1.companion.root','PayloadType':'com.apple.security.root','PayloadUUID':str(uuid.uuid4()),'PayloadVersion':1}],'PayloadDisplayName':'Print Companion HTTPS','PayloadIdentifier':'local.u1.companion','PayloadType':'Configuration','PayloadUUID':str(uuid.uuid4()),'PayloadVersion':1}
         tx.write(UI+'/U1-Camera.mobileconfig',plistlib.dumps(profile))
         sys.path.insert(0,str(package/'backend'))
         from u1_entry_install import WRAPPER
         tx.write(CORE+'/u1-root-entry-sw.js',WRAPPER.encode())
-        tx.write(UI+'/addon-status.json',json.dumps({'name':'U1 Companion','version':VERSION}).encode())
+        tx.write(UI+'/addon-status.json',json.dumps({'name':'Print Companion','version':VERSION}).encode())
         tx.write(CORE+'/remote-config.json',b'{"endpoints":[],"hosted":false}')
         native=self.p('/etc/nginx/sites-available/fluidd');stat=native.stat()
         tx.write('/etc/nginx/sites-available/fluidd',self.proxy_text(native.read_text()).encode(),stat.st_mode&0o777,(stat.st_uid,stat.st_gid))
@@ -597,7 +597,7 @@ def main():
             if installed_version==VERSION:
                 print('Already up to date. No installation or restart required.');return
     if args.update:
-        if not installer.p(UI+'/index.html').is_file():raise ValueError('U1 Companion is not installed; choose Install')
+        if not installer.p(UI+'/index.html').is_file():raise ValueError('Print Companion is not installed; choose Install')
         args.install=True
     if args.rollback:
         backup=no_links(args.rollback).resolve()
@@ -629,7 +629,7 @@ def main():
     if needs_persistence: print('Persistence: /oem/.debug will be enabled so Companion survives reboot. Other system changes will also persist.')
     if needs_persistence and args.yes and not args.enable_persistence: raise ValueError('Unattended installation requires --enable-persistence')
     print('Will back up owned files, add owned config includes, install local HTTPS, and restart idle Klipper. No print/heating/motion commands.')
-    if not args.yes: confirm('Install U1 Companion? [y/N] ')
+    if not args.yes: confirm('Install Print Companion? [y/N] ')
     if needs_persistence: args.enable_persistence=True
     minimum=1500*1024*1024
     if shutil.disk_usage('/userdata').free<minimum: raise ValueError('At least 1.5 GiB free /userdata space is needed for installation and backup; no existing files were deleted')

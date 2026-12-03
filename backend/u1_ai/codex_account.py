@@ -59,7 +59,7 @@ request_permissions_tool = false
    self.proc=subprocess.Popen(['/userdata/u1-addons/codex-runtime/codex','app-server','--stdio'],cwd=work,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,bufsize=1)
    threading.Thread(target=self.read_errors,args=(self.proc,),daemon=True).start()
    threading.Thread(target=self.reader,args=(self.proc,),daemon=True).start()
-   self.rpc('initialize',{'clientInfo':{'name':'u1_companion','title':'U1 Companion','version':'1'},'capabilities':{'experimentalApi':True}})
+   self.rpc('initialize',{'clientInfo':{'name':'u1_companion','title':'Print Companion','version':'1'},'capabilities':{'experimentalApi':True}})
    self.send({'method':'initialized','params':{}})
    effective=self.rpc('config/read',{'includeLayers':False}).get('config',{}).get('features',{})
    if effective.get('shell_tool') is not False or effective.get('apps') is not False or effective.get('plugins') is not False:
@@ -87,7 +87,7 @@ request_permissions_tool = false
       except Exception as e:
        self.last_tool={**getattr(self,'last_tool',{}),'success':False,'errorType':type(e).__name__}
        self.send({'id':m['id'],'result':{'contentItems':[{'type':'inputText','text':'Tool denied or unavailable'}],'success':False}})
-     else:self.send({'id':m['id'],'error':{'code':-32601,'message':'U1 Companion denies this host action'}})
+     else:self.send({'id':m['id'],'error':{'code':-32601,'message':'Print Companion denies this host action'}})
     elif 'id' in m:
      p=self.pending.get(str(m['id']))
      if p:p.put(m)

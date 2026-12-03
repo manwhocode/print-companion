@@ -1,10 +1,10 @@
-## Посмотрите U1 Companion в работе
+## Посмотрите Print Companion в работе
 
-[![U1 Companion — Смотреть полную демонстрацию на YouTube · 18:37](docs/assets/u1-companion-video.jpg)](https://www.youtube.com/watch?v=a3_lz2_JgmM)
+[![Print Companion — Смотреть полную демонстрацию на YouTube · 18:37](docs/assets/u1-companion-video.jpg)](https://www.youtube.com/watch?v=a3_lz2_JgmM)
 
 **[▶ Смотреть полную демонстрацию на YouTube · 18:37](https://www.youtube.com/watch?v=a3_lz2_JgmM)**
 
-## Внутри U1 Companion
+## Внутри Print Companion
 
 **Мои катушки — материал, цвет, остаток и калибровки**
 
@@ -21,14 +21,16 @@
 
 ---
 
-<p align="center"><img src="docs/assets/u1-companion.png" width="144" height="144" alt="U1 Companion" /></p>
+<p align="center"><img src="docs/assets/u1-companion.png" width="144" height="144" alt="Print Companion" /></p>
 
 **Публичная бета v0.1.1-beta.5.**
 
-Скачать универсальные установщики: **[Windows EXE](https://github.com/manwhocode/u1-companion/releases/latest/download/U1-Companion-Setup.exe)** · **[macOS ZIP](https://github.com/manwhocode/u1-companion/releases/latest/download/U1-Companion-macOS.zip)**. Доступны установка, обновление и удаление. Это бета-версия; восстановление печати остаётся экспериментальным.
+Скачать универсальные установщики: **[Windows EXE](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-Setup.exe)** · **[macOS ZIP](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-macOS.zip)**. Доступны установка, обновление и удаление. Это бета-версия; восстановление печати остаётся экспериментальным.
 
 
-# U1 Companion
+# Print Companion
+
+**Your smart 3D printing assistant · Ваш умный помощник для 3D-печати.**
 
 Катушки, печать и обслуживание Snapmaker U1. Неофициальное дополнение на основе Snapmaker Fluidd.
 
@@ -44,7 +46,7 @@
 
 ## Установка
 
-**Windows:** [скачать универсальный EXE](https://github.com/manwhocode/u1-companion/releases/latest/download/U1-Companion-Setup.exe). Прочитайте соглашение, поставьте галочку, укажите IP принтера. Если SSH-пароль меняли, отметьте соответствующую галочку и введите свой пароль; иначе стандартный пароль используется автоматически. Доступны «Установить», «Обновить» и «Удалить». EXE каждый раз получает актуальный установщик — менять его при выпуске новой версии модуля не нужно.
+**Windows:** [скачать универсальный EXE](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-Setup.exe). Прочитайте соглашение, поставьте галочку, укажите IP принтера. Если SSH-пароль меняли, отметьте соответствующую галочку и введите свой пароль; иначе стандартный пароль используется автоматически. Доступны «Установить», «Обновить» и «Удалить». EXE каждый раз получает актуальный установщик — менять его при выпуске новой версии модуля не нужно.
 
 Программа переносная, Python и SSH-клиент уже внутри. Пароль не сохраняется. EXE пока без цифровой подписи; Windows может показать неизвестного издателя. Проверяйте контрольную сумму и скачивайте только из этого репозитория.
 
@@ -59,7 +61,7 @@ ssh root@IP_ПРИНТЕРА
 Введите SSH-пароль принтера. Затем вставьте **в открытое SSH-подключение** одну команду:
 
 ```sh
-curl -fL https://raw.githubusercontent.com/manwhocode/u1-companion/main/install.sh -o /userdata/u1-companion-install.sh && sh /userdata/u1-companion-install.sh
+curl -fL https://raw.githubusercontent.com/manwhocode/print-companion/main/install.sh -o /userdata/u1-companion-install.sh && sh /userdata/u1-companion-install.sh
 ```
 
 Подтвердите показанный план один раз. Установщик сам загрузит все компоненты, проверит контрольные суммы, сохранит резервную копию, установит дополнение, перезапустит свободный Klipper и покажет ссылку для браузера. Отдельные приложения на ПК не нужны.
@@ -78,12 +80,12 @@ curl -fL https://raw.githubusercontent.com/manwhocode/u1-companion/main/install.
 
 ## Поддержать разработку
 
-Нравится U1 Companion? Угостите меня чашкой кофе! Ваша поддержка помогает мне развивать продукт, добавлять полезные функции, исправлять ошибки и делать приложение удобнее для всех. Спасибо, что поддерживаете проект!
+Нравится Print Companion? Угостите меня чашкой кофе! Ваша поддержка помогает мне развивать продукт, добавлять полезные функции, исправлять ошибки и делать приложение удобнее для всех. Спасибо, что поддерживаете проект!
 
 <a href="https://www.buymeacoffee.com/snapIV"><picture><source srcset="frontend/src/assets/buy-me-a-coffee.svg" type="image/svg+xml"><img src="https://img.buymeacoffee.com/button-api/?text=Buy me a coffee&emoji=&slug=snapIV&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" /></picture></a>
 
 Мои проекты и модели: [Instagram](https://www.instagram.com/3dlabstorex/) · [MakerWorld](https://makerworld.com/ru/@user_110109506) · [Snapmaker Space](https://space.snapmaker.com/en/creator/75133?tab=models).
 
-**Установщик macOS:** [U1-Companion-macOS.zip](https://github.com/manwhocode/u1-companion/releases/latest/download/U1-Companion-macOS.zip). Распакуйте ZIP и откройте U1-Companion.command в Терминале. Встроенный SSH, установка, обновление и удаление. Запуск на Mac ещё не проверен.
+**Установщик macOS:** [U1-Companion-macOS.zip](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-macOS.zip). Распакуйте ZIP и откройте U1-Companion.command в Терминале. Встроенный SSH, установка, обновление и удаление. Запуск на Mac ещё не проверен.
 
 [Голосовые команды Alexa](alexa-skill/README.ru.md): управление, состояние и таймеры; немецкие и английские варианты фраз. Нужны личный навык Alexa-hosted и привязка. Проверка на Echo ещё предстоит.

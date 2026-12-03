@@ -1,6 +1,6 @@
-U1 Companion: license, warranty and liability
+Print Companion: license, warranty and liability
 
-U1 Companion is an unofficial add-on, not a Snapmaker product or endorsed by Snapmaker. Compatibility with every firmware, device or third-party modification is not guaranteed.
+Print Companion is an unofficial add-on, not a Snapmaker product or endorsed by Snapmaker. Compatibility with every firmware, device or third-party modification is not guaranteed.
 
 LICENSE
 This project is distributed under GNU GPL version 3; the full text follows. GPL allows use, study, modification and redistribution under its terms. Third-party components retain their licenses. This acknowledgement does not restrict the rights granted by GPL or replace its terms.

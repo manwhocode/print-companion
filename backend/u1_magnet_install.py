@@ -10,7 +10,7 @@ ROOT = Path('/home/lava/u1-addons/filament-ui')
 PRINTER = Path('/oem/printer_data/config/printer.cfg')
 LINK = Path('/home/lava/klipper/klippy/extras/u1_magnet_pause.py')
 BLOCK = '# BEGIN U1 MAGNET PAUSES\n[include u1-magnet-pauses.cfg]\n# END U1 MAGNET PAUSES\n'
-CONFIG = '# U1 Companion magnet pauses\n[u1_magnet_pause]\n'
+CONFIG = '# Print Companion magnet pauses\n[u1_magnet_pause]\n'
 
 
 def api(path, post=False):

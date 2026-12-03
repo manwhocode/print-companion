@@ -15,7 +15,7 @@ root=pathlib.Path(sys.argv[1])
 for path in (root,*root.parents):
     if path.is_symlink():sys.exit('Unexpected symlink in installer download path.')
 root.mkdir(parents=True,exist_ok=True,mode=0o700);root.chmod(0o700)
-base='https://github.com/manwhocode/u1-companion/releases/download/'+sys.argv[2]
+base='https://github.com/manwhocode/print-companion/releases/download/'+sys.argv[2]
 class Redirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,request,fp,code,msg,headers,newurl):
         if not newurl.startswith('https://'):raise ValueError('Insecure download redirect')
@@ -36,7 +36,7 @@ for name in ('install.py','u1-service-stop.py'):
         if hashlib.sha256(temp.read_bytes()).hexdigest()!=checks[name]:raise ValueError('Checksum mismatch: '+name)
         temp.replace(target)
     finally:temp.unlink(missing_ok=True)
-print('U1 Companion - verified full SSH installer | '+sys.argv[2])
+print('Print Companion - verified full SSH installer | '+sys.argv[2])
 PY
 # Keep the terminal as stdin so the single installation confirmation works.
 if [ "$#" -eq 0 ]; then set -- --install; fi

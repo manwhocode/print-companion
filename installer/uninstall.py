@@ -28,7 +28,7 @@ def strip_block(text,begin,end):
 def config_without_addon(raw):
     text=raw.decode()
     for name,(filename,_) in MODULES.items():
-        begin='# BEGIN U1 COMPANION '+name+'\n';end='# END U1 COMPANION '+name+'\n'
+        begin='# BEGIN PRINT COMPANION '+name+'\n';end='# END PRINT COMPANION '+name+'\n'
         text=strip_block(text,begin,end)
         if filename in text:raise ValueError('Unrecognized module include; removal stopped: '+filename)
     return text.encode()
@@ -36,7 +36,7 @@ def config_without_addon(raw):
 
 def nginx_without_addon(raw):
     text=raw.decode()
-    for name in ('U1 ADDON ENTRY','U1 COMPANION AI'):
+    for name in ('U1 ADDON ENTRY','PRINT COMPANION AI'):
         text=strip_block(text,'    # BEGIN '+name+'\n','    # END '+name+'\n')
     return text.encode()
 
@@ -64,7 +64,7 @@ def uninstall(inst,yes=False):
         files.append(name)
     print('Will stop Companion services, back up/remove owned program files, restore native Fluidd routes and restart idle Klipper.')
     print('Personal libraries, logs, credentials, certificates and /oem/.debug persistence are retained. No print, heat or movement commands.')
-    if not yes:confirm('Uninstall U1 Companion? [y/N] ')
+    if not yes:confirm('Uninstall Print Companion? [y/N] ')
     size=sum(inst.p(n).stat().st_size for n in files if inst.p(n).is_file() and not inst.p(n).is_symlink())
     if shutil.disk_usage(inst.p('/userdata')).free<size+100*1024*1024:raise ValueError('Not enough space for removal backup')
     backup=inst.p('/userdata/u1-addons-backups/uninstall-'+time.strftime('%Y%m%d-%H%M%S')+'-'+secrets.token_hex(3))

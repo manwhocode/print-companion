@@ -5,12 +5,12 @@
         <div class="companion-brand">
           <img class="companion-logo" src="../assets/u1-companion.png" alt="" width="64" height="64">
           <div>
-          <h1>U1 Companion</h1>
+          <h1>Print Companion</h1><small>Your smart 3D printing assistant</small>
           <p>{{ $u1t("Катушки, печать и обслуживание вашего U1.") }}</p>
           </div>
         </div>
         <div class="companion-main-menu"><u1-update-check compact /><u1-program-settings class="companion-settings" @gpt="openGpt">
-          <template #installer><v-btn outlined color="primary" href="https://github.com/manwhocode/u1-companion/releases/latest/download/U1-Companion-Setup.exe" target="_blank" rel="noopener noreferrer">{{ $u1t("Скачать EXE") }}</v-btn><p class="mt-3"><v-btn outlined href="https://github.com/manwhocode/u1-companion/releases/latest/download/U1-Companion-macOS.zip" target="_blank" rel="noopener noreferrer">{{ $u1t("Скачать установщик macOS") }}</v-btn></p></template>
+          <template #installer><v-btn outlined color="primary" href="https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-Setup.exe" target="_blank" rel="noopener noreferrer">{{ $u1t("Скачать EXE") }}</v-btn><p class="mt-3"><v-btn outlined href="https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-macOS.zip" target="_blank" rel="noopener noreferrer">{{ $u1t("Скачать установщик macOS") }}</v-btn></p></template>
           <template #connection>
 <v-expansion-panels accordion flat class="connection-sections">
 

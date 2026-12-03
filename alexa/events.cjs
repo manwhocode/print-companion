@@ -6,7 +6,7 @@ const phrases = {
   finished: 'Your print has finished.', stopped: 'Your print has stopped.', paused: 'Your print is paused.', resumed: 'Your print has resumed.',
   error: 'Your printer reported an error. Please check the printer.', repeat: 'Your printer still needs attention. The error has not been cleared.', recovered: 'The printer error has cleared.',
   shortage: 'A filament spool may run out in about thirty minutes. Please check the printer.',
-  maintenance: 'Your printer requires maintenance.', bed: 'Bed calibration is recommended.', companionUpdate: 'A new U1 Companion update is available.',
+  maintenance: 'Your printer requires maintenance.', bed: 'Bed calibration is recommended.', companionUpdate: 'A new Print Companion update is available.',
   dryerDone: 'Filament drying is complete.', dryerPaused: 'Filament drying has paused and bed heating has been turned off.',
   scheduleFailed: 'Your scheduled print could not start. Please check the printer.'
 }

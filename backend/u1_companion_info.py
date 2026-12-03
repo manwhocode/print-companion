@@ -3,7 +3,7 @@ import json,time,uuid,urllib.request,threading
 from pathlib import Path
 from u1_recovery import atomic
 
-REPO='https://github.com/manwhocode/u1-companion'
+REPO='https://github.com/manwhocode/print-companion'
 _cache={}
 _published_at=0
 _refreshing=False
@@ -12,7 +12,7 @@ _cache_lock=threading.Lock()
 def refresh_version():
     global _refreshing
     try:
-        req=urllib.request.Request('https://raw.githubusercontent.com/manwhocode/u1-companion/main/install.sh',headers={'User-Agent':'U1-Companion'})
+        req=urllib.request.Request('https://raw.githubusercontent.com/manwhocode/print-companion/main/install.sh',headers={'User-Agent':'U1-Companion'})
         with urllib.request.urlopen(req,timeout=3) as response:raw=response.read(65536).decode()
         import re
         latest=re.search(r'^VERSION=(v[0-9A-Za-z.-]+)$',raw,re.M)[1]

@@ -7,7 +7,7 @@ import ru from '@/locales/u1/ru.json'
 import de from '@/locales/u1/de.json'
 Vue.use(VueI18n)
 const instance = (locale: string) => new VueI18n({ locale, fallbackLocale: 'en', messages: { en: { app: { u1: en } }, ru: { app: { u1: ru } }, de: { app: { u1: de } } } })
-describe('independent U1 Companion catalogs', () => {
+describe('independent Print Companion catalogs', () => {
   it('uses the selected Fluidd locale but owns its messages', () => {
     const i18n = instance('en')
     expect(translateU1(i18n, 'Закрыть')).toBe('Close')

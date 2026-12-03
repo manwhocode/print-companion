@@ -33,7 +33,7 @@ class Application:
     def authenticate(self, headers):
         token = headers.get('X-U1-AI-Session', '')
         if not re.fullmatch(r'[0-9a-f]{64}', token):
-            raise PermissionError('Откройте AI Assistant через U1 Companion.')
+            raise PermissionError('Откройте AI Assistant через Print Companion.')
         owner = hashlib.sha256(token.encode()).hexdigest()
         session = read(self.root / 'sessions' / (owner + '.json'))
         origin = headers.get('X-U1-Origin', '')

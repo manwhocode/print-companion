@@ -48,7 +48,7 @@ class Accounts:
             p.update(state='waiting',nonce=secrets.token_urlsafe(32),oauthState=secrets.token_urlsafe(32),verifier=secrets.token_urlsafe(48),redirect='http://127.0.0.1:'+str(port)+'/auth/callback',client=client)
             atomic(path,p)
             args={'client_id':client,'ext_agent_host_id':d['host'],'response_type':'code','redirect_uri':p['redirect'],'scope':'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct','resource':RESOURCE,'state':p['oauthState'],'nonce':p['nonce'],'code_challenge_method':'S256','code_challenge':base64.urlsafe_b64encode(hashlib.sha256(p['verifier'].encode()).digest()).decode().rstrip('=')}
-            if client=='dynamic_agent_client':args['agent_name_hint']='U1 Companion'
+            if client=='dynamic_agent_client':args['agent_name_hint']='Print Companion'
             return {'url':AUTH+'/api/accounts/authorize?'+urlencode(args)}
     def finish(self,token,callback):
         with LOCK:

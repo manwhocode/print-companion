@@ -13,13 +13,13 @@
 3. Вставьте в SSH-подключение команду ниже, прочитайте план и подтвердите буквой `y`:
 
 ```sh
-curl -fL https://raw.githubusercontent.com/manwhocode/u1-companion/main/install.sh -o /userdata/u1-companion-install.sh && sh /userdata/u1-companion-install.sh
+curl -fL https://raw.githubusercontent.com/manwhocode/print-companion/main/install.sh -o /userdata/u1-companion-install.sh && sh /userdata/u1-companion-install.sh
 ```
 
 Если на принтере есть wget, но нет curl:
 
 ```sh
-wget -O /userdata/u1-companion-install.sh https://raw.githubusercontent.com/manwhocode/u1-companion/main/install.sh && sh /userdata/u1-companion-install.sh
+wget -O /userdata/u1-companion-install.sh https://raw.githubusercontent.com/manwhocode/print-companion/main/install.sh && sh /userdata/u1-companion-install.sh
 ```
 
 Дождитесь `Installation verified`. Установщик покажет адрес для браузера. Инструкции по доверию HTTPS-сертификату находятся в настройках установленного дополнения. Сертификат и коды внешнего доступа создаются отдельно на каждом принтере.

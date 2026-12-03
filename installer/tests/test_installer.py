@@ -67,6 +67,20 @@ class Fixture(unittest.TestCase):
         for name in ['cgroup.controllers','cgroup.subtree_control']:self.put('/sys/fs/cgroup/'+name,b'cpu memory io\n')
         self.native={name:m.sha(self.p(name)) for name in m.NATIVE}
         self.addCleanup(patch.stopall);patch.object(m,'NATIVE',self.native).start()
+        if os.name == 'posix':
+            # The simulated printer root belongs to the test runner on CI.
+            # Map that owner to root while keeping the real permission checks.
+            root_owned = m.root_owned
+            runner_uid = os.geteuid()
+
+            def fixture_root_owned(state):
+                if state.st_uid == runner_uid:
+                    state = types.SimpleNamespace(st_uid=0, st_mode=state.st_mode)
+                return root_owned(state)
+
+            owner_patch = patch.object(m, 'root_owned', fixture_root_owned)
+            owner_patch.start()
+            self.addCleanup(owner_patch.stop)
         if hasattr(os,'chown'):patch.object(os,'chown',lambda *args:None).start()
         patch.dict(sys.modules,{'pwd':types.SimpleNamespace(getpwnam=lambda name:types.SimpleNamespace(pw_uid=0,pw_gid=0))}).start()
         # These source bytes are verified public fixtures, not a live device export.

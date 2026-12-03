@@ -1,4 +1,4 @@
-**Independent project.** Print Companion (formerly U1 Companion, by IVde / manwhocode) is not affiliated with `zkasuran/u1-companion`, the Home Assistant integration and Klippy simulator. **Print Companion runs directly on Snapmaker U1: core features require no separate server, mini PC, Raspberry Pi, Home Assistant host or always-on computer, and no purchase of extra hardware.** Optional Alexa, Telegram and GPT features use their respective services/accounts; an existing phone or browser can open the interface. Upstream Fluidd/Snapmaker attribution and licenses remain preserved.
+**Print Companion runs directly on Snapmaker U1.** Core features work without a separate server, an always-on computer, or extra hardware. Optional Alexa, Telegram and GPT features use their respective services and accounts. You can open the interface from a phone or a web browser. Upstream Fluidd and Snapmaker attribution and licenses remain preserved.
 
 ## Watch Print Companion in action
 

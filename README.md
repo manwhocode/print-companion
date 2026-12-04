@@ -10,9 +10,28 @@
 
 The new dashboard brings print controls, live speed, printer statistics and the four toolheads onto one page. Settings include seven accent colors. These screenshots show the running interface with sample data.
 
-![Print Companion dashboard with live print speed and four toolheads](docs/assets/beta-7/01-dashboard.png)
+<a href="docs/assets/beta-7/01-dashboard.png"><img src="docs/assets/beta-7/01-dashboard.png" alt="Dashboard"></a>
 
-[Travel speed](docs/assets/beta-7/02-travel-speed.png) · [Filament stock](docs/assets/beta-7/03-filament-stock.png) · [Settings and theme colors](docs/assets/beta-7/04-settings.png) · [U1 maintenance](docs/assets/beta-7/05-maintenance.png) · [Assign a spool](docs/assets/beta-7/06-spool-for-head.png) · [Print errors](docs/assets/beta-7/07-print-errors.png) · [Filament drying](docs/assets/beta-7/08-filament-drying.png) · [My spools](docs/assets/beta-7/09-my-spools.png)
+Click any screenshot to open it at full size.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/02-travel-speed.png"><img src="docs/assets/beta-7/02-travel-speed.png" alt="Travel speed" width="390"></a><br><strong>Travel speed</strong></td>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/03-filament-stock.png"><img src="docs/assets/beta-7/03-filament-stock.png" alt="Filament stock" width="390"></a><br><strong>Filament stock</strong></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/04-settings.png"><img src="docs/assets/beta-7/04-settings.png" alt="Settings and theme colors" width="390"></a><br><strong>Settings and theme colors</strong></td>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/05-maintenance.png"><img src="docs/assets/beta-7/05-maintenance.png" alt="U1 maintenance" width="390"></a><br><strong>U1 maintenance</strong></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/06-spool-for-head.png"><img src="docs/assets/beta-7/06-spool-for-head.png" alt="Assign a spool" width="390"></a><br><strong>Assign a spool</strong></td>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/07-print-errors.png"><img src="docs/assets/beta-7/07-print-errors.png" alt="Print errors" width="390"></a><br><strong>Print errors</strong></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/08-filament-drying.png"><img src="docs/assets/beta-7/08-filament-drying.png" alt="Filament drying" width="390"></a><br><strong>Filament drying</strong></td>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/09-my-spools.png"><img src="docs/assets/beta-7/09-my-spools.png" alt="My spools" width="390"></a><br><strong>My spools</strong></td>
+  </tr>
+</table>
 
 <details>
 <summary>Telegram bot</summary>

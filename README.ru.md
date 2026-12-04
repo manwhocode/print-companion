@@ -10,9 +10,28 @@
 
 На новой главной странице видны управление печатью, текущая скорость, статистика принтера и четыре головки. В настройках можно выбрать один из семи акцентных цветов. На скриншотах показан работающий интерфейс с демонстрационными данными.
 
-![Главная панель Print Companion со скоростью печати и четырьмя головками](docs/assets/beta-7/01-dashboard.png)
+<a href="docs/assets/beta-7/01-dashboard.png"><img src="docs/assets/beta-7/01-dashboard.png" alt="Главная панель"></a>
 
-[Скорость перемещений](docs/assets/beta-7/02-travel-speed.png) · [Остатки филамента](docs/assets/beta-7/03-filament-stock.png) · [Настройки и цвета темы](docs/assets/beta-7/04-settings.png) · [Обслуживание U1](docs/assets/beta-7/05-maintenance.png) · [Назначение катушки](docs/assets/beta-7/06-spool-for-head.png) · [Ошибки печати](docs/assets/beta-7/07-print-errors.png) · [Сушка филамента](docs/assets/beta-7/08-filament-drying.png) · [Мои катушки](docs/assets/beta-7/09-my-spools.png)
+Нажмите на любой снимок, чтобы открыть его в полном размере.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/02-travel-speed.png"><img src="docs/assets/beta-7/02-travel-speed.png" alt="Скорость перемещений" width="390"></a><br><strong>Скорость перемещений</strong></td>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/03-filament-stock.png"><img src="docs/assets/beta-7/03-filament-stock.png" alt="Остатки филамента" width="390"></a><br><strong>Остатки филамента</strong></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/04-settings.png"><img src="docs/assets/beta-7/04-settings.png" alt="Настройки и цвета темы" width="390"></a><br><strong>Настройки и цвета темы</strong></td>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/05-maintenance.png"><img src="docs/assets/beta-7/05-maintenance.png" alt="Обслуживание U1" width="390"></a><br><strong>Обслуживание U1</strong></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/06-spool-for-head.png"><img src="docs/assets/beta-7/06-spool-for-head.png" alt="Назначение катушки" width="390"></a><br><strong>Назначение катушки</strong></td>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/07-print-errors.png"><img src="docs/assets/beta-7/07-print-errors.png" alt="Ошибки печати" width="390"></a><br><strong>Ошибки печати</strong></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/08-filament-drying.png"><img src="docs/assets/beta-7/08-filament-drying.png" alt="Сушка филамента" width="390"></a><br><strong>Сушка филамента</strong></td>
+    <td width="50%" align="center"><a href="docs/assets/beta-7/09-my-spools.png"><img src="docs/assets/beta-7/09-my-spools.png" alt="Мои катушки" width="390"></a><br><strong>Мои катушки</strong></td>
+  </tr>
+</table>
 
 <details>
 <summary>Бот Telegram</summary>

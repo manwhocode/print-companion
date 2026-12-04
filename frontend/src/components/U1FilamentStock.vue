@@ -1,6 +1,6 @@
 <template>
   <div class="stock-launcher">
-    <v-btn @click="open">{{ $u1t('Получить остатки') }}</v-btn>
+    <v-btn @click="open"><v-icon>$filamentSpool</v-icon>{{ $u1t('Получить остатки') }}</v-btn>
     <v-dialog v-model="opened" content-class="u1-dialog u1-unified-dialog" max-width="1000" scrollable>
       <v-card>
         <u1-dialog-close @close="opened = false" />

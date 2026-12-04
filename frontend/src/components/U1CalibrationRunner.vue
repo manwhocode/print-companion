@@ -1,9 +1,9 @@
 <template>
 <div>
   <v-btn v-if="!inline && !hideLauncher" small outlined @click="open">{{ $u1t("Запустить калибровку") }}</v-btn>
-  <u1-settings-content :inline="inline" v-model="opened" persistent content-class="u1-dialog u1-unified-dialog" max-width="620" scrollable>
+  <u1-settings-content :inline="inline" :value="opened" content-class="u1-dialog u1-unified-dialog" max-width="620" scrollable @input="!$event && close()">
     <v-card :flat="inline">
-      <u1-dialog-close v-if="!inline" @close="opened = false; close()" />
+      <u1-dialog-close v-if="!inline" @close="close()" />
       <v-card-title>{{ $u1t("Запуск калибровки K") }}<v-spacer /></v-card-title>
       <v-card-text>
         <v-alert v-if="message" dense :type="failed ? 'error' : 'info'">{{ message }}</v-alert>

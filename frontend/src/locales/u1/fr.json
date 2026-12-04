@@ -1738,5 +1738,16 @@
   "sde7a125253b05d67": "Reprendre · Séchage du filament",
   "s14875886dccbdd63": "Annuler · Séchage du filament",
   "sf610e6b264f342b9": "Affecter à une tête",
-  "sb88130c37acf5bcd": "Choisissez la tête dans laquelle le filament de cette bobine est chargé."
+  "sb88130c37acf5bcd": "Choisissez la tête dans laquelle le filament de cette bobine est chargé.",
+  "s532de92d617aa5f8": "Couleur du thème",
+  "sfaf8c4a14f748aea": "Jaune",
+  "sa4bb19e1436fd3fc": "Vert",
+  "s66d12fb99282a24a": "Bleu",
+  "s21b4d916f3267b6c": "Rouge",
+  "sa024a93d4e0cad31": "Blanc",
+  "s1174a37a5ab4982c": "Turquoise",
+  "s4aed2cd288de1810": "Violet",
+  "s5533d398a7b59a62": "Réduire la vitesse de 10 points de pourcentage",
+  "sb63108cbbdbf831a": "Augmenter la vitesse de 10 points de pourcentage",
+  "s4a790252922d7961": "Déplacements"
 }

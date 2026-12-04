@@ -1,7 +1,7 @@
 <template>
 <div>
-  <v-btn @click="open('spools')">{{ $u1t("Мои катушки ·") }} {{ inventory.spools.length }}</v-btn>
-  <v-btn @click="open('cores')">{{ $u1t("Пустые катушки ·") }} {{ inventory.cores.length }}</v-btn>
+  <v-btn @click="open('spools')"><v-icon>$filamentSpool</v-icon>{{ $u1t("Мои катушки ·") }} {{ inventory.spools.length }}</v-btn>
+  <v-btn @click="open('cores')"><v-icon>{{ coreIcon }}</v-icon>{{ $u1t("Пустые катушки ·") }} {{ inventory.cores.length }}</v-btn>
   <v-dialog content-class="u1-dialog u1-unified-dialog" v-model="opened" max-width="760" scrollable>
     <v-card>
       <u1-dialog-close @close="opened = false" />
@@ -120,7 +120,7 @@
       
     </v-card>
   </v-dialog>
-  <v-dialog content-class="u1-dialog u1-unified-dialog" :value="removing !== null" max-width="460" persistent>
+  <v-dialog content-class="u1-dialog u1-unified-dialog" :value="removing !== null" max-width="460" @input="!$event && (removing = null)">
     <v-card v-if="removing" class="pa-5">
       <u1-dialog-close @close="removing = null" />
       <h2>{{ $u1t("Удалить «") }}{{ removing.spool.name }}»?</h2>
@@ -131,7 +131,7 @@
       <v-btn color="error" :loading="busy" @click="confirmRemoval">{{ removing.permanent ? $u1t("Удалить навсегда") : $u1t("В корзину") }}</v-btn>
     </v-card>
   </v-dialog>
-  <v-dialog content-class="u1-dialog u1-unified-dialog" :value="spoolDraft !== null" max-width="530" persistent>
+  <v-dialog content-class="u1-dialog u1-unified-dialog" :value="spoolDraft !== null" max-width="530" @input="!$event && (spoolDraft = null)">
     <v-card v-if="spoolDraft" class="pa-5">
       <u1-dialog-close @close="spoolDraft = null" />
       <h2>{{ $u1t("Моя катушка") }}</h2>
@@ -167,7 +167,7 @@
       <v-btn color="primary" :loading="busy" @click="saveSpool()">{{ $u1t("Сохранить") }}</v-btn>
     </v-card>
   </v-dialog>
-  <v-dialog content-class="u1-dialog u1-unified-dialog" :value="coreDraft !== null" max-width="480" persistent>
+  <v-dialog content-class="u1-dialog u1-unified-dialog" :value="coreDraft !== null" max-width="480" @input="!$event && (coreDraft = null)">
     <v-card v-if="coreDraft" class="pa-5">
       <u1-dialog-close @close="coreDraft = null" />
       <h2>{{ $u1t("Пустая катушка") }}</h2>
@@ -186,6 +186,7 @@
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
+import { mdiCircleDouble } from '@mdi/js'
 import { Component, Prop, Watch } from 'vue-property-decorator'
 import axios from 'axios'
 import { v4 as uuid } from 'uuid'
@@ -223,6 +224,7 @@ function grams (input: string, allowZero: boolean) {
 
 @Component
 export default class U1SpoolInventory extends Vue {
+  coreIcon = mdiCircleDouble
   @Prop({ default: () => [] }) readonly colors!: Color[]
   @Prop({ default: () => [] }) readonly headOptions!: { slot: number; hex: string; description: string; disabled: boolean }[]
   @Prop({ default: () => ({}) }) readonly totals!: Record<string, number>

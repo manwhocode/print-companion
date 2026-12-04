@@ -1,11 +1,11 @@
 <template>
 <div class="u1-maintenance mb-3">
   <div class="maintenance-toolbar">
-    <v-btn small outlined @click="opened = true; load()">{{ $u1t("Обслуживание U1") }}</v-btn>
+    <v-btn small outlined @click="open()"><v-icon left small>{{ wrenchIcon }}</v-icon>{{ $u1t("Обслуживание U1") }}</v-btn>
     <small v-if="state?.value">{{ $u1t("Общая наработка:") }} {{ hours(state.totalSeconds) }} {{ $u1t("ч") }}</small>
   </div>
   <v-alert v-if="state?.serviceDue" dense type="warning" class="mt-2 mb-1">{{ state.value?.service ? $u1t("Пора выполнить обслуживание U1.") : $u1t("Дата обслуживания неизвестна. Подтвердите выполненные работы в разделе «Обслуживание U1».") }}</v-alert>
-  <v-alert v-if="state?.bedDue" dense type="info" class="mt-2 mb-1"><div class="maintenance-bed-notice"><span>{{ state.value?.bed ? $u1t("Пора выполнить штатную калибровку стола.") : $u1t("Последняя калибровка стола не отмечена. Подтвердите её после выполнения.") }}</span><v-btn small outlined :disabled="saving || state.calibrationActive" @click="bedConfirmOpen = true">{{ $u1t("Выполнить калибровку") }}</v-btn></div></v-alert>
+  <v-alert v-if="state?.bedDue" dense type="info" class="maintenance-calibration-due mt-2 mb-1"><div class="maintenance-bed-notice"><span>{{ state.value?.bed ? $u1t("Пора выполнить штатную калибровку стола.") : $u1t("Последняя калибровка стола не отмечена. Подтвердите её после выполнения.") }}</span><v-btn small outlined :disabled="saving || state.calibrationActive" @click="bedConfirmOpen = true">{{ $u1t("Выполнить калибровку") }}</v-btn></div></v-alert>
   <v-alert v-if="state?.bedCalibration?.message && (state.calibrationActive || ['failed', 'interrupted'].includes(state.bedCalibration.state))" dense :type="state.bedCalibration.state === 'failed' || state.bedCalibration.state === 'interrupted' ? 'warning' : 'info'" class="mt-2 mb-1">{{ state.bedCalibration.message }}</v-alert>
   <v-alert v-if="error || state?.message" dense type="warning" class="mt-2">{{ error || state?.message }}</v-alert>
   <v-dialog v-model="opened" content-class="u1-maintenance-dialog u1-unified-dialog" max-width="760" scrollable>
@@ -48,7 +48,7 @@
       
     </v-card>
   </v-dialog>
-  <v-dialog v-model="deleteOpen" content-class="u1-maintenance-dialog u1-unified-dialog" max-width="490" :persistent="saving">
+  <v-dialog v-model="deleteOpen" content-class="u1-maintenance-dialog u1-unified-dialog" max-width="490">
     <v-card><u1-dialog-close @close="!saving && (deleteOpen = false)" /><v-card-title>{{ $u1t("Удалить") }}</v-card-title>
       <v-card-text><p>{{ $u1t("Удалить эту запись из истории? Счётчики обслуживания и калибровки не изменятся.") }}</p><v-alert v-if="error" dense type="error">{{ error }}</v-alert></v-card-text>
       <v-card-actions class="maintenance-actions"><v-btn outlined :disabled="saving" @click="deleteOpen = false">{{ $u1t("Отмена") }}</v-btn><v-spacer /><v-btn color="error" :disabled="saving" :loading="saving" @click="deleteHistory">{{ $u1t("Удалить") }}</v-btn></v-card-actions>
@@ -91,8 +91,8 @@ import { u1t } from '@/plugins/i18n'
 
 
 import Vue from 'vue'
-import { mdiDeleteOutline } from '@mdi/js'
-import { Component } from 'vue-property-decorator'
+import { mdiDeleteOutline, mdiWrenchOutline } from '@mdi/js'
+import { Component, Watch } from 'vue-property-decorator'
 import { u1DataRequest } from '@/utils/u1DataClient'
 interface Period { enabled: boolean; hours: number | null; days: number | null; months: number | null; prints: number | null }
 interface Marker { time: number; seconds: number; completed: number }
@@ -128,6 +128,11 @@ export default class U1Maintenance extends Vue {
   askDelete (id: string) { this.deleteId = id; this.error = ''; this.deleteOpen = true }
   async deleteHistory () { if (this.deleteId && await this.change({ action: 'delete_history', id: this.deleteId, confirmed: true })) { this.deleteOpen = false; this.deleteId = '' } }
   opened = false
+  wrenchIcon = mdiWrenchOutline
+  open () { this.opened = true; void this.load() }
+
+  @Watch('state')
+  reportRuntime () { this.$emit('runtime', this.state?.value ? this.state.totalSeconds : null) }
   bedConfirmOpen = false
   bedConfirmed = false
   confirmOpen = false

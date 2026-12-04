@@ -17,7 +17,7 @@ jobs:
           python-version: '3.11'
       - run: python -m unittest discover -s installer/tests -v
       - run: python -m unittest discover -s desktop/tests -v
-      - run: python -m unittest test-u1-bed-calibration.py test-u1-maintenance.py test-u1-calibration-jobs.py
+      - run: python -m unittest test-u1-bed-calibration.py test-u1-maintenance.py test-u1-calibration-jobs.py test-u1-filament-profiles.py
         working-directory: backend
       - run: python -m unittest test-u1-purchase-and-dryer.py test-u1-dryer.py test-u1-data-store.py test-spool-accounting.py
         working-directory: backend

@@ -3,9 +3,40 @@ import U1PrintPlayer from '@/components/U1PrintPlayer.vue'
 import U1DataBackup from '@/components/U1DataBackup.vue'
 import { u1DataRequest } from '@/utils/u1DataClient'
 import { snapmakerReferralUrl } from '@/utils/snapmakerReferral'
+import { SocketActions } from '@/api/socketActions'
+import { Waits } from '@/globals'
 vi.mock('@/utils/u1DataClient', () => ({ u1DataRequest: vi.fn() }))
 afterEach(() => { vi.restoreAllMocks(); vi.mocked(u1DataRequest).mockReset() })
 const paused = () => ({ ready: true, state: 'paused', filename: 'a.gcode', progress: 0.5, duration: 100, currentJob: 'job-a', reason: '', canStart: false, canPause: false, canResume: true, canCancel: true })
+
+it.each([['print', 1], ['travel', -1]])('adjusts only the %s factor by one step', async (mode, direction) => {
+  const vm = new U1PrintPlayer()
+  vm.state = { ...paused(), state: 'printing' }
+  vm.splitSpeed = { job: 'a'.repeat(24), printAvailable: true, travelAvailable: true, print: 110, travel: 90 }
+  if (mode === 'travel') vm.toggleSpeedMode()
+  vi.spyOn(vm, 'canChangeSpeed').mockReturnValue(true)
+  vi.spyOn(vm, 'load').mockResolvedValue(undefined)
+  const send = vi.spyOn(SocketActions, 'printerGcodeScript').mockResolvedValue('ok')
+
+  await vm.changeSpeed(direction)
+
+  expect(send).toHaveBeenCalledOnce()
+  expect(send).toHaveBeenCalledWith(`U1_ADJUST_PRINT_SPEED MODE=${mode} DELTA=${direction * 10} JOB=${vm.splitSpeed.job}`, { wait: Waits.onSetSpeed })
+  vm.$destroy()
+})
+
+it('does not send an adjustment without a valid job token', async () => {
+  const vm = new U1PrintPlayer()
+  vm.state = { ...paused(), state: 'printing' }
+  vm.splitSpeed = { job: 'wrong', printAvailable: true, travelAvailable: true, print: 100, travel: 100 }
+  vi.spyOn(vm, 'canChangeSpeed').mockReturnValue(true)
+  const send = vi.spyOn(SocketActions, 'printerGcodeScript').mockResolvedValue('ok')
+
+  await vm.changeSpeed(1)
+
+  expect(send).not.toHaveBeenCalled()
+  vm.$destroy()
+})
 
 it('bed acknowledgement opens a separate manual confirmation without resuming', () => {
   const vm = new U1PrintPlayer(); vm.state = { ...paused(), canResume: false, canAcknowledgeBed: true }

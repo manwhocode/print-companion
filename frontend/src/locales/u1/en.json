@@ -1738,5 +1738,16 @@
   "sde7a125253b05d67": "Resume · Filament drying",
   "s14875886dccbdd63": "Cancel · Filament drying",
   "sf610e6b264f342b9": "Assign to head",
-  "sb88130c37acf5bcd": "Choose the print head loaded with filament from this spool."
+  "sb88130c37acf5bcd": "Choose the print head loaded with filament from this spool.",
+  "s532de92d617aa5f8": "Theme color",
+  "sfaf8c4a14f748aea": "Yellow",
+  "sa4bb19e1436fd3fc": "Green",
+  "s66d12fb99282a24a": "Blue",
+  "s21b4d916f3267b6c": "Red",
+  "sa024a93d4e0cad31": "White",
+  "s1174a37a5ab4982c": "Turquoise",
+  "s4aed2cd288de1810": "Purple",
+  "s5533d398a7b59a62": "Decrease speed by 10 percentage points",
+  "sb63108cbbdbf831a": "Increase speed by 10 percentage points",
+  "s4a790252922d7961": "Travel"
 }

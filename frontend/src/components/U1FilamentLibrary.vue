@@ -96,7 +96,7 @@
       
     </v-card>
   </v-dialog>
-  <v-dialog content-class="u1-dialog u1-unified-dialog" :value="draft !== null" max-width="500" persistent>
+  <v-dialog content-class="u1-dialog u1-unified-dialog" :value="draft !== null" max-width="500" @input="!$event && (draft = null)">
     <v-card v-if="draft" class="pa-5">
       <u1-dialog-close @close="draft = null" />
       <h2>{{ entries.some(e => e.id === draft?.id) ? $u1t("Изменить цвет") : $u1t("Добавить цвет") }}</h2>
@@ -118,7 +118,7 @@
       </div>
     </v-card>
   </v-dialog>
-  <v-dialog content-class="u1-dialog u1-unified-dialog" :value="removing !== null" max-width="450" persistent>
+  <v-dialog content-class="u1-dialog u1-unified-dialog" :value="removing !== null" max-width="450" @input="!$event && (removing = null)">
     <v-card v-if="removing" class="pa-5">
       <u1-dialog-close @close="removing=null" />
       <h2>{{ $u1t("Удалить «") }}{{ removing.entry.name }}»?</h2>

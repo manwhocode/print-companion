@@ -8,24 +8,34 @@
 
 ## Inside Print Companion
 
-**My spools — material, color, balance and calibration**
+The new dashboard brings print controls, live speed, printer statistics and the four toolheads onto one page. Settings include seven accent colors. These screenshots show the running interface with sample data.
 
-<img src="docs/assets/showcase-spools.png" alt="My spools — material, color, balance and calibration" width="600">
+![Print Companion dashboard with live print speed and four toolheads](docs/assets/beta-7/01-dashboard.png)
 
-**Toolhead material and color settings**
+[Travel speed](docs/assets/beta-7/02-travel-speed.png) · [Filament stock](docs/assets/beta-7/03-filament-stock.png) · [Settings and theme colors](docs/assets/beta-7/04-settings.png) · [U1 maintenance](docs/assets/beta-7/05-maintenance.png) · [Assign a spool](docs/assets/beta-7/06-spool-for-head.png) · [Print errors](docs/assets/beta-7/07-print-errors.png) · [Filament drying](docs/assets/beta-7/08-filament-drying.png) · [My spools](docs/assets/beta-7/09-my-spools.png)
 
-<img src="docs/assets/showcase-toolheads.png" alt="Toolhead material and color settings" width="900">
+<details>
+<summary>Telegram bot</summary>
 
-**Telegram — print controls, photos, lighting and GPT**
+<img src="docs/assets/showcase-telegram.png" alt="Telegram print controls, photos, lighting and GPT" width="600">
 
-<img src="docs/assets/showcase-telegram.png" alt="Telegram — print controls, photos, lighting and GPT" width="600">
+</details>
+
+## What's new in beta.7
+
+- Redesigned dashboard, navigation and pop-ups, with seven selectable accent colors and localized labels across 21 interface languages.
+- Live speed in mm/s plus separate **Speed / Travel** adjustments in 10-percentage-point steps. The Speed setting preserves marked bridge and overhang extrusion speeds. Separate adjustments require compatible stock U1 firmware and supported Snapmaker Orca or OrcaSlicer G-code.
+- Assign a spool directly from **My spools**. Sort the filament stock table by clicking a column heading. Remove individual maintenance and bed-calibration confirmations from the history.
+- Open the camera in a pop-up, switch the light, take photos, download selected gallery images, and optionally capture a photo at print completion before the bed lowers.
+- Configure Telegram in Settings, receive end-of-print photos, use printer controls and chat with the configured GPT. The in-app GPT supports more printer actions, including bed calibration and camera controls.
+- Security improvements.
 
 
 ---
 
 <p align="center"><img src="docs/assets/u1-companion.png" width="144" height="144" alt="Print Companion" /></p>
 
-**Public beta v0.1.1-beta.5.**
+**Public beta v0.1.1-beta.7.**
 
 Download the universal installers: **[Windows EXE](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-Setup.exe)** · **[macOS ZIP](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-macOS.zip)**. Installation, updating and removal are supported. This is beta software; physical print recovery remains experimental.
 

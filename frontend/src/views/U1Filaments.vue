@@ -1,15 +1,41 @@
 <template>
   <div class="filament-page">
-    <v-card outlined class="u1-maintenance-panel">
+    <aside class="companion-rail">
+      <div class="rail-brand"><img src="../assets/u1-companion.png" alt="" width="44" height="44"><strong>Print Companion</strong></div>
+      <nav class="rail-nav" aria-label="Print Companion">
+        <button v-for="item in navItems" :key="item.id" type="button" :class="{ 'rail-selected': activeSection === item.id }"
+          :aria-current="activeSection === item.id ? 'location' : undefined"
+          :aria-haspopup="item.id === 'settings' ? 'dialog' : undefined" @click="navigate(item.id)">
+          <v-icon size="20">{{ item.icon }}</v-icon><span>{{ item.label }}</span>
+        </button>
+      </nav>
+      <div class="rail-status">
+        <div><i class="connection-dot" :class="{ 'is-ready': printerReady }" />{{ connectionLabel }}</div>
+        <template v-if="runtimeSeconds !== null"><small>{{ $u1t('Общая наработка') }}</small><strong>{{ hours(runtimeSeconds) }}</strong></template>
+      </div>
+    </aside>
+    <div class="companion-dashboard">
+    <v-card dark outlined class="u1-maintenance-panel" :class="{ 'section-header': activeSection !== 'overview' }">
       <div class="hero-heading">
         <div class="companion-brand">
           <img class="companion-logo" src="../assets/u1-companion.png" alt="" width="64" height="64">
           <div>
-          <h1>Print Companion</h1><small>Your smart 3D printing assistant</small>
+          <h1>Print Companion</h1>
           <p>{{ $u1t("Катушки, печать и обслуживание вашего U1.") }}</p>
           </div>
         </div>
-        <div class="companion-main-menu"><u1-update-check compact /><u1-program-settings ref="programSettings" class="companion-settings" @gpt="openGpt">
+        <div class="companion-main-menu"><u1-update-check compact /><u1-program-settings ref="programSettings" class="companion-settings" @gpt="openGpt" @maintenance="openMaintenance">
+          <template #appearance>
+            <fieldset class="theme-options">
+              <legend>{{ $u1t('Цвет темы') }}</legend>
+              <div class="theme-options-grid">
+                <button v-for="theme in themes" :key="theme.id" type="button" :aria-pressed="themeId === theme.id" @click="setTheme(theme.id)">
+                  <span class="theme-swatch" :style="{ backgroundColor: theme.color }" aria-hidden="true" />
+                  <span>{{ $u1t(theme.label) }}</span>
+                </button>
+              </div>
+            </fieldset>
+          </template>
           <template #installer><v-btn outlined color="primary" href="https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-Setup.exe" target="_blank" rel="noopener noreferrer">{{ $u1t("Скачать EXE") }}</v-btn><p class="mt-3"><v-btn outlined href="https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-macOS.zip" target="_blank" rel="noopener noreferrer">{{ $u1t("Скачать установщик macOS") }}</v-btn></p></template>
           <template #connection>
 <v-expansion-panels accordion flat class="connection-sections">
@@ -43,46 +69,64 @@
         </u1-program-settings>
         <v-btn icon outlined class="main-gpt-button" :aria-label="$u1t('Открыть чат GPT')" title="GPT" :aria-expanded="gptOpen" aria-controls="companion-gpt-chat" @click="toggleGpt"><svg width="26" height="26" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"><path v-for="n in 6" :key="n" :transform="'rotate(' + ((n - 1) * 60) + ' 24 24)'" d="M24 5 C34 2 43 13 37 23 L25 30 L17 25 L17 13 L24 9 L31 13 L31 23" /></g></svg></v-btn><u1-printer-camera /></div>
       </div>
-      <u1-calibration ref="calibrations" hide-launcher @saved="reloadUserData" /><u1-maintenance /><u1-update-notice />
+      <u1-calibration ref="calibrations" hide-launcher @saved="reloadUserData" /><u1-maintenance ref="maintenance" @runtime="runtimeSeconds = $event" /><u1-update-notice />
       <u1-alexa-session-notice @settings="openAlexaSettings" />
     </v-card>
     <v-dialog v-model="gptOpen" max-width="760" scrollable content-class="u1-dialog u1-unified-dialog"><v-card><u1-dialog-close @close="gptOpen = false" /><v-card-title>GPT</v-card-title><v-card-text><U1AI v-if="gptVisited" /></v-card-text></v-card></v-dialog>
-    <u1-print-player ref="printPlayer" @timer="openPauseTimer">
-      <div class="maintenance-tools"><u1-scheduler /><u1-timed-pause ref="pauseTimer" /><u1-recovery /></div>
-    </u1-print-player>
-    <v-card outlined class="workspace-panel">
-      <div class="workspace-section">
-        <h2>{{ $u1t("Библиотека") }}</h2>
+    <div v-show="showsUsage" class="overview-grid">
+      <u1-print-player ref="printPlayer" :accent-color="accentColor" @timer="openPauseTimer">
+        <div class="maintenance-tools"><u1-scheduler /><u1-timed-pause ref="pauseTimer" /><u1-recovery /></div>
+      </u1-print-player>
+      <v-card dark outlined class="runtime-card">
+        <div class="section-title">
+          <h2><v-icon>{{ icons.chart }}</v-icon>{{ $t('app.general.title.stats') }}</h2>
+          <v-btn icon small :aria-label="$u1t('Статистика расхода')" :title="$u1t('Статистика расхода')" @click="openUsageStats"><v-icon>{{ icons.chevron }}</v-icon></v-btn>
+        </div>
+        <div class="runtime-body">
+          <div class="runtime-ring" :style="{ '--print-share': printShare + '%' }">
+            <div><strong>{{ runtimeSeconds === null ? '—' : hours(runtimeSeconds) }}</strong><small>{{ $u1t('Общая наработка') }}</small></div>
+          </div>
+          <dl class="runtime-lines">
+            <div><dt><i class="runtime-key printing" />{{ $t('app.general.label.total_print_time') }}</dt><dd>{{ historyTotals ? hours(historyTotals.total_print_time) : '—' }}</dd></div>
+            <div><dt>{{ $t('app.general.label.total_time') }}</dt><dd>{{ historyTotals ? hours(historyTotals.total_time) : '—' }}</dd></div>
+            <div><dt>{{ $t('app.general.label.total_jobs') }}</dt><dd>{{ historyTotals ? historyTotals.total_jobs.toLocaleString($i18n.locale) : '—' }}</dd></div>
+          </dl>
+        </div>
+      </v-card>
+    </div>
+    <div v-show="showsLibrary || showsUsage" class="workspace-panel" :class="{ 'workspace-single': activeSection !== 'overview' }">
+      <v-card v-show="showsLibrary" dark outlined class="workspace-section">
+        <h2><v-icon>{{ icons.library }}</v-icon>{{ $u1t("Библиотека") }}</h2>
         <div class="library-actions">
           <u1-filament-library ref="library" class="library-controls" @error-history="openErrorHistory('color', $event)" @calibration="openCalibration('color', $event)" @select="selectLibraryPreset" @write-tag="writeTag" @read-tag="readTag(null)" @entries="colors = $event" />
           <u1-spool-inventory ref="spools" class="library-controls" @error-history="openErrorHistory('spool', $event)" @calibration="openCalibration('spool', $event)" :colors="colors" :totals="usageTotals" :head-options="spoolHeadOptions" @inventory="spoolInventory = $event" @write-tag="writeTag" @choose="chooseHeadSpool" />
-          <v-btn color="primary" @click="openCatalog">{{ $u1t("Каталог Snapmaker") }}</v-btn>
+          <v-btn class="catalog-tile" @click="openCatalog"><v-icon>{{ icons.cube }}</v-icon>{{ $u1t("Каталог Snapmaker") }}</v-btn>
           <u1-filament-stock />
         </div>
-      </div>
-      <div class="workspace-section">
-        <h2>{{ $u1t("Расход и печать") }}</h2>
+      </v-card>
+      <v-card v-show="showsUsage" dark outlined class="workspace-section">
+        <h2><v-icon>{{ icons.chart }}</v-icon>{{ $u1t("Расход и печать") }}</h2>
         <div class="usage-actions-grid">
           <u1-dryer />
           <u1-favorite-models @choose="openFavoritePrint" />
           <u1-print-errors ref="errors" />
           <v-btn outlined color="primary" @click="openUsageStats">{{ $u1t("Статистика расхода") }}</v-btn>
-          <u1-spool-usage ref="usage" :spools="assignedSpools" @totals="usageTotals = $event" />
+          <u1-spool-usage class="usage-actions-stock" ref="usage" :spools="assignedSpools" @totals="usageTotals = $event" />
         </div>
-      </div>
-    </v-card>
+      </v-card>
+    </div>
     <u1-nfc ref="nfc" :lookup-remaining="lookupRemaining" @select="reviewTag" @add="addTag" />
+    <section v-show="activeSection === 'overview' || activeSection === 'heads'" class="heads-section">
     <div class="heads-toolbar">
-      <h2>{{ $u1t("Печатные головки") }}</h2>
+      <h2><v-icon>{{ icons.printer }}</v-icon>{{ $u1t("Печатные головки") }}</h2>
       <div class="hero-actions">
         <v-btn small text :disabled="busy" @click="refresh">{{ $u1t("Обновить с принтера") }}</v-btn>
         <v-btn small text :disabled="busy" @click="importHeadColors">{{ $u1t("Добавить текущие цвета в библиотеку") }}</v-btn>
       </div>
     </div>
     <v-alert v-if="message" :type="failed ? 'error' : 'info'">{{ message }}</v-alert>
-    <v-row>
-      <v-col v-for="(head, slot) in heads" :key="slot" cols="12" md="6">
-        <v-card outlined class="head-card" :style="{ '--spool-color': validColor(head.hex) }">
+    <div class="toolhead-grid">
+        <v-card v-for="(head, slot) in heads" :key="slot" dark outlined class="head-card" :class="{ 'head-active': slot === activeHead }" :style="{ '--spool-color': validColor(head.hex) }">
           <div class="head-header">
             <span class="swatch" :style="{backgroundColor: validColor(head.hex)}" />
             <div>
@@ -120,9 +164,9 @@
             <v-btn small color="primary" :disabled="busy || !head.loaded || !head.editable" @click="review(slot)">{{ $u1t("Проверить и применить") }}</v-btn>
           </div>
         </v-card>
-      </v-col>
-    </v-row>
-    <u1-support />
+    </div>
+    </section>
+    <u1-support v-show="activeSection === 'overview'" />
     <v-dialog :value="colorMenuSlot !== null" content-class="u1-dialog u1-unified-dialog" max-width="420" @input="!$event && (colorMenuSlot = null)">
       <v-card v-if="colorMenuSlot !== null" class="pa-4">
         <u1-dialog-close @close="colorMenuSlot = null" />
@@ -145,7 +189,7 @@
         </div>
       </v-card>
     </v-dialog>
-    <v-dialog content-class="u1-dialog u1-unified-dialog" :value="pending !== null" max-width="520" persistent>
+    <v-dialog content-class="u1-dialog u1-unified-dialog" :value="pending !== null" max-width="520" @input="!$event && (pending = null)">
       <v-card v-if="pending" class="pa-5">
         <u1-dialog-close @close="pending = null" />
         <h2>{{ $u1t("Записать в головку") }} {{ pending.slot + 1 }}?</h2>
@@ -185,6 +229,7 @@
     </v-dialog>
     
     
+    </div>
   </div>
 </template>
 
@@ -192,7 +237,10 @@
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
-import { mdiQrcodeScan, mdiPaletteOutline, mdiContentSaveOutline, mdiChevronDown } from '@mdi/js'
+import {
+  mdiChartBar, mdiChevronDown, mdiChevronRight, mdiCogOutline, mdiContentSaveOutline,
+  mdiCubeOutline, mdiLayersTripleOutline, mdiPaletteOutline, mdiPrinter3d, mdiQrcodeScan, mdiViewDashboardOutline
+} from '@mdi/js'
 import { Component, Watch } from 'vue-property-decorator'
 import QrcodeVue from 'qrcode.vue'
 import QrScanner from '@/utils/reliableQrScanner'
@@ -230,9 +278,102 @@ import { httpClientActions as http } from '@/api/httpClientActions'
 import { assertWritable, commands, materials, validatePreset, type FilamentPreset, type TaskConfig } from '@/utils/u1Filament'
 import { assignedHeadSpool, headReviewPreset, matchesHeadPreset, readHeadManufacturers, rememberHeadManufacturer, restoredHeadManufacturer } from '@/utils/u1HeadSpool'
 
+const themes = [
+  { id: 'yellow', label: 'Жёлтый', color: '#ffd753' },
+  { id: 'green', label: 'Зелёный', color: '#bbf928' },
+  { id: 'blue', label: 'Синий', color: '#75baff' },
+  { id: 'red', label: 'Красный', color: '#ff777d' },
+  { id: 'white', label: 'Белый', color: '#f5f8ff' },
+  { id: 'turquoise', label: 'Бирюзовый', color: '#4ce6df' },
+  { id: 'purple', label: 'Фиолетовый', color: '#d3a0ff' }
+] as const
+const themeStorageKey = 'u1-companion-accent-v1'
+
 interface Status { print_stats: { state: string }; print_task_config: TaskConfig; extruder?: {pressure_advance?: number}; extruder1?: {pressure_advance?: number}; extruder2?: {pressure_advance?: number}; extruder3?: {pressure_advance?: number} }
 @Component({ components: { U1PrinterCamera, U1FilamentStock, U1AlexaSessionNotice, U1UpdateCheck, U1FavoriteModels, U1UpdateNotice, U1Support, U1AI, QrcodeVue, U1FilamentLibrary, U1Nfc, U1SpoolInventory, U1SpoolUsage, U1DataBackup, U1Calibration, U1CalibrationRunner, U1ProgramSettings, U1PrintProfiles, U1PrintErrors, U1Dryer, U1Maintenance, U1Scheduler, U1TimedPause, U1PrintPlayer, U1Recovery } })
 export default class U1Filaments extends Vue {
+  themes = themes
+  themeId: (typeof themes)[number]['id'] = 'green'
+
+  get accentColor () { return this.themes.find(theme => theme.id === this.themeId)?.color ?? '#bbf928' }
+
+  applyTheme (id: string | null) {
+    const theme = this.themes.find(option => option.id === id)
+    if (theme) this.themeId = theme.id
+    document.documentElement.style.setProperty('--u1-user-accent', this.accentColor)
+  }
+
+  setTheme (id: (typeof themes)[number]['id']) {
+    this.applyTheme(id)
+    try { localStorage.setItem(themeStorageKey, this.themeId) } catch { /* The current page can still use the selection. */ }
+  }
+
+  icons = { chart: mdiChartBar, chevron: mdiChevronRight, library: mdiLayersTripleOutline, cube: mdiCubeOutline, printer: mdiPrinter3d }
+  runtimeSeconds: number | null = null
+  get activeSection () {
+    const panel = this.$route.query.panel
+    return panel === 'library' || panel === 'usage' || panel === 'heads' ? panel : 'overview'
+  }
+
+  get showsLibrary () { return this.activeSection === 'overview' || this.activeSection === 'library' }
+  get showsUsage () { return this.activeSection === 'overview' || this.activeSection === 'usage' }
+  get navItems () {
+    return [
+      { id: 'overview', icon: mdiViewDashboardOutline, label: this.$t('app.general.title.home') },
+      { id: 'library', icon: mdiLayersTripleOutline, label: u1t('Библиотека') },
+      { id: 'usage', icon: mdiChartBar, label: u1t('Расход и печать') },
+      { id: 'heads', icon: mdiPrinter3d, label: u1t('Печатные головки') },
+      { id: 'settings', icon: mdiCogOutline, label: u1t('Настройки') }
+    ]
+  }
+
+  navigate (section: string) {
+    if (section === 'settings') {
+      void (this.$refs.programSettings as U1ProgramSettings).open()
+      return
+    }
+    if (section !== this.activeSection) {
+      const query = { ...this.$route.query }
+      if (section === 'overview') delete query.panel
+      else query.panel = section
+      void this.$router.push({ path: this.$route.path, query })
+    }
+  }
+
+  get printerReady () {
+    return this.$typedGetters['socket/getConnectionState'] && this.$typedGetters['printer/getKlippyReady']
+  }
+
+  get connectionLabel () {
+    if (!this.printerReady) return u1t('Нет готового соединения с принтером')
+    const state = this.$typedState.printer.printer.print_stats?.state
+    if (state === 'printing') return u1t('Печать')
+    if (state === 'paused') return u1t('Пауза')
+    return u1t('Готов к печати')
+  }
+
+  get activeHead () {
+    const status = this.$typedState.printer.printer
+    if (!this.printerReady || !['printing', 'paused'].includes(status.print_stats?.state ?? '')) return -1
+    const tool = /^extruder([1-3])?$/.exec(status.toolhead?.extruder ?? '')
+    return tool ? Number(tool[1] ?? 0) : -1
+  }
+
+  get historyTotals () {
+    if (!this.$typedGetters['socket/getConnectionState'] || !this.$typedGetters['server/componentSupport']('history')) return null
+    return this.$typedState.history.job_totals
+  }
+
+  get printShare () {
+    const totals = this.historyTotals
+    return totals && totals.total_time > 0 ? Math.min(100, Math.max(0, totals.total_print_time / totals.total_time * 100)) : 0
+  }
+
+  hours (seconds: number) {
+    return (seconds / 3600).toLocaleString(this.$i18n.locale, { maximumFractionDigits: 2 }) + ' ' + u1t('ч')
+  }
+
+  openMaintenance () { (this.$refs.maintenance as U1Maintenance).open() }
   openAlexaSettings () { (this.$refs.programSettings as U1ProgramSettings).openAlexa() }
   gptOpen = false
   gptVisited = false
@@ -355,7 +496,14 @@ export default class U1Filaments extends Vue {
   get cameraAvailable () { return !!navigator.mediaDevices?.getUserMedia && window.isSecureContext }
   get qrPayload () { const head = this.heads[this.qrSlot ?? 0]; return 'u1filament:' + JSON.stringify({ material: head.material, hex: head.hex, ...(head.manufacturer ? { manufacturer: head.manufacturer } : {}) }) }
   async openQr (slot: number) { this.qrSlot = slot; this.labelPng = ''; this.photoStatus = ''; await this.$nextTick(); await this.downloadQr() }
-  async mounted () { window.addEventListener('u1-open-gpt', this.openGpt); await this.refresh(); this.onNfcRoute() }
+  async mounted () {
+    let savedTheme: string | null = null
+    try { savedTheme = localStorage.getItem(themeStorageKey) } catch { /* Use the default theme. */ }
+    this.applyTheme(savedTheme)
+    window.addEventListener('u1-open-gpt', this.openGpt)
+    await this.refresh()
+    this.onNfcRoute()
+  }
   @Watch('$route.fullPath')
   onNfcRoute () {
     if (this.$route.query.tag !== '1') return
@@ -562,83 +710,240 @@ export default class U1Filaments extends Vue {
 </script>
 
 <style scoped>
-.u1-maintenance-panel { padding:12px; margin-bottom:12px; border-radius:16px }
-.maintenance-tools { display:flex; flex-wrap:wrap; gap:6px }
-.maintenance-tools > div { margin-bottom:0 !important }
-.u1-maintenance-panel >>> .v-alert { overflow-wrap:anywhere }
-.u1-maintenance-panel >>> .v-btn { max-width:100%; height:auto; min-height:32px; white-space:normal }
-.u1-maintenance-panel >>> .v-btn__content { white-space:normal; line-height:1.25 }
-
-.filament-page { max-width: 1380px; margin: 0 auto; padding: 0 0 20px }
-
-.companion-main-menu { display:flex;align-items:center;gap:8px;flex-wrap:wrap }
-.main-gpt-button { width:40px;height:40px;min-height:40px;border-radius:6px }
-.companion-gpt-panel { padding:14px;margin-bottom:16px;min-width:0 }
-.gpt-collapse { display:flex;justify-content:flex-end;margin-bottom:10px }
-.companion-brand { display:flex;align-items:center;gap:12px;min-width:0 }.companion-logo { flex:0 0 auto;object-fit:contain;width:64px;height:64px } @media(max-width:600px) { .companion-logo { width:48px;height:48px }.companion-brand { gap:8px } }
-.hero-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; min-width:0; margin-bottom:12px }
-.hero-heading h1 { font-size:clamp(1.5rem,4vw,2rem); line-height:1.15; margin:0 0 4px }
-.hero-heading p { margin:0; font-size:.9rem }
-.companion-settings { flex:0 0 auto }
-.companion-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:8px; width:100% }
-.companion-actions > div { min-width:0 }
-.companion-actions >>> .v-btn { width:100%; height:44px !important; min-width:0; padding:6px 12px; border-radius:8px; letter-spacing:.025em; white-space:normal }
-.companion-actions >>> .v-btn__content { flex-shrink:1; white-space:normal; line-height:1.2; text-align:center }
-@media (max-width:600px) {
-  .hero-heading { flex-wrap:wrap; gap:10px }
-  .companion-settings { width:auto }
-  .companion-actions { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
-  .companion-actions >>> .v-btn { font-size:11px; height:52px !important; padding-inline:6px; letter-spacing:0; text-transform:none }
+.filament-page {
+  --companion-accent: var(--u1-user-accent, #bbf928);
+  --companion-accent-text: #101522;
+  --companion-border: #415870;
+  --companion-muted: #aebdd0;
+  display: grid;
+  grid-template-columns: minmax(142px, 172px) minmax(0, 1fr);
+  gap: 16px;
+  max-width: 1680px;
+  min-height: calc(100dvh - 84px);
+  margin: 0 auto;
+  padding: 12px;
+  border-radius: 20px;
+  color: #f5f8ff;
+  font-family: Roboto, "Segoe UI", Arial, sans-serif;
+  background: radial-gradient(ellipse at 92% 43%, #341657 0, transparent 39%),
+    radial-gradient(ellipse at 40% 90%, color-mix(in srgb, var(--companion-accent) 9%, #102b38) 0, transparent 55%), #060e19;
 }
+.companion-dashboard { min-width: 0; display: grid; align-content: start; gap: 14px; container-type: inline-size }
+.heads-section { display: grid; gap: 12px; min-width: 0 }
+.workspace-panel.workspace-single { grid-template-columns: minmax(0, 1fr) }
+.companion-rail {
+  position: sticky;
+  top: 72px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 8px;
+  border: 1px solid var(--companion-border);
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 100% 100%, #393070, transparent 38%),
+    radial-gradient(ellipse at 24% 95%, color-mix(in srgb, var(--companion-accent) 26%, #0b1828), transparent 49%), #0b1828;
+}
+.rail-brand { display: flex; align-items: center; gap: 7px; padding: 2px 6px 16px; border-bottom: 1px solid #759cbd35 }
+.rail-brand img { flex: 0 0 44px; object-fit: contain; border-radius: 12px }
+.rail-brand strong { font-size: 15px; line-height: 1.15 }
+.rail-nav { display: grid; gap: 4px; padding: 12px 0 }
+.rail-nav button {
+  display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 8px; text-align: start;
+  border: 1px solid transparent; border-radius: 10px; color: #e5eef8; font-size: 13px;
+}
+.rail-nav .v-icon { color: inherit; flex: 0 0 auto }
+.rail-nav button:hover { background: #e1eeff15 }
+.rail-nav .rail-selected {
+  color: #f5f8ff;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--companion-accent) 27%, #102337), #102337);
+  border-color: var(--companion-accent);
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--companion-accent) 27%, transparent);
+}
+.rail-selected .v-icon { color: var(--companion-accent) }
+.rail-nav button:focus-visible { outline: 2px solid var(--companion-accent); outline-offset: 2px }
+.rail-status { padding: 10px 6px 4px; display: grid; gap: 4px; color: var(--companion-muted); font-size: 12px; border-top: 1px solid #759cbd35 }
+.rail-status > div { display: flex; align-items: flex-start; gap: 8px; color: #f5f8ff; margin-bottom: 6px }
+.rail-status strong { color: #f5f8ff; font-size: 22px; font-variant-numeric: tabular-nums }
+.connection-dot { width: 9px; height: 9px; flex: 0 0 9px; margin-top: 4px; border-radius: 50%; background: #8998a9 }
+.connection-dot.is-ready { background: var(--companion-accent); box-shadow: 0 0 10px color-mix(in srgb, var(--companion-accent) 48%, transparent) }
 
-.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
-.head-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px }
-.head-actions .v-btn { width:100%; min-width:0; height:40px !important; margin:0; padding:4px 6px; border-radius:4px; font-size:14px; font-weight:600; letter-spacing:.01em; text-transform:none }
-.head-actions .v-btn >>> .v-btn__content { flex-shrink:1; white-space:normal; text-align:center; line-height:1.2 }
-.head-actions.head-secondary-actions { grid-template-columns:40px 40px 40px minmax(0,1fr) }
-.head-popup-actions { display:grid; gap:8px; margin-top:14px }
-.head-popup-actions .v-btn { width:100%; min-height:44px; white-space:normal; text-transform:none; letter-spacing:.01em }
-.workspace-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); border-radius: 16px; margin-bottom: 18px }
-.usage-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px }
-.usage-heading h2 { margin-bottom:0 !important; min-width:0 }
-.usage-heading .v-btn { margin:0; max-width:55%; height:auto; min-height:32px; padding:6px 8px; letter-spacing:.01em }
-.usage-heading .v-btn >>> .v-btn__content { white-space:normal; flex-shrink:1; line-height:1.2; text-align:center }
-@media (max-width:600px) { .usage-heading .v-btn { font-size:11px } }
-.workspace-section { padding: 12px 12px 0 }
-.library-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 6px; margin-bottom: 12px }
+.u1-maintenance-panel.v-card {
+  position: relative; padding: 14px 16px 10px; border: 1px solid #41587080; border-radius: 17px;
+  /* Product image from the manufacturer's Snapmaker U1 page. */
+  background: url('../assets/print-companion-hero.webp') right clamp(130px, 17%, 250px) top 6px / auto 134px no-repeat,
+    radial-gradient(ellipse at 82% 100%, color-mix(in srgb, var(--companion-accent) 34%, transparent), #1d383d55 26%, transparent 57%), #071321;
+}
+.u1-maintenance-panel.section-header { background: linear-gradient(135deg, #142c42, #091522) }
+.section-header .hero-heading { min-height: 0 }
+.hero-heading { display: flex; justify-content: space-between; align-items: flex-start; min-height: 104px; gap: 14px; margin-bottom: 10px }
+.companion-brand { display: flex; align-items: center; gap: 12px; min-width: 0 }
+.companion-brand h1 { margin: 0 0 5px; font-size: clamp(24px, 3.2vw, 43px); letter-spacing: -.035em; line-height: 1.09 }
+.companion-brand p { margin: 0; color: #d3deec; font-size: 14px; text-wrap: pretty }
+.companion-logo { flex: 0 0 auto; object-fit: contain; width: 50px; height: 50px; border-radius: 13px }
+.companion-main-menu { display: flex; align-items: center; gap: 7px; flex: 0 0 auto }
+.companion-main-menu >>> .v-btn:not(.v-btn--text) { border-radius: 9px; border: 1px solid #67819b; background-color: #102438e6 !important; color: #f5f8ff !important }
+.companion-main-menu >>> .v-btn .v-icon, .main-gpt-button { color: #e6effc }
+.u1-maintenance-panel >>> .u1-maintenance { margin-bottom: 0 !important }
+.u1-maintenance-panel >>> .maintenance-toolbar > .v-btn { color: var(--companion-accent); border-color: var(--companion-accent); border-radius: 8px; min-height: 34px; text-transform: none }
+.u1-maintenance-panel >>> .maintenance-toolbar small { color: #e1ecfa }
+.u1-maintenance-panel >>> .maintenance-calibration-due {
+  background: linear-gradient(105deg, color-mix(in srgb, var(--companion-accent) 23%, #142238), #142238) !important;
+  border: 1px solid var(--companion-accent) !important;
+  color: #f5f8ff; border-radius: 10px;
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--companion-accent) 21%, transparent);
+}
+.u1-maintenance-panel >>> .maintenance-bed-notice > .v-btn {
+  color: var(--companion-accent-text); background: var(--companion-accent); border-color: transparent;
+  white-space: normal; height: auto; min-height: 36px; text-transform: none; line-height: 1.2;
+}
+.u1-maintenance-panel >>> .v-alert { overflow-wrap: anywhere }
+
+.overview-grid, .workspace-panel, .toolhead-grid { display: grid; gap: 12px; min-width: 0 }
+.overview-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) }
+.workspace-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr) }
+.toolhead-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+.runtime-card.v-card, .workspace-section.v-card, .head-card.v-card {
+  min-width: 0; padding: 13px;
+  border: 1px solid var(--companion-border); border-radius: 16px;
+  background: linear-gradient(145deg, #172b40, #0c1928 44%, #0b1425);
+  box-shadow: inset 0 1px 5px #7fbdff2b;
+}
+.runtime-card.v-card {
+  background: radial-gradient(ellipse at 100% 100%, #54287955, transparent 62%), linear-gradient(140deg, #172940, #091422 65%);
+}
+.section-title, .heads-toolbar, .hero-actions { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap }
+.section-title h2, .workspace-section h2, .heads-toolbar h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.13rem; line-height: 1.22 }
+.section-title h2 .v-icon, .workspace-section h2 .v-icon { color: var(--companion-accent) }
+.heads-toolbar h2 .v-icon { color: #d9e8fb }
+.heads-toolbar .v-btn { border: 1px solid var(--companion-border); border-radius: 20px; color: #f4f8ff; background: #101f30; text-transform: none; letter-spacing: 0; height: auto; min-height: 31px; white-space: normal }
+.heads-toolbar >>> .v-btn__content { white-space: normal; line-height: 1.2 }
+.runtime-body { display: grid; grid-template-columns: minmax(88px, .7fr) minmax(0, 1.3fr); gap: 12px; margin-top: 11px; align-items: center }
+.runtime-ring { width: min(100%, 140px); aspect-ratio: 1; padding: 10px; border-radius: 50%; background: conic-gradient(color-mix(in srgb, var(--companion-accent) 68%, #142238), var(--companion-accent) var(--print-share), #485d78 var(--print-share), #485d78); display: grid; place-items: stretch }
+.runtime-ring > div { min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3px; border-radius: 50%; text-align: center; padding: 5px; background: #0c1826 }
+.runtime-ring strong { font-size: clamp(12px, 1.35vw, 20px); font-variant-numeric: tabular-nums; white-space: nowrap }
+.runtime-ring small { color: var(--companion-muted); font-size: 10px; line-height: 1.15; text-wrap: balance }
+.runtime-lines > div { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 4px; align-items: baseline; padding-block: 8px; border-bottom: 1px solid #86aac036; font-size: 12px }
+.runtime-lines > div:last-child { border-bottom: 0 }
+.runtime-lines dt { color: var(--companion-muted) }
+.runtime-lines dd { font-variant-numeric: tabular-nums; font-weight: 600 }
+.runtime-key { display: inline-block; width: 8px; height: 8px; margin-inline-end: 4px; border-radius: 50%; background: var(--companion-accent) }
+
+.workspace-section h2 { margin-bottom: 12px }
+.library-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px }
 .library-controls { display: contents }
-.workspace-section h2, .heads-toolbar h2 { font-size: 1.13rem; margin-bottom: 8px }
-.heads-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px }
-.heads-toolbar h2 { margin: 0 }
-.head-card { height: 100%; padding: 12px; border-radius: 16px; border-top: 3px solid var(--spool-color) }
-.head-card p { margin-bottom:6px; font-size:.875rem; line-height:1.35 }
-.head-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px }
-.head-header h3 { font-size: 1.2rem; margin: 0 }
-.head-header small { opacity: .78 }
-.swatch { width: 36px; height: 36px; flex: 0 0 36px; border: 1px solid #999; border-radius: 50% }
-.head-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top:8px }
-.color-input { display: flex; align-items: center; gap: 8px; font-size: .85rem }
-.color-controls { display:flex; align-items:center; gap:8px; min-width:0 }
-.palette-toggle { height:34px !important; min-width:0 !important; padding:0 10px !important; font-size:11px; letter-spacing:0; text-transform:none }
-.head-fields + .palette + .head-actions { margin-top:8px }
-.color-picker-swatch { position: relative; width: 32px; height: 32px; flex: 0 0 32px; border: 1px solid #999; border-radius: 50% }
+.library-actions >>> .v-btn, .usage-actions-grid >>> .v-btn {
+  width: 100%; min-width: 0; white-space: normal; text-transform: none; letter-spacing: 0;
+  color: #f4f8ff; border: 1px solid #476078; border-radius: 10px; background: linear-gradient(145deg, #1b2f43, #0d1a2b) !important;
+}
+.library-actions >>> .v-btn { height: auto !important; min-height: 74px; padding: 9px 5px; font-size: 12px }
+.library-actions >>> .v-btn__content, .usage-actions-grid >>> .v-btn__content { white-space: normal; overflow-wrap: anywhere; line-height: 1.16; gap: 6px }
+.library-actions >>> .v-btn__content { flex-direction: column; flex: 1 1 100%; }
+.library-actions >>> .v-btn__content > .v-icon { margin: 0; color: #c8dff8; font-size: 22px }
+.library-actions .catalog-tile {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--companion-accent) 25%, #102337), #102337) !important;
+  border-color: var(--companion-accent); color: #f5f8ff;
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--companion-accent) 28%, transparent);
+}
+.library-actions .catalog-tile .v-icon { color: var(--companion-accent) }
+.library-actions >>> .stock-launcher > .v-btn { min-height: 38px; justify-self: stretch }
+.library-actions >>> .stock-launcher > .v-btn .v-btn__content { flex-direction: row }
+.usage-actions-grid { margin-bottom: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px }
+.usage-actions-grid >>> .usage-actions-stock > .v-btn { grid-column: span 2 }
+.usage-actions-grid >>> .v-btn { height: auto !important; min-height: 48px; font-size: 12px }
+.usage-actions-grid >>> .primary--text { color: var(--companion-accent) !important }
+
+.head-card.v-card { display: flex; flex-direction: column; padding: 12px; border-top: 2px solid color-mix(in srgb, var(--spool-color), #51657f 45%) }
+.head-card.head-active { box-shadow: inset 0 0 18px #76d9ff33, 0 0 0 1px #77deff; border-color: #77deff }
+.head-card p { margin-bottom: 7px; color: #dce8f8; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere }
+.head-header { display: flex; align-items: center; gap: 9px; margin-bottom: 9px }
+.head-header h3 { font-size: 16px; margin: 0 }
+.head-header small { display: block; color: var(--companion-muted); font-size: 11px; line-height: 1.22 }
+.swatch { width: 32px; height: 32px; flex: 0 0 32px; border: 1px solid #9eb4cd; border-radius: 50%; box-shadow: 0 0 10px color-mix(in srgb, var(--spool-color), transparent 62%) }
+.head-spool-picker { margin-top: auto }
+.head-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.head-fields >>> .v-input, .head-spool-picker >>> .v-input__slot { min-width: 0 }
+.head-fields >>> .v-input input, .head-fields >>> .v-label { font-size: 12px }
+.color-input, .color-controls { display: flex; align-items: center; gap: 6px; min-width: 0 }
+.color-input { font-size: 11px; color: var(--companion-muted) }
+.palette-toggle { min-width: 0 !important; padding: 0 6px !important; font-size: 10px; letter-spacing: 0; text-transform: none }
+.color-picker-swatch { position: relative; width: 23px; height: 23px; flex: 0 0 23px; border: 1px solid #9eb4cd; border-radius: 50% }
 .color-picker-swatch:focus-within { outline: 2px solid currentColor; outline-offset: 3px }
 .color-picker-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
-.tags { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(127,127,127,.22) }
-.palette { display:flex; gap:6px; flex-wrap:wrap; margin-block:8px !important }
-.palette button { width:26px; height:26px; border:1px solid #999; border-radius:50% }
+.palette { display: flex; gap: 6px; flex-wrap: wrap; margin-block: 8px !important }
+.palette button { width: 26px; height: 26px; border: 1px solid #999; border-radius: 50% }
 .palette button[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 2px }
-@media (max-width: 480px) {
-  .head-fields { grid-template-columns: 1fr }
-  .workspace-section { padding-inline: 10px }
-  .head-card { padding: 10px }
-  .head-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .head-actions .v-btn { padding-inline:4px; font-size:11px }
+.head-actions { display: grid; grid-template-columns: repeat(3, 32px) minmax(0, 1fr); gap: 5px; margin-top: 9px }
+.head-actions .v-btn { min-width: 0; width: 100%; height: auto; min-height: 34px; padding: 4px; border-radius: 7px; font-size: 11px; text-transform: none; letter-spacing: 0 }
+.head-actions .v-btn >>> .v-btn__content { flex-shrink: 1; white-space: normal; text-align: center; line-height: 1.15; overflow-wrap: anywhere }
+.head-actions .v-btn:last-child:not(.v-btn--disabled) { color: var(--companion-accent-text) !important; background: var(--companion-accent) !important; font-weight: 700 }
+.head-popup-actions { display: grid; gap: 8px; margin-top: 14px }
+.head-popup-actions .v-btn { width: 100%; min-height: 44px; white-space: normal; text-transform: none }
+.maintenance-tools { display: flex; flex-wrap: wrap; gap: 5px }
+.maintenance-tools > div { margin-bottom: 0 !important }
+.camera-frame { position: relative; width: 100%; overflow: hidden }
+.qr-video { display: block; width: 100%; max-height: 420px; object-fit: contain }
+
+.theme-options {
+  min-width: 0;
+  padding: 8px;
+  margin-bottom: 12px;
+  border: 1px solid var(--u1-dialog-border);
+  border-radius: 9px;
 }
-.qr-label { background:white; color:black; padding:16px; text-align:center; width:fit-content; max-width:100%; margin:16px auto; display:flex; align-items:center; justify-content:center; flex-wrap:wrap }
-.qr-quiet { padding:32px; background:white }
-.camera-frame { position:relative; width:100%; overflow:hidden }
-.qr-video { display:block; width:100%; max-height:420px; object-fit:contain }
+.theme-options legend { padding-inline: 5px; font-size: .9rem; font-weight: 600 }
+.theme-options-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 5px }
+.theme-options-grid button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 56px;
+  padding: 6px 3px;
+  border: 1px solid #415870;
+  border-radius: 8px;
+  background: #14283d;
+  color: #edf5ff;
+  font-size: 11px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.theme-options-grid button[aria-pressed="true"], .theme-options-grid button:focus-visible {
+  outline: 2px solid var(--u1-user-accent, #bbf928);
+  outline-offset: -2px;
+}
+.theme-swatch { display: block; width: 21px; height: 21px; border-radius: 50% }
+
+@container (max-width: 1060px) {
+  .toolhead-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .usage-actions-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .usage-actions-grid >>> .usage-actions-stock > .v-btn { grid-column: auto }
+}
+@container (max-width: 820px) {
+  .overview-grid { grid-template-columns: minmax(0, 1fr) }
+  .runtime-body { grid-template-columns: minmax(88px, 120px) minmax(0, 1fr) }
+  .library-actions { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media (max-width: 1080px) {
+  .filament-page { grid-template-columns: minmax(0, 1fr); gap: 10px }
+  .companion-rail { position: static; min-height: 0; padding: 4px; border-radius: 12px }
+  .rail-brand, .rail-status { display: none }
+  .rail-nav { display: flex; overflow: auto; padding: 2px; scrollbar-width: thin; scrollbar-color: #52718d #102030 }
+  .rail-nav button { flex: 0 0 auto; font-size: 12px; gap: 5px; min-height: 35px }
+}
+@container (max-width: 580px) {
+  .workspace-panel, .toolhead-grid { grid-template-columns: minmax(0, 1fr) }
+  .hero-heading { flex-wrap: wrap; min-height: 0; }
+  .u1-maintenance-panel.v-card { background-position: right 5px top 38px, center; background-size: auto 91px, auto }
+  .companion-main-menu { margin-block: 3px }
+  .heads-toolbar, .hero-actions { justify-content: flex-start }
+}
+@media (max-width: 600px) {
+  .filament-page { padding: 7px; border-radius: 12px }
+  .u1-maintenance-panel.v-card { padding: 11px }
+  .companion-dashboard { gap: 10px }
+  .companion-logo { width: 38px; height: 38px }
+  .companion-brand p { font-size: 12px }
+}
 </style>
 
 <style>
@@ -684,7 +989,7 @@ export default class U1Filaments extends Vue {
 
 <style scoped>
 .gpt-collapse >>> .u1-close-button { width:96px;min-width:96px;height:36px;font-size:12px }.companion-main-menu { flex-wrap:nowrap }
-@media(min-width:701px) { .head-secondary-actions .v-btn:last-child { font-size:15px } }
+
 </style>
 
 <style scoped>

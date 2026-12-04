@@ -188,6 +188,7 @@ app:
       free: متاح
       high: High
       host: المضيف
+      layer: الطبقة
       layout: التخطيط
       longest_job: اطول مهمة
       low: Low

@@ -228,6 +228,7 @@ app:
       free: free
       high: Alto
       host: Ospite
+      layer: Strato
       layout: Disposizione
       longest_job: Lavoro più lungo
       low: Basso

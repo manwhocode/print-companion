@@ -1,5 +1,5 @@
 <template>
-  <v-card tag="footer" outlined class="u1-support-panel">
+  <v-card tag="footer" dark outlined class="u1-support-panel">
     <h2>{{ $u1t("Поддержать разработку") }}</h2>
     <p>{{ $u1t("Ваша поддержка помогает мне развивать Print Companion, добавлять новые функции и исправлять ошибки. Спасибо!") }}</p>
     <div class="support-actions">
@@ -31,16 +31,24 @@ export default class U1Support extends Vue {
 </script>
 
 <style scoped>
-.u1-support-panel { margin-top:12px; padding:14px 16px; border-radius:16px; min-width:0 }
+.u1-support-panel.v-card {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--companion-border, #415870);
+  border-radius: 16px;
+  min-width: 0;
+  background: linear-gradient(145deg, #172b40, #0c1928 55%, #0b1425);
+  box-shadow: inset 0 1px 5px #7fbdff2b;
+}
 .u1-support-panel h2 { margin:0 0 6px; font-size:1rem }
-.u1-support-panel p { margin:0 0 10px; font-size:.875rem; line-height:1.5; opacity:.8 }
+.u1-support-panel p { margin:0 0 10px; color:var(--companion-muted, #aebdd0); font-size:.875rem; line-height:1.5 }
 .support-actions, .support-socials { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
 .support-actions { column-gap:16px }
 .support-donation a { display:inline-flex; vertical-align:middle; max-width:100% }
 .support-donation img { display:block; height:44px; width:auto; max-width:100%; object-fit:contain }
-.support-socials .v-btn { margin:0; min-height:36px; letter-spacing:0; text-transform:none }
+.support-socials .v-btn { margin:0; min-height:36px; border-color:#6985a2; border-radius:8px; letter-spacing:0; text-transform:none }
 @media(max-width:600px) {
-  .u1-support-panel { padding:12px 10px }
+  .u1-support-panel.v-card { padding:12px 10px }
   .support-socials { width:100%; gap:6px }
   .support-socials .v-btn { flex:1 1 auto; padding:0 9px; font-size:12px }
 }

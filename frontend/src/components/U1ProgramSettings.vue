@@ -1,12 +1,17 @@
 <template>
 <div>
   <v-btn class="companion-settings-button" :aria-label="$u1t('Настройки дополнения')" :title="$u1t('Настройки дополнения')" color="primary" depressed @click="open"><v-icon size="28">$cog</v-icon><span class="settings-button-label">{{ $u1t("Настройки") }}</span></v-btn>
-  <v-dialog v-model="opened" eager persistent content-class="u1-dialog u1-unified-dialog" max-width="620" scrollable>
+  <v-dialog v-model="opened" eager content-class="u1-dialog u1-unified-dialog" max-width="620" scrollable>
     <v-card>
       <u1-dialog-close @close="opened = false" />
       <v-card-title>{{ $u1t("Настройки дополнения") }}<v-spacer /></v-card-title>
       
-      <v-card-text class="settings-content"><v-expansion-panels v-model="section" accordion flat class="settings-accordion" @change="selectSection"><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[0] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 0"><slot name="connection" /></section></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[1] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 1"><slot name="data" :active="opened && section === 1" /></section></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[2] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 2"><slot name="calibrations" :active="opened && section === 2" /></section></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[3] }}</v-expansion-panel-header><v-expansion-panel-content><u1-night-mode v-if="opened" v-show="section === 3" /></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[4] }}</v-expansion-panel-header><v-expansion-panel-content><u1-alexa v-if="opened" v-show="section === 4" /></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[5] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 5">
+      <v-card-text class="settings-content">
+        <v-btn outlined class="settings-maintenance" aria-haspopup="dialog" @click="openMaintenance">
+          <v-icon left small>{{ wrenchIcon }}</v-icon>{{ $u1t("Обслуживание U1") }}
+        </v-btn>
+        <slot name="appearance" />
+        <v-expansion-panels v-model="section" accordion flat class="settings-accordion" @change="selectSection"><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[0] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 0"><slot name="connection" /></section></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[1] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 1"><slot name="data" :active="opened && section === 1" /></section></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[2] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 2"><slot name="calibrations" :active="opened && section === 2" /></section></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[3] }}</v-expansion-panel-header><v-expansion-panel-content><u1-night-mode v-if="opened" v-show="section === 3" /></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[4] }}</v-expansion-panel-header><v-expansion-panel-content><u1-alexa v-if="opened" v-show="section === 4" /></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[5] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 5">
         <h3>{{ $u1t("Входы податчиков U1") }}</h3>
         <p>{{ $u1t("Меняет соответствие входов и головок в printer.cfg. Используйте для подключения сушилки с переставленными трубками.") }}</p>
         <v-alert v-if="message" dense :type="failed ? 'error' : 'info'">{{ message }}</v-alert>
@@ -38,6 +43,7 @@
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
+import { mdiWrenchOutline } from '@mdi/js'
 import U1RemoteAccess from '@/components/U1RemoteAccess.vue'
 import U1AI from '@/views/U1AI.vue'
 import U1About from '@/components/U1About.vue'
@@ -50,10 +56,15 @@ import { SocketActions } from '@/api/socketActions'
 interface FeederState { swap12: boolean; swap34: boolean; hash: string; pendingRestart: boolean; activeSwap12: boolean | null; activeSwap34: boolean | null; backup?: string }
 @Component({ components: { U1TelegramSettings, U1About, U1RemoteAccess, U1NightMode, U1Alexa, U1AI } })
 export default class U1ProgramSettings extends Vue {
+  wrenchIcon = mdiWrenchOutline
   get sectionNames () { return [u1t("Подключение и ярлык"), u1t("Данные и резервные копии"), u1t("Калибровки"), u1t("Ночной режим"), 'Alexa', u1t("Податчики"), u1t("Управление через GPT"), u1t("Внешний доступ")] }
   selectSection (index: number) { this.section = index; if (index === 5) void this.load() }
   section = 0
   opened = false
+  openMaintenance () {
+    this.opened = false
+    this.$nextTick(() => this.$emit('maintenance'))
+  }
   openAlexa () { this.section = 4; this.opened = true }
   busy = false
   swap12 = false
@@ -106,6 +117,15 @@ export default class U1ProgramSettings extends Vue {
 }
 </script>
 <style scoped>
+.settings-maintenance.v-btn {
+  width: 100%;
+  min-height: 46px;
+  justify-content: flex-start;
+  margin-bottom: 8px;
+  background: #192f46;
+  font-weight: 600;
+}
+.settings-maintenance .v-icon { color: var(--u1-dialog-accent) }
 .companion-settings-button { height:40px !important; min-width:40px !important; padding:0 12px !important; letter-spacing:0; text-transform:none }.settings-button-label { margin-left:6px }
 @media(max-width:600px) { .companion-settings-button { width:40px !important; padding:0 !important }.settings-button-label { display:none } }
 .settings-tabs { flex:0 0 44px !important;min-height:44px;max-height:44px }
@@ -125,5 +145,33 @@ export default class U1ProgramSettings extends Vue {
 </style>
 
 <style scoped>
-.settings-accordion >>> .v-expansion-panel { border-bottom:1px solid #8885 }.settings-accordion >>> .v-expansion-panel-header { min-height:48px;font-weight:600;padding:12px }.companion-settings-button { width:44px !important;height:44px !important;min-width:44px !important;min-height:44px !important;padding:0 !important }.settings-button-label { display:none }
+.settings-content .settings-accordion >>> .v-expansion-panel {
+  margin-bottom: 5px;
+  border: 1px solid var(--u1-dialog-border);
+  border-radius: 9px;
+  background: #14283d;
+}
+.settings-content .settings-accordion >>> .v-expansion-panel--active {
+  border-color: color-mix(in srgb, var(--u1-dialog-accent) 52%, #415870);
+  background: linear-gradient(140deg, #1a344a, #102237);
+}
+.settings-content .settings-accordion >>> .v-expansion-panel-header {
+  min-height: 48px;
+  padding: 12px;
+  font-weight: 600;
+}
+.settings-content .settings-accordion >>> .v-expansion-panel-header--active {
+  color: var(--u1-dialog-accent);
+}
+.settings-content >>> .v-card {
+  background: #192f46;
+  border-color: var(--u1-dialog-border);
+  color: var(--u1-dialog-ink);
+}
+.settings-content >>> .gpt-settings-section > .v-card--flat,
+.settings-content >>> .u1-inline-settings-content > .v-card--flat {
+  background: transparent;
+}
+.companion-settings-button { width:44px !important;height:44px !important;min-width:44px !important;min-height:44px !important;padding:0 !important }
+.settings-button-label { display:none }
 </style>

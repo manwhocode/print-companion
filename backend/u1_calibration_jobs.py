@@ -103,37 +103,73 @@ class CalibrationJobs:
     def status(self):
         return self.api(QUERY)['status']
 
-    def bed_ready(self):
-        if self.active or self.execute is None:
-            raise ValueError('Калибровка уже выполняется или сервис запуска не готов.')
-        status = self.api(QUERY + '&heater_bed&bed_mesh')['status']
+    def machine_calibration_ready(self, kind):
+        extra = '&resonance_tester' if kind == 'vibration' else '&bed_mesh'
+        status = self.api(QUERY + '&heater_bed' + extra)['status']
         require_idle(status)
         if any(status.get(name, {}).get('target', 1) != 0 for name in ('heater_bed', 'extruder', 'extruder1', 'extruder2', 'extruder3')):
             raise ValueError('Есть активный нагрев или сушка. Сначала выключите нагрев.')
-        return status
+        if kind == 'vibration':
+            native = status.get('resonance_tester', {})
+            if native.get('state') not in ('idle', 'completed', 'failed') or 'SHAPER_CALIBRATE' not in self.api('/printer/gcode/help'):
+                raise ValueError('Штатная компенсация вибраций недоступна в текущем состоянии.')
+            queue = self.api('/server/job_queue/status')
+            if queue.get('queued_jobs') != [] or queue.get('queue_state') not in ('paused', 'ready'):
+                raise ValueError('Сначала освободите штатную очередь печати.')
 
-    def prepare_bed(self):
-        self.bed_ready()
-        token = str(uuid.uuid4())
-        self.plans = {token: {'kind': 'bed', 'created': time.monotonic()}}
-        return {'token': token}
+    def prepare_machine_calibration(self, kind):
+        with self.lock:
+            if self.active or self.execute is None:
+                raise ValueError('Калибровка уже выполняется или сервис запуска не готов.')
+            self.machine_calibration_ready(kind)
+            token = str(uuid.uuid4())
+            self.plans = {token: {'kind': kind, 'created': time.monotonic()}}
+            return {'token': token}
 
-    def start_bed(self, payload):
+    def start_machine_calibration(self, payload, kind):
         with self.lock:
             token = payload.get('token')
-            if token and self.job.get('token') == token and self.job.get('kind') == 'bed':
+            if token and self.job.get('token') == token and self.job.get('kind') == kind:
                 return self.state()
             plan = self.plans.get(token) if isinstance(token, str) else None
-            if not plan or plan.get('kind') != 'bed' or time.monotonic() - plan['created'] > 30 or payload.get('confirmed') is not True:
+            if not plan or plan.get('kind') != kind or time.monotonic() - plan['created'] >= 30 or payload.get('confirmed') is not True:
                 raise ValueError('Подтверждение запуска устарело. Подтвердите запуск заново.')
-            self.bed_ready()
+            if self.active or self.execute is None:
+                raise ValueError('Калибровка уже выполняется или сервис запуска не готов.')
+            self.machine_calibration_ready(kind)
             self.plans.clear()
-            self.job = {'id': str(uuid.uuid4()), 'token': token, 'kind': 'bed', 'state': 'starting',
+            self.job = {'id': str(uuid.uuid4()), 'token': token, 'kind': kind, 'state': 'starting',
                         'results': [], 'message': '', 'createdAt': time.time()}
             self.update()
-            self.thread = threading.Thread(target=self.run_bed, daemon=True, name='u1-bed-calibration')
+            runner = self.run_vibration if kind == 'vibration' else self.run_bed
+            self.thread = threading.Thread(target=runner, daemon=True, name='u1-' + kind + '-calibration')
             self.thread.start()
             return self.state()
+
+    def prepare_bed(self):
+        return self.prepare_machine_calibration('bed')
+
+    def start_bed(self, payload):
+        return self.start_machine_calibration(payload, 'bed')
+
+    def run_vibration(self):
+        try:
+            job_name = 'companion_' + uuid.UUID(self.state()['id']).hex
+            marker = max([0] + [row['time'] for row in self.logs()])
+            self.machine_calibration_ready('vibration')
+            self.update(state='calibrating', message='Выполняется компенсация вибраций по осям X и Y.')
+            # The stock U1 macro also handles homing, the accelerometer, and applying the result.
+            self.execute('SHAPER_CALIBRATE NAME=' + job_name)
+            self.settled()
+            native = self.api('/printer/objects/query?resonance_tester')['status']['resonance_tester']
+            fresh = [row['message'] for row in self.logs() if row['time'] > marker and row['type'] == 'response']
+            axes = {axis for axis in ('x', 'y') if any(
+                f'/calibration_data_{axis}_{job_name}.csv file' in message for message in fresh)}
+            if native['state'] != 'completed' or axes != {'x', 'y'}:
+                raise ValueError('Штатная прошивка не подтвердила калибровку обеих осей.')
+            self.update(state='completed', message='Компенсация вибраций по осям X и Y завершена.')
+        except Exception as error:
+            self.update(state='failed', message=str(error))
 
     def run_bed(self):
         # Long native request runs outside the mailbox worker; no automatic retry.
@@ -220,7 +256,7 @@ class CalibrationJobs:
             if token and self.job.get('token') == token:
                 return self.state()
             plan = self.plans.get(token) if isinstance(token, str) else None
-            if not plan or plan.get('kind') == 'bed' or time.monotonic() - plan['created'] > 30:
+            if not plan or plan.get('kind') is not None or time.monotonic() - plan['created'] > 30:
                 raise ValueError('Подтверждение запуска устарело. Подтвердите запуск заново.')
             if self.active:
                 raise ValueError('Калибровка уже выполняется.')
@@ -237,7 +273,7 @@ class CalibrationJobs:
             return self.state()
 
     def stop(self):
-        if self.active:
+        if self.active and self.job.get('kind') is None:
             self.update(stopRequested=True, message='Текущая штатная операция завершится; следующие операции запускаться не будут.')
         return self.state()
 

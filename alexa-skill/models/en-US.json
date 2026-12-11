@@ -1,95 +1,125 @@
 {
   "interactionModel": {
     "languageModel": {
-      "invocationName": "my printer",
+      "invocationName": "printer helper",
       "intents": [
         {
           "name": "StatusIntent",
           "samples": [
+            "status",
+            "print status",
             "printer status",
+            "check printer status",
             "what is the printer doing",
             "how far is the print",
-            "what percent is complete"
+            "what percent is complete",
+            "give me a print update",
+            "check the print progress"
           ]
         },
         {
           "name": "RemainingTimeIntent",
           "samples": [
+            "time left",
             "how long is left",
             "time remaining",
+            "how much time is left on the print",
             "when will the print finish",
-            "how much time remains"
+            "how much time remains",
+            "how many minutes until the print finishes",
+            "tell me when the print will finish"
           ]
         },
         {
           "name": "PausePrintIntent",
           "samples": [
+            "pause print",
             "pause the print",
+            "pause the current job",
             "pause printing",
             "put the print on pause",
-            "pause my printer"
+            "pause my printer",
+            "pause this job"
           ]
         },
         {
           "name": "ResumePrintIntent",
           "samples": [
+            "resume print",
             "resume the print",
+            "resume the current job",
             "continue printing",
             "continue the paused print",
-            "resume my printer"
+            "resume my printer",
+            "continue this print"
           ]
         },
         {
           "name": "CancelPrintIntent",
           "samples": [
+            "cancel print",
             "cancel the print",
+            "cancel the current job",
             "stop the current print",
             "abort the print",
-            "cancel printing"
+            "cancel printing",
+            "cancel this print"
           ]
         },
         {
           "name": "RepeatPrintIntent",
           "samples": [
+            "reprint last",
+            "repeat print",
             "repeat the last print",
             "print the last model again",
             "start the previous print again",
-            "reprint my last job"
+            "reprint my last job",
+            "reprint the previous job"
           ]
         },
         {
           "name": "PauseLowerIntent",
           "samples": [
+            "lower bed",
+            "magnet pause",
             "pause and lower the bed",
             "pause for magnets",
             "lower the bed for magnets",
-            "make a magnet pause"
+            "make a magnet pause",
+            "lower the bed and pause for magnets"
           ]
         },
         {
           "name": "NightModeOnIntent",
           "samples": [
+            "night on",
             "enable night mode",
             "turn night mode on",
             "turn off the cover fans",
-            "make the cover fans quiet"
+            "make the cover fans quiet",
+            "switch the printer to night mode"
           ]
         },
         {
           "name": "NightModeOffIntent",
           "samples": [
+            "night off",
             "disable night mode",
             "turn night mode off",
             "turn the cover fans back on",
-            "restore normal cover fan control"
+            "restore normal cover fan control",
+            "restore daytime fan control"
           ]
         },
         {
           "name": "TimedPauseIntent",
           "samples": [
+            "pause {minutes} minutes",
             "pause for {minutes} minutes",
             "pause the print for {minutes} minutes",
-            "resume the print in {minutes} minutes"
+            "resume the print in {minutes} minutes",
+            "resume printing after {minutes} minutes"
           ],
           "slots": [
             {
@@ -101,10 +131,12 @@
         {
           "name": "CancelTimedPauseIntent",
           "samples": [
+            "cancel timer",
             "cancel automatic resume",
             "cancel the pause timer",
             "turn off the pause timer",
-            "remove the resume timer"
+            "remove the resume timer",
+            "cancel the automatic resume timer"
           ]
         },
         {
@@ -112,7 +144,8 @@
           "samples": [
             "print favorite {model}",
             "start favorite {model}",
-            "print saved model {model}"
+            "print saved model {model}",
+            "print my favorite model {model}"
           ],
           "slots": [
             {
@@ -124,27 +157,37 @@
         {
           "name": "ErrorStatusIntent",
           "samples": [
+            "errors",
+            "print errors",
             "why did the printer stop",
             "why is printing stopped",
             "what error does the printer have",
-            "does the printer have an error"
+            "tell me the printer error",
+            "does the printer have an error",
+            "read the active printer errors"
           ]
         },
         {
           "name": "MaintenanceIntent",
           "samples": [
+            "maintenance",
+            "service due",
             "when is maintenance due",
             "does the printer need maintenance",
             "is bed calibration due",
-            "check maintenance"
+            "check maintenance",
+            "check maintenance and bed calibration"
           ]
         },
         {
           "name": "LinkPrinterIntent",
           "samples": [
+            "link code {code}",
             "link the printer with code {code}",
+            "link printer with code {code}",
             "link printer with {code}",
-            "my pairing code is {code}"
+            "my pairing code is {code}",
+            "pair the printer with code {code}"
           ],
           "slots": [
             {
@@ -154,8 +197,58 @@
           ]
         },
         {
+          "name": "BedCalibrationIntent",
+          "samples": [
+            "calibrate bed",
+            "calibrate the bed",
+            "calibrate the print bed",
+            "start bed leveling"
+          ]
+        },
+        {
+          "name": "CalibrateHeadIntent",
+          "samples": [
+            "calibrate head {head}",
+            "calibrate filament on head {head}",
+            "run filament calibration for head {head}",
+            "calibrate flow on head {head}",
+            "calibrate flow for head {head}",
+            "run dynamic flow calibration on head {head}"
+          ],
+          "slots": [
+            {
+              "name": "head",
+              "type": "AMAZON.NUMBER"
+            }
+          ]
+        },
+        {
+          "name": "CalibrateAllHeadsIntent",
+          "samples": [
+            "calibrate all heads",
+            "calibrate filament on all heads",
+            "run filament calibration for all heads",
+            "calibrate flow",
+            "calibrate flow for all heads",
+            "run dynamic flow calibration"
+          ]
+        },
+        {
+          "name": "VibrationCalibrationIntent",
+          "samples": [
+            "calibrate vibration",
+            "run vibration calibration",
+            "calibrate vibration compensation",
+            "run input shaper calibration"
+          ]
+        },
+        {
           "name": "AMAZON.HelpIntent",
-          "samples": []
+          "samples": [
+            "commands",
+            "list commands",
+            "what can i say"
+          ]
         },
         {
           "name": "AMAZON.CancelIntent",

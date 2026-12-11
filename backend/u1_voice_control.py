@@ -38,10 +38,43 @@ def settings(action,payload,root=ROOT):
     except (OSError,ValueError):endpoint=''
     return {'enabled':value.get('enabled',False),'skillId':value.get('skillId',''),'linked':bool(value.get('userHash')),'endpoint':endpoint}
 
-def reply(text,end=True):
-    return {'version':'1.0','response':{'outputSpeech':{'type':'PlainText','text':text},'shouldEndSession':end}}
+def reply(text,end=True,reprompt=None):
+    response = {'outputSpeech': {'type': 'PlainText', 'text': text}, 'shouldEndSession': end}
+    if reprompt:
+        response['reprompt'] = {'outputSpeech': {'type': 'PlainText', 'text': reprompt}}
+    return {'version': '1.0', 'response': response}
 
 TEXT=json.loads(Path(__file__).with_name('u1_voice_messages.json').read_text(encoding='utf-8'))
+
+CALIBRATION_INTENTS = ('BedCalibrationIntent', 'CalibrateHeadIntent', 'CalibrateAllHeadsIntent', 'VibrationCalibrationIntent')
+CALIBRATION_SPEECH = {
+    'en': {
+        'bed': 'Start bed calibration? Fit the build plate, clear the bed and stay near the printer.',
+        'vibration': 'Start vibration compensation calibration on both axes? Fit the build plate, clear the printer, and stay nearby.',
+        'head': 'head {head}',
+        'all': 'all four heads',
+        'flow': 'Start dynamic flow calibration for {target}? Check the loaded filament, clear the bed and stay near the printer.',
+        'invalid': 'Say calibrate flow on head followed by a number from one to four.',
+        'example': 'Try saying calibrate flow on head two.',
+        'heat': 'The printer will heat and move.',
+        'shake': 'The printer will move and shake during the test.',
+        'confirm': 'Say yes to start or no to cancel.',
+        'reprompt': 'Please say yes or no.',
+    },
+    'de': {
+        'bed': 'Druckbett kalibrieren? Setze die Druckplatte ein, räume das Druckbett frei und bleib in der Nähe.',
+        'vibration': 'Vibrationskompensation für beide Achsen kalibrieren? Setze die Druckplatte ein, räume den Druckraum frei und bleib in der Nähe.',
+        'head': 'Druckkopf {head}',
+        'all': 'alle vier Druckköpfe',
+        'flow': 'Dynamische Flusskalibrierung für {target} starten? Prüfe das eingelegte Filament, räume das Druckbett frei und bleib in der Nähe.',
+        'invalid': 'Nenne für die Flusskalibrierung einen Druckkopf von eins bis vier.',
+        'example': 'Sage zum Beispiel: Fluss für Druckkopf zwei kalibrieren.',
+        'heat': 'Der Drucker heizt auf und bewegt sich.',
+        'shake': 'Der Drucker bewegt sich und vibriert während der Messung.',
+        'confirm': 'Sage Ja zum Starten oder Nein zum Abbrechen.',
+        'reprompt': 'Bitte sage Ja oder Nein.',
+    },
+}
 
 class Voice:
     def __init__(self,moon,root=ROOT,clock=time.time):
@@ -103,11 +136,14 @@ class Voice:
             return reply(text['no'])
         if name=='AMAZON.YesIntent':
             atomic(path,{})
-            if pending.get('session')!=session or pending.get('user')!=user or pending.get('expires',0)<self.clock():return reply(text['expired'])
-            self.moon.relay(pending['operation'],pending['payload'],request_id=ident,timeout=4,expires_at=self.clock()+6)
+            if pending.get('session')!=session or pending.get('user')!=user or pending.get('expires',0)<=self.clock():return reply(text['expired'])
+            self.moon.relay(pending['operation'],pending['payload'],request_id=ident,timeout=4,expires_at=min(self.clock()+6,pending['expires']))
             return reply(text['sent'])
         atomic(path,{})
-        if kind=='LaunchRequest' or name in ('AMAZON.HelpIntent','AMAZON.FallbackIntent'):return reply(text['help'],False)
+        if kind=='LaunchRequest' or name in ('AMAZON.HelpIntent','AMAZON.FallbackIntent','AMAZON.NavigateHomeIntent'):return reply(text['help'],False)
+        if name in CALIBRATION_INTENTS and (text is TEXT['en'] or text is TEXT['de']):
+            speech = CALIBRATION_SPEECH['de' if text is TEXT['de'] else 'en']
+            return self.confirm_calibration(name, intent, session, user, path, text, speech)
         if name in ('StatusIntent','RemainingTimeIntent','ErrorStatusIntent'):
             s=self.moon.api('/printer/objects/query?webhooks&print_stats&virtual_sdcard&exception_manager')['status'];stats=s.get('print_stats',{});progress=s.get('virtual_sdcard',{}).get('progress',0)
             state_name=text['states'].get(stats.get('state'),text['states']['unknown'])
@@ -184,3 +220,43 @@ class Voice:
         if not session:return reply(text['blocked'])
         atomic(path,{'session':session,'user':user,'expires':self.clock()+60,'operation':operation,'payload':payload})
         return reply(question,False)
+
+    def confirm_calibration(self, name, intent, session, user, path, text, speech):
+        if not session:
+            return reply(text['blocked'])
+
+        from u1_ai.companion_tools import prepare
+
+        warning = speech['heat']
+        if name == 'BedCalibrationIntent':
+            operation, args = 'calibrate_bed', {}
+            question = speech['bed']
+        elif name == 'VibrationCalibrationIntent':
+            question = speech['vibration']
+            warning = speech['shake']
+        else:
+            if name == 'CalibrateHeadIntent':
+                head = intent.get('slots', {}).get('head', {}).get('value', '')
+                if not isinstance(head, str) or not re.fullmatch(r'[1-4]', head):
+                    return reply(speech['invalid'], False, speech['example'])
+                heads = [int(head)]
+                target = speech['head'].format(head=head)
+            else:
+                heads = [1, 2, 3, 4]
+                target = speech['all']
+            operation, args = 'calibrate_filament', {'heads': heads, 'saveResults': True}
+            question = speech['flow'].format(target=target)
+
+        try:
+            if name == 'VibrationCalibrationIntent':
+                token = self.moon.relay('vibration_calibration_prepare', {}, timeout=3)['token']
+                plan = {'operation': 'vibration_calibration_start', 'payload': {'token': token, 'confirmed': True}, 'expiresIn': 25}
+            else:
+                plan = prepare(self.moon, operation, args)
+        except ValueError:
+            return reply(text['blocked'])
+
+        atomic(path, {'session': session, 'user': user,
+                      'expires': self.clock() + min(25, plan['expiresIn']),
+                      'operation': plan['operation'], 'payload': plan['payload']})
+        return reply(f"{question} {warning} {speech['confirm']}", False, speech['reprompt'])

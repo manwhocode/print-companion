@@ -233,3 +233,62 @@ class Voice(unittest.TestCase):
                 self.assertEqual(error.exception.code,403);error.exception.close()
             self.assertFalse(self.writes())
         finally:server.shutdown();server.server_close();thread.join(timeout=3)
+
+    def english(self, name, **slots):
+        body = self.body(name, slots=slots)
+        body['request']['locale'] = 'en-US'
+        return self.send(body)['response']
+
+    def test_voice_calibration_uses_native_plan_then_same_session_confirmation(self):
+        cases = [
+            ('BedCalibrationIntent', {}, 'bed_calibration', {}),
+            ('CalibrateHeadIntent', {'head': '3'}, 'calibration_run', {'heads': [2], 'saveResults': True}),
+            ('CalibrateAllHeadsIntent', {}, 'calibration_run', {'heads': [0, 1, 2, 3], 'saveResults': True}),
+            ('VibrationCalibrationIntent', {}, 'vibration_calibration', {}),
+        ]
+        for intent, slots, route, payload in cases:
+            with self.subTest(intent=intent), patch.object(self.moon, 'relay', return_value={'token': 'native-plan'}) as relay:
+                response = self.english(intent, **slots)
+                self.assertFalse(response['shouldEndSession'])
+                vibration = intent == 'VibrationCalibrationIntent'
+                self.assertIn('move and shake' if vibration else 'heat and move', response['outputSpeech']['text'])
+                relay.assert_called_once_with(route + '_prepare', payload, **({'timeout': 3} if vibration else {}))
+                self.english('AMAZON.NoIntent')
+                self.english('AMAZON.YesIntent')
+                self.assertEqual(relay.call_count, 1)
+                self.english(intent, **slots)
+                self.english('AMAZON.YesIntent')
+                self.assertEqual(relay.call_args.args,
+                                 (route + '_start', {'token': 'native-plan', 'confirmed': True}))
+                self.assertEqual(relay.call_count, 3)
+
+    def test_calibration_rejects_bad_head_wrong_session_and_expiry(self):
+        with patch.object(self.moon, 'relay', return_value={'token': 'native-plan'}) as relay:
+            for value in ('0', '5', '2.5'):
+                self.assertIn('one to four', self.english('CalibrateHeadIntent', head=value)['outputSpeech']['text'])
+            relay.assert_not_called()
+            self.english('BedCalibrationIntent')
+            self.send(self.body('AMAZON.YesIntent', session='another-session'))
+            self.english('BedCalibrationIntent')
+            self.now += 25
+            self.english('AMAZON.YesIntent')
+            self.assertEqual([call.args[0] for call in relay.call_args_list],
+                             ['bed_calibration_prepare', 'bed_calibration_prepare'])
+
+    def test_german_calibration_prompts_and_cancellation(self):
+        cases = [
+            ('BedCalibrationIntent', {}, 'bed_calibration', 'Druckbett kalibrieren?'),
+            ('CalibrateHeadIntent', {'head': '3'}, 'calibration_run', 'Druckkopf 3'),
+            ('CalibrateAllHeadsIntent', {}, 'calibration_run', 'alle vier Druckköpfe'),
+            ('VibrationCalibrationIntent', {}, 'vibration_calibration', 'Vibrationskompensation'),
+        ]
+        for intent, slots, route, phrase in cases:
+            with self.subTest(intent=intent), patch.object(self.moon, 'relay', return_value={'token': 'native-plan'}) as relay:
+                answer = self.send(self.body(intent, slots=slots))['response']
+                self.assertIn(phrase, answer['outputSpeech']['text'])
+                self.assertEqual(answer['reprompt']['outputSpeech']['text'], 'Bitte sage Ja oder Nein.')
+                self.assertFalse(answer['shouldEndSession'])
+                self.assertEqual(relay.call_args.args[0], route + '_prepare')
+                self.send(self.body('AMAZON.NoIntent'))
+                self.send(self.body('AMAZON.YesIntent'))
+                self.assertEqual(relay.call_count, 1)

@@ -122,6 +122,41 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(len(self.commands), 1)
         self.assertEqual(self.jobs.state()['state'], 'failed')
 
+    def test_vibration_requires_fresh_confirmation_and_runs_stock_macro_once(self):
+        self.state.update(heater_bed={'target': 0}, resonance_tester={'state': 'idle'})
+        api = self.api
+        self.jobs.api = lambda path: {'SHAPER_CALIBRATE': 'G-Code macro'} if path == '/printer/gcode/help' else (
+            {'queued_jobs': [], 'queue_state': 'ready'} if path == '/server/job_queue/status' else api(path))
+
+        def resonate(script):
+            self.commands.append(script)
+            name = script.split('NAME=', 1)[1]
+            self.state['resonance_tester']['state'] = 'completed'
+            for axis in ('x', 'y'):
+                self.logs.append({'time': len(self.logs) + 1, 'type': 'response',
+                                  'message': f'// Shaper calibration data written to /test/calibration_data_{axis}_{name}.csv file'})
+
+        self.jobs.execute = resonate
+        plan = self.jobs.prepare_machine_calibration('vibration')
+        with self.assertRaises(ValueError):
+            self.jobs.start_machine_calibration(plan, 'vibration')
+        with self.assertRaises(ValueError):
+            self.jobs.start_bed({**plan, 'confirmed': True})
+        with self.assertRaises(ValueError):
+            self.jobs.start({**plan, 'confirmed': True})
+        self.state['heater_bed']['target'] = 40
+        with self.assertRaises(ValueError):
+            self.jobs.start_machine_calibration({**plan, 'confirmed': True}, 'vibration')
+        self.assertEqual(self.commands, [])
+        self.state['heater_bed']['target'] = 0
+        confirmed = {**plan, 'confirmed': True}
+        self.jobs.start_machine_calibration(confirmed, 'vibration')
+        self.finish()
+        self.jobs.start_machine_calibration(confirmed, 'vibration')
+        self.assertEqual(len(self.commands), 1)
+        self.assertRegex(self.commands[0], r'^SHAPER_CALIBRATE NAME=companion_[0-9a-f]{32}$')
+        self.assertEqual(self.jobs.state()['state'], 'completed')
+
     def test_expired_plan_and_empty_head(self):
         plan = self.jobs.prepare({'heads': [0], 'saveResults': False})
         self.jobs.plans[plan['token']]['created'] -= 31

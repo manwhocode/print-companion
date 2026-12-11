@@ -2,6 +2,17 @@
 
 [Инструкция на русском](README.ru.md)
 
+With beta.8 and the English (US) model, say “Alexa, open Printer Helper” and then “commands”. With the German model, say “Alexa, öffne Druck Helfer” and then “Befehle”. The English list is also available through Telegram’s `/commands`.
+
+| English (US) | German (DE) |
+|---|---|
+| Calibrate bed | Druckbett kalibrieren |
+| Calibrate flow on head two | Fluss für Druckkopf zwei kalibrieren |
+| Calibrate flow for all heads | Fluss für alle Druckköpfe kalibrieren |
+| Calibrate vibration | Vibrationskompensation kalibrieren |
+
+Alexa asks for confirmation before starting any calibration. Say “yes” or “ja” within 25 seconds to start, or “no” or “nein” to cancel. Dynamic flow calibration adjusts pressure advance (K). Vibration compensation measures both axes.
+
 This skill receives commands. The existing Alexa bridge speaks notifications; the two connections are independent. No GPT key or Home Assistant is required. Voice control is disabled by default. The relay runs inside your own Alexa-hosted skill, not on the author's server. Amazon determines hosting availability and quotas for your account.
 
 1. Update Companion to alpha.15 or newer. Enable external access and verify the printer's public HTTPS URL. Do not forward the Moonraker port on your router.
@@ -14,7 +25,7 @@ This skill receives commands. The existing Alexa bridge speaks notifications; th
 8. Enable voice control in Companion, then get a pairing code. Within five minutes say “Alexa, open Printer Helper”, then “link printer with code [six digits]”. For German: “Alexa, öffne Druck Helfer”, then “Drucker verbinden mit [code]”. Wait for the spoken pairing acknowledgement.
 9. Start with “printer status” and “time remaining”. Test movement/printing only while at the printer with a separate test model.
 
-The package contains 326 sample phrases across nine languages (regional copies excluded), with 16 locale models in `models/`. They cover resume, repeat last print, cancel, pause, pause with lowered bed, timed pause, cancel resume timer, favorite model by name, cover-fan night mode on/off, status/progress, estimated remaining time, errors and maintenance.
+The package contains 16 locale models in `models/`. They cover resume, repeat last print, cancel, pause, pause with lowered bed, timed pause, cancel resume timer, favorite model by name, cover-fan night mode on/off, status/progress, estimated remaining time, errors and maintenance.
 
 Launches, resumes, cancellations, bed movement and timed automatic resumption require Yes/No confirmation. Confirmations expire after a minute and are bound to the current Alexa session. Repeat/favorite starts use T1–T4 → heads 1–4 and bed leveling; the skill names the file before asking to confirm the clear bed and loaded spools. Use the normal UI for a different mapping. Existing Companion checks revalidate the job, file, spools and motion state.
 

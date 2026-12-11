@@ -1,5 +1,9 @@
 **Print Companion runs directly on Snapmaker U1.** Core features work without a separate server, an always-on computer, or extra hardware. Optional Alexa, Telegram and GPT features use their respective services and accounts. You can open the interface from a phone or a web browser. Upstream Fluidd and Snapmaker attribution and licenses remain preserved.
 
+## Voice control through Alexa
+
+Print Companion v0.1.1-beta.8 adds English (US) and German voice commands for bed leveling, dynamic flow calibration for one or all toolheads, and X/Y vibration compensation. Alexa can also check print status, pause and resume a job, and read out the command list. Calibration requires a spoken confirmation. [Set up the personal Alexa skill](alexa-skill/README.md).
+
 ## Watch Print Companion in action
 
 [![Print Companion — Watch the full 18:37 demonstration on YouTube](docs/assets/u1-companion-video.jpg)](https://www.youtube.com/watch?v=a3_lz2_JgmM)
@@ -54,7 +58,7 @@ Click any screenshot to open it at full size.
 
 <p align="center"><img src="docs/assets/u1-companion.png" width="144" height="144" alt="Print Companion" /></p>
 
-**Public beta v0.1.1-beta.7.**
+**Public beta v0.1.1-beta.8.**
 
 Download the universal installers: **[Windows EXE](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-Setup.exe)** · **[macOS ZIP](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-macOS.zip)**. Installation, updating and removal are supported. This is beta software; physical print recovery remains experimental.
 
@@ -71,7 +75,6 @@ Spools, printing and maintenance for Snapmaker U1. Unofficial companion UI built
 
 ## Planned features
 
-- Alexa voice control in English and German.
 - Resume printing after cancellation or a prolonged stoppage.
 - Start printing from a selected layer rather than the first layer.
 

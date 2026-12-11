@@ -37,7 +37,7 @@ def prepare(moon,name,args):
   result.update(operation=op+'_start',payload={'token':plan['token'],'confirmed':True},expiresIn=25)
  elif name=='stop_calibration':
   state=moon.relay('calibration_run_state',{})
-  if state.get('state') not in ('starting','loading','calibrating','saving','finishing') or state.get('kind')=='bed':raise ValueError('Нет активной очереди K-калибровки. Штатную калибровку стола остановите на экране U1.')
+  if state.get('state') not in ('starting','loading','calibrating','saving','finishing') or state.get('kind') is not None:raise ValueError('Нет активной очереди K-калибровки. Штатную калибровку остановите на экране U1.')
   result.update(operation='calibration_run_stop',payload={},guard={'operation':'calibration_run_state','fields':{'id':state.get('id')}})
  elif name.endswith('_drying'):
   state=moon.relay('dryer_state',{})

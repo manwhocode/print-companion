@@ -11,6 +11,24 @@ from u1_camera_telegram import write
 MESSAGES = json.loads(Path(__file__).with_name('u1_telegram_control_messages.json').read_text(encoding='utf-8'))
 QUERY = '/printer/objects/query?webhooks&print_stats&virtual_sdcard&heater_bed&extruder&extruder1&extruder2&extruder3&exception_manager'
 
+MENU_COMMANDS = (
+    ('status', 'status'), ('photo', 'photo'), ('pause', 'pause'), ('resume', 'resume'),
+    ('stop', 'stop'), ('pause_lower', 'lower'), ('repeat', 'repeat'), ('files', 'files'),
+    ('calibrations', 'calibrations'), ('drying', 'drying'), ('camera', 'camera'), ('more', 'more'),
+)
+TELEGRAM_COMMANDS = MENU_COMMANDS + (
+    ('light_on', 'light_on'), ('light_off', 'light_off'), ('night_on', 'night_on'), ('night_off', 'night_off'),
+)
+ALEXA_COMMAND_EXAMPLES = (
+    'commands', 'status', 'time left', 'errors', 'maintenance',
+    'pause print', 'resume print', 'cancel print', 'reprint last', 'lower bed',
+    'pause five minutes', 'cancel timer', 'print favorite <model>', 'night on', 'night off',
+    'calibrate bed', 'calibrate flow on head <one to four>', 'calibrate flow for all heads',
+    'calibrate vibration',
+    'link code <six digits>',
+    'yes / no', 'stop',
+)
+
 
 def apply_control(store, ident, request):
     try: value = json.loads((store.folder / 'camera/telegram-private.json').read_text(encoding='utf-8'))
@@ -77,10 +95,7 @@ class TelegramControl:
     def menu(self, config, actions=None, heading=None, columns=1):
         default = actions is None
         if actions is None:
-            keys = [('status', 'status'), ('photo', 'photo'), ('pause', 'pause'), ('resume', 'resume'),
-                    ('stop', 'stop'), ('pause_lower', 'lower'), ('repeat', 'repeat'), ('files', 'files'),
-                    ('calibrations', 'calibrations'), ('drying', 'drying'), ('camera', 'camera'), ('more', 'more')]
-            keys += [('gpt', 'gpt'), ('newchat', 'newchat')]
+            keys = MENU_COMMANDS + (('gpt', 'gpt'), ('newchat', 'newchat'), ('commands', 'commands'))
             actions = [(('✅ ' if command.endswith('_on') else '❌ ' if command.endswith('_off') else '') + self.text(config, label), command, None) for command, label in keys]
         nonce = secrets.token_hex(6)
         with self.lock:
@@ -90,7 +105,17 @@ class TelegramControl:
             state['menus'] = dict(list(menus.items())[-10:]); write(self.path, state)
         rows = [[{'text': label[:80], 'callback_data': 'm:' + nonce + ':' + str(index)}] for index, (label, _, _) in enumerate(actions)]
         if default or columns == 2: rows = [sum(rows[index:index + 2], []) for index in range(0, len(rows), 2)]
-        self.say(config, heading or 'Print Companion\n/start /status /photo /pause /resume /stop\n/pause_lower /repeat /files\n/calibrations /drying /camera /more\n/gpt /newchat', rows)
+        self.say(config, heading or 'Print Companion\n/start /status /photo /pause /resume /stop\n/pause_lower /repeat /files\n/calibrations /drying /camera /more\n/gpt /newchat /commands', rows)
+
+    def show_commands(self, config):
+        commands = [('commands', 'commands')]
+        if config.get('controlEnabled') is True:
+            commands.extend(TELEGRAM_COMMANDS)
+        if config.get('gptEnabled') is True:
+            commands.extend((('gpt', 'gpt'), ('newchat', 'newchat')))
+        telegram = ['/' + name + ' · ' + self.text(config, label) for name, label in commands]
+        alexa = ['“Alexa, open printer helper”', *ALEXA_COMMAND_EXAMPLES]
+        self.say(config, 'Telegram\n' + '\n'.join(telegram) + '\n\nAlexa (English)\n' + '\n'.join(alexa))
 
     def gpt_action(self, config, action):
         tool = action.get('tool')
@@ -201,6 +226,9 @@ class TelegramControl:
         else:self.say(config,self.text(config,'accepted'))
 
     def dispatch(self, config, command, argument=None):
+        if command == 'commands':
+            self.show_commands(config)
+            return
         if command in ('gpt', 'newchat'):
             if command == 'gpt':
                 if argument: self.gpt(config, str(argument)[:4096])

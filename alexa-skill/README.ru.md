@@ -1,5 +1,9 @@
 # Личный голосовой навык Print Companion
 
+С версии beta.8 для английского (США) доступны фразы «Calibrate bed», «Calibrate flow on head two», «Calibrate flow for all heads» и «Calibrate vibration». Для немецкого используйте «Druckbett kalibrieren», «Fluss für Druckkopf zwei kalibrieren», «Fluss für alle Druckköpfe kalibrieren» и «Vibrationskompensation kalibrieren».
+
+После вопроса Alexa ответьте «Yes» или «Ja» в течение 25 секунд для запуска. Для отмены скажите «No» или «Nein». Динамическая калибровка потока настраивает коэффициент K, а компенсация вибраций измеряет обе оси. Список можно прослушать командой «Commands» или «Befehle». Английские фразы есть и в Telegram по `/commands`.
+
 Навык принимает команды; уже существующий мост Alexa озвучивает уведомления. Это независимые подключения. API-ключ GPT не требуется. Код обрабатывается в вашем Alexa-hosted навыке Amazon; отдельный Home Assistant или сервер автора не используются.
 
 ## Подключение

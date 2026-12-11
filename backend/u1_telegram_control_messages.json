@@ -1,5 +1,6 @@
 {
   "ru": {
+    "commands": "Список команд",
     "status": "Прогресс печати",
     "photo": "Сделать фото",
     "camera": "Камера принтера",
@@ -80,6 +81,7 @@
     "finish_off": "❌ Фото в конце печати перед опусканием стола"
   },
   "en": {
+    "commands": "Command list",
     "status": "Print progress",
     "photo": "Take photo",
     "camera": "Printer camera",
@@ -160,6 +162,7 @@
     "finish_off": "❌ Take a photo at print completion before lowering the bed"
   },
   "de": {
+    "commands": "Befehlsliste",
     "status": "Druckfortschritt",
     "photo": "Foto aufnehmen",
     "camera": "Druckerkamera",
@@ -240,6 +243,7 @@
     "finish_off": "❌ Foto am Druckende vor dem Absenken des Druckbetts aufnehmen"
   },
   "af": {
+    "commands": "Opdraglys",
     "status": "Drukvordering",
     "photo": "Neem foto",
     "camera": "Drukkerkamera",
@@ -320,6 +324,7 @@
     "finish_off": "❌ Neem ’n foto aan die einde van die druk voordat die bed sak"
   },
   "ar": {
+    "commands": "قائمة الأوامر",
     "status": "تقدم الطباعة",
     "photo": "التقاط صورة",
     "camera": "كاميرا الطابعة",
@@ -400,6 +405,7 @@
     "finish_off": "❌ التقاط صورة عند انتهاء الطباعة قبل خفض السرير"
   },
   "cs": {
+    "commands": "Seznam příkazů",
     "status": "Průběh tisku",
     "photo": "Pořídit fotografii",
     "camera": "Kamera tiskárny",
@@ -480,6 +486,7 @@
     "finish_off": "❌ Pořídit fotografii po dokončení tisku před spuštěním podložky"
   },
   "es": {
+    "commands": "Lista de comandos",
     "status": "Progreso de impresión",
     "photo": "Tomar foto",
     "camera": "Cámara de la impresora",
@@ -560,6 +567,7 @@
     "finish_off": "❌ Tomar una foto al terminar la impresión antes de bajar la cama"
   },
   "fr": {
+    "commands": "Liste des commandes",
     "status": "Progression de l’impression",
     "photo": "Prendre une photo",
     "camera": "Caméra de l’imprimante",
@@ -640,6 +648,7 @@
     "finish_off": "❌ Prendre une photo en fin d’impression avant d’abaisser le plateau"
   },
   "hu": {
+    "commands": "Parancslista",
     "status": "Nyomtatás előrehaladása",
     "photo": "Fénykép készítése",
     "camera": "Nyomtatókamera",
@@ -720,6 +729,7 @@
     "finish_off": "❌ Fénykép készítése a nyomtatás végén, az asztal leengedése előtt"
   },
   "it": {
+    "commands": "Elenco dei comandi",
     "status": "Avanzamento della stampa",
     "photo": "Scatta foto",
     "camera": "Fotocamera della stampante",
@@ -800,6 +810,7 @@
     "finish_off": "❌ Scatta una foto a fine stampa prima di abbassare il piano"
   },
   "ja": {
+    "commands": "コマンド一覧",
     "status": "印刷の進行状況",
     "photo": "写真を撮影",
     "camera": "プリンターカメラ",
@@ -880,6 +891,7 @@
     "finish_off": "❌ 印刷完了時にベッドを下げる前に撮影する"
   },
   "ko": {
+    "commands": "명령 목록",
     "status": "인쇄 진행률",
     "photo": "사진 촬영",
     "camera": "프린터 카메라",
@@ -960,6 +972,7 @@
     "finish_off": "❌ 인쇄 완료 후 베드를 내리기 전에 사진 촬영"
   },
   "nl": {
+    "commands": "Lijst met opdrachten",
     "status": "Afdrukvoortgang",
     "photo": "Foto maken",
     "camera": "Printercamera",
@@ -1040,6 +1053,7 @@
     "finish_off": "❌ Maak een foto na het afdrukken voordat het bed daalt"
   },
   "pl": {
+    "commands": "Lista poleceń",
     "status": "Postęp druku",
     "photo": "Zrób zdjęcie",
     "camera": "Kamera drukarki",
@@ -1120,6 +1134,7 @@
     "finish_off": "❌ Zrób zdjęcie po zakończeniu druku przed opuszczeniem stołu"
   },
   "pt": {
+    "commands": "Lista de comandos",
     "status": "Progresso da impressão",
     "photo": "Tirar foto",
     "camera": "Câmara da impressora",
@@ -1200,6 +1215,7 @@
     "finish_off": "❌ Tirar uma foto no fim da impressão antes de baixar a mesa"
   },
   "sl": {
+    "commands": "Seznam ukazov",
     "status": "Napredek tiskanja",
     "photo": "Posnemi fotografijo",
     "camera": "Kamera tiskalnika",
@@ -1280,6 +1296,7 @@
     "finish_off": "❌ Posnemi fotografijo ob koncu tiskanja pred spuščanjem mize"
   },
   "ta": {
+    "commands": "கட்டளைகளின் பட்டியல்",
     "status": "அச்சிடல் முன்னேற்றம்",
     "photo": "புகைப்படம் எடு",
     "camera": "அச்சுப்பொறி கேமரா",
@@ -1360,6 +1377,7 @@
     "finish_off": "❌ அச்சிடுதல் முடிந்ததும் படுக்கையை இறக்குவதற்கு முன் புகைப்படம் எடு"
   },
   "tr": {
+    "commands": "Komut listesi",
     "status": "Baskı ilerlemesi",
     "photo": "Fotoğraf çek",
     "camera": "Yazıcı kamerası",
@@ -1440,6 +1458,7 @@
     "finish_off": "❌ Baskı sonunda tabla indirilmeden önce fotoğraf çek"
   },
   "uk": {
+    "commands": "Список команд",
     "status": "Перебіг друку",
     "photo": "Зробити фото",
     "camera": "Камера принтера",
@@ -1520,6 +1539,7 @@
     "finish_off": "❌ Фото наприкінці друку перед опусканням столу"
   },
   "zh-CN": {
+    "commands": "命令列表",
     "status": "打印进度",
     "photo": "拍照",
     "camera": "打印机摄像头",
@@ -1600,6 +1620,7 @@
     "finish_off": "❌ 打印完成后在降低热床前拍照"
   },
   "zh-HK": {
+    "commands": "指令列表",
     "status": "打印進度",
     "photo": "拍照",
     "camera": "打印機鏡頭",

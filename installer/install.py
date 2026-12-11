@@ -19,7 +19,7 @@ import time
 import urllib.request
 import urllib.error
 
-VERSION = 'v0.1.1-beta.7'
+VERSION = 'v0.1.1-beta.8'
 RELEASE = 'https://github.com/manwhocode/print-companion/releases/download/' + VERSION
 CORE = '/home/lava/u1-addons/filament-ui'
 ROOT_CORE = '/usr/lib/print-companion'

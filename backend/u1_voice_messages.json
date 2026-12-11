@@ -1,6 +1,6 @@
 {
   "en": {
-    "help": "Say printer status, time remaining, pause print, resume print, repeat last print, cancel print, pause and lower bed, or enable night mode.",
+    "help": "Say status, time left, errors, or maintenance. For print controls: pause print, resume print, cancel print, reprint last, lower bed, pause five minutes, cancel timer, or print favorite followed by the model name. Say night on or night off for fans. For calibration, say calibrate bed, calibrate flow on head followed by a number, calibrate flow for all heads, or calibrate vibration.",
     "pair": "First link the printer. Say link printer followed by the six digit code shown in Companion.",
     "linked": "Your Alexa account is linked to this printer.",
     "badcode": "The pairing code is incorrect or expired.",
@@ -39,7 +39,7 @@
     "setup": "Print Companion is ready. Connect your printer in Companion settings to use voice control."
   },
   "de": {
-    "help": "Sage Druckerstatus, verbleibende Zeit, Druck pausieren, Druck fortsetzen, letzten Druck wiederholen, Druck abbrechen, Pause mit abgesenktem Bett oder Nachtmodus einschalten.",
+    "help": "Sage Druckerstatus, verbleibende Zeit, welcher Fehler liegt vor oder prüfe die Wartung. Zum Steuern sage Druck pausieren, Druck fortsetzen, Druck abbrechen, letzten Druck wiederholen, Pause mit abgesenktem Bett, pausiere für fünf Minuten, lösche den Pausentimer oder drucke den Favoriten gefolgt vom Modellnamen. Sage Nachtmodus einschalten oder Nachtmodus ausschalten. Zum Kalibrieren sage Druckbett kalibrieren, Fluss für Druckkopf zwei kalibrieren, Fluss für alle Druckköpfe kalibrieren oder Vibrationskompensation kalibrieren.",
     "pair": "Verbinde zuerst den Drucker. Sage Drucker verbinden und den sechsstelligen Code aus Companion.",
     "linked": "Dein Alexa Konto ist mit diesem Drucker verbunden.",
     "badcode": "Der Verbindungscode ist falsch oder abgelaufen.",

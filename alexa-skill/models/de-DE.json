@@ -156,8 +156,46 @@
           ]
         },
         {
+          "name": "BedCalibrationIntent",
+          "samples": [
+            "Druckbett kalibrieren",
+            "kalibriere das Druckbett",
+            "starte die Druckbettkalibrierung"
+          ]
+        },
+        {
+          "name": "CalibrateHeadIntent",
+          "samples": [
+            "Fluss für Druckkopf {head} kalibrieren",
+            "kalibriere den Fluss für Druckkopf {head}",
+            "starte die Flusskalibrierung für Druckkopf {head}"
+          ],
+          "slots": [
+            {
+              "name": "head",
+              "type": "AMAZON.NUMBER"
+            }
+          ]
+        },
+        {
+          "name": "CalibrateAllHeadsIntent",
+          "samples": [
+            "Fluss für alle Druckköpfe kalibrieren",
+            "kalibriere den Fluss für alle Druckköpfe",
+            "starte die Flusskalibrierung für alle Druckköpfe"
+          ]
+        },
+        {
+          "name": "VibrationCalibrationIntent",
+          "samples": [
+            "Vibrationskompensation kalibrieren",
+            "kalibriere die Vibrationskompensation",
+            "starte die Vibrationskalibrierung"
+          ]
+        },
+        {
           "name": "AMAZON.HelpIntent",
-          "samples": []
+          "samples": ["Befehle", "welche Befehle gibt es", "was kann ich sagen"]
         },
         {
           "name": "AMAZON.CancelIntent",

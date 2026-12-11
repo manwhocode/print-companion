@@ -4,6 +4,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 MESSAGES=json.loads(Path(__file__).with_name('voice_messages.json').read_text(encoding='utf-8'))
+LEGACY_EN_HELP = (
+    'Say printer status, time remaining, pause print, resume print, repeat last print, cancel print, '
+    'pause and lower bed, or enable night mode.'
+)
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):return None
@@ -25,7 +29,7 @@ def lambda_handler(event,context):
         system=event.get('context',{}).get('System',{});session=event.get('session',{});request=event.get('request',{})
         allowed={k:request[k] for k in ('type','requestId','timestamp','locale') if k in request}
         if 'intent' in request:
-            intent=request['intent'];allowed['intent']={'name':intent.get('name'),'slots':{k:{'value':v.get('value','')} for k,v in intent.get('slots',{}).items() if k in ('code','minutes','model')}}
+            intent=request['intent'];allowed['intent']={'name':intent.get('name'),'slots':{k:{'value':v.get('value','')} for k,v in intent.get('slots',{}).items() if k in ('code','minutes','model','layer','head','percent','material')}}
         minimal={'context':{'System':{'application':{'applicationId':application},'user':{'userId':system.get('user',{}).get('userId','')}}},
                  'session':{'sessionId':session.get('sessionId',''),'application':{'applicationId':session.get('application',{}).get('applicationId',application)}},'request':allowed}
         raw=json.dumps(minimal,separators=(',',':')).encode()
@@ -34,6 +38,11 @@ def lambda_handler(event,context):
         req=urllib.request.Request(cfg['url'],data=raw,headers={'Content-Type':'application/json','X-U1-Voice-Signature':signature})
         with urllib.request.build_opener(NoRedirect()).open(req,timeout=6) as response:result=json.loads(response.read(65537))
         if result.get('version')!='1.0' or not isinstance(result.get('response'),dict):raise ValueError('invalid_response')
+        # Older printer releases return their original help text after authorization.
+        if language == 'en' and allowed.get('intent', {}).get('name') == 'AMAZON.HelpIntent':
+            speech = result['response'].get('outputSpeech', {})
+            if isinstance(speech, dict) and speech.get('text') == LEGACY_EN_HELP:
+                speech['text'] = text['help']
         return result
     except Exception:
         # Never log the envelope, HMAC key, pairing code or Amazon identifiers.

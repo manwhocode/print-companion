@@ -37,6 +37,30 @@ class Tests(unittest.TestCase):
         for update in (self.message(1,'/pause',chat=8),self.message(2,'/pause',author=8),self.message(3,'/pause',date=900)):
             self.handle(update)
         self.assertEqual(self.moon.actions,[]);self.sender.call.assert_not_called()
+    def test_command_list_is_read_only_and_available_from_the_menu(self):
+        self.handle(self.message(1, '/start'))
+        keyboard = self.sender.call.call_args.args[2]['reply_markup']['inline_keyboard']
+        commands_button = next(button for row in keyboard for button in row
+                               if button['text'] == 'Command list')
+        self.handle(self.callback(2, commands_button['callback_data']))
+        from_menu = self.sender.call.call_args.args[2]['text']
+        self.handle(self.message(3, '/commands'))
+        self.assertEqual(self.sender.call.call_args.args[2]['text'], from_menu)
+        self.assertIn('/status', from_menu)
+        self.assertIn('Alexa (English)', from_menu)
+        for voice_command in ('calibrate vibration', 'calibrate flow on head <one to four>',
+                              'calibrate flow for all heads', 'link code <six digits>', 'yes / no', 'stop'):
+            self.assertIn(voice_command, from_menu.split('Alexa (English)\n', 1)[1].splitlines())
+        self.assertIn('pause print', from_menu)
+        self.assertEqual(self.moon.reads, [])
+        self.assertEqual(self.moon.actions, [])
+    def test_command_list_does_not_advertise_disabled_telegram_controls(self):
+        self.sender.cfg.update(controlEnabled=False, gptEnabled=True, controlLanguage='ru')
+        self.handle(self.message(1, '/commands'))
+        text = self.sender.call.call_args.args[2]['text']
+        self.assertIn('/commands · Список команд', text)
+        self.assertIn('/gpt', text)
+        self.assertNotIn('/pause', text)
     def test_pause_uses_checked_worker_gate_and_is_deduplicated(self):
         update=self.message(1,'/pause');self.handle(update);self.handle(update)
         self.assertEqual(len(self.moon.actions),1)

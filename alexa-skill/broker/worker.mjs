@@ -87,8 +87,14 @@ async function fromAlexa(request, env) {
     if (voice.intent?.name === 'LinkPrinterIntent') {
         if (linked) return json({ state: 'linked' })
         if (!(await env.CLAIMS.limit({ key: owner })).success) return json({ state: 'badcode' })
-        const code = voice.intent?.slots?.code?.value
-        if (typeof code !== 'string' || !PIN.test(code)) return json({ state: 'badcode' })
+        const spokenCode = voice.intent?.slots?.code?.value
+        if (typeof spokenCode !== 'string' || spokenCode.length > 32) return json({ state: 'badcode' })
+        const code = spokenCode.normalize('NFKC').replace(/[\s.,٬]+/gu, '')
+            .replace(/[٠-٩۰-۹]/gu, digit => {
+                const point = digit.codePointAt(0)
+                return String(point - (point < 0x06f0 ? 0x0660 : 0x06f0))
+            })
+        if (!PIN.test(code)) return json({ state: 'badcode' })
         const pairing = await digest('pair:' + code, env.SKILL_TOKEN)
         const claimed = await setting(env, `UPDATE printer SET claimant = ?, verification = ?
             WHERE pairing = ? AND expires > ? AND owner IS NULL AND claimant IS NULL

@@ -14,7 +14,7 @@ from u1_recovery import atomic
 from u1_voice_control import ROOT, read
 
 PUBLIC_SKILL = 'amzn1.ask.skill.01548e4e-74bd-4bb6-96cd-3f3499e83757'
-PUBLIC_BROKER = 'https://u1-companion-alexa.vasylievigorweb.workers.dev'
+PUBLIC_BROKER = 'https://u1-companion-alexa.print-companion-u1.workers.dev'
 NODE = '/userdata/u1-addons/alexa-bridge/runtime/node'
 AGENT = Path(__file__).with_name('u1-public-voice-agent.cjs')
 
@@ -37,7 +37,11 @@ def broker_request(config, path, body=None):
     request = urllib.request.Request(
         broker_origin(config['broker']) + '/' + path,
         data=json.dumps(body or {}, allow_nan=False).encode(),
-        headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + config['key']},
+        headers={
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + config['key'],
+            'User-Agent': 'Print-Companion-U1/1.0',
+        },
     )
     try:
         with urllib.request.build_opener(NoRedirect()).open(request, timeout=4) as response:

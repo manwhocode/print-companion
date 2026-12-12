@@ -35,6 +35,7 @@ def public_response(cfg, raw, language, failure):
         raise ValueError('invalid_broker')
     request = urllib.request.Request(endpoint + '/alexa', data=raw, headers={
         'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token,
+        'User-Agent': 'Print-Companion-Alexa/1.0',
     })
     with urllib.request.build_opener(NoRedirect()).open(request, timeout=6) as response:
         result = json.loads(response.read(65537))

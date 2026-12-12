@@ -19,7 +19,7 @@ import time
 import urllib.request
 import urllib.error
 
-VERSION = 'v0.1.1-beta.8'
+VERSION = 'v0.1.1-beta.9'
 RELEASE = 'https://github.com/manwhocode/print-companion/releases/download/' + VERSION
 CORE = '/home/lava/u1-addons/filament-ui'
 ROOT_CORE = '/usr/lib/print-companion'
@@ -37,7 +37,7 @@ LEGACY_BOOT_BLOCK = (BOOT_BEGIN + 'if [ "$1" = start ] && [ -f /home/lava/u1-add
 BOOT_BLOCK = (BOOT_BEGIN + 'if [ "$1" = start ] && [ -f '+ROOT_CORE+'/u1-boot-start.py ]; then\n'
               '    /usr/bin/python3 -I '+ROOT_CORE+'/u1-boot-start.py >> /run/u1-companion-boot.log 2>&1 &\n'
               'fi\n' + BOOT_END)
-STATUS_REQUESTS = {'voice_state','companion_info','models_state','print_player_state','maintenance_state','night_state','alexa_state','dryer_state','dryer_profiles',
+STATUS_REQUESTS = {'voice_state','voice_public_state','companion_info','models_state','print_player_state','maintenance_state','night_state','alexa_state','dryer_state','dryer_profiles',
                    'magnet_state','recovery_state','timed_pause_state','schedule_state','calibration_run_state','feeder_state'}
 MODULES = {'u1_filament_profiles': ('u1-filament-profiles.cfg', '[u1_filament_profiles]\n'),
            'u1_dryer': ('u1-dryer.cfg', '[u1_dryer]\nchamber_sensor: cavity\n'),

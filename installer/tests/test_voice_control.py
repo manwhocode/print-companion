@@ -57,6 +57,57 @@ class Voice(unittest.TestCase):
         self.send(self.body('LinkPrinterIntent',user='user2',slots={'code':'1234'}))
         self.assertEqual(v.config(self.root)['userHash'],hashlib.sha256(b'user1').hexdigest())
 
+    def test_public_relay_rejects_late_requests_and_never_accepts_spoken_pairing(self):
+        body = self.body('PausePrintIntent')
+        body['companionDeadline'] = self.now * 1000 - 1
+        raw = json.dumps(body).encode()
+        signed = hmac.new(self.key.encode(), raw, hashlib.sha256).hexdigest()
+        with self.assertRaises(PermissionError):
+            self.voice.receive(raw, signed, allow_pairing=False)
+        self.cfg.update(pairHash=hashlib.sha256(b'001234').hexdigest(),
+                        pairExpires=self.now + 100, pairAttempts=0)
+        v.atomic(self.root/'config.json', self.cfg)
+        body = self.body('LinkPrinterIntent', user='other', slots={'code':'001234'})
+        body['companionDeadline'] = self.now * 1000 + 3000
+        raw = json.dumps(body).encode()
+        signed = hmac.new(self.key.encode(), raw, hashlib.sha256).hexdigest()
+        self.voice.receive(raw, signed, allow_pairing=False)
+        self.assertEqual(v.config(self.root)['userHash'], hashlib.sha256(b'user1').hexdigest())
+        self.assertFalse(self.writes())
+
+    def test_public_local_approval_recovers_a_lost_broker_response(self):
+        import u1_public_voice as public
+        account = 'd' * 64
+        state = {'state': 'approve', 'owner': account, 'verification': '1234'}
+        def broker(config, path, body=None):
+            if path == 'pair':
+                return {'expires': int((public.time.time() + 299) * 1000)}
+            if path == 'status':
+                return state
+            if path == 'approve':
+                self.assertEqual(body, {'owner': account, 'verification': '1234'})
+                state.update(state='linked')
+                raise ValueError('Response lost')
+            self.assertFalse(public.read(public_root/'config.json', {})['enabled'])
+            return {'state': 'disconnected'}
+        public_root = self.root/'public'
+        with patch.object(public, 'broker_request', side_effect=broker):
+            started = public.settings('voice_public_start', {'broker': 'https://worker.account.workers.dev'}, public_root)
+            self.assertRegex(started['code'], r'^\d{8}$')
+            self.assertNotIn('key', started)
+            with self.assertRaisesRegex(ValueError, 'verification'):
+                public.settings('voice_public_approve', {'verification': '9876'}, public_root)
+            with self.assertRaisesRegex(ValueError, 'Response lost'):
+                public.settings('voice_public_approve', {'verification': '1234'}, public_root)
+            self.assertFalse(public.settings('voice_public_state', {}, public_root)['linked'])
+            recovered = public.settings('voice_public_check', {}, public_root)
+            self.assertTrue(recovered['linked'])
+            self.assertEqual(recovered['code'], '')
+            saved = public.read(public_root/'config.json', {})
+            self.assertEqual(saved['userHash'], hashlib.sha256(account.encode()).hexdigest())
+            self.assertEqual(public.settings('voice_public_disconnect', {}, public_root)['linked'], False)
+            self.assertNotIn('key', public.read(public_root/'config.json', {}))
+
     def test_pause_replay_is_deduplicated_even_after_handler_restart(self):
         body=self.body('PausePrintIntent');first=self.send(body)
         self.voice=v.Voice(self.moon,self.root,lambda:self.now);self.assertEqual(self.send(body),first)

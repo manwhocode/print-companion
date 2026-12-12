@@ -164,12 +164,15 @@ def handler(app):
                     from u1_telegram_ai import handle_request
                     self.send_json(200, {'ok': True, 'value': handle_request(app, self.headers, data)})
                     return
-                if method == 'POST' and self.path == '/u1-alexa/skill':
+                if method == 'POST' and self.path in ('/u1-alexa/skill', '/u1-alexa/public-skill'):
                     length=int(self.headers.get('Content-Length','-1'))
                     if not 0<length<=65536 or self.headers.get_content_type()!='application/json':raise PermissionError('Invalid voice request')
-                    from u1_voice_control import Voice
+                    from u1_voice_control import ROOT as VOICE_ROOT, Voice
                     from .gateway import Moonraker
-                    value=Voice(Moonraker()).receive(self.rfile.read(length),self.headers.get('X-U1-Voice-Signature',''))
+                    personal = self.path == '/u1-alexa/skill'
+                    root = VOICE_ROOT if personal else VOICE_ROOT / 'public'
+                    value=Voice(Moonraker(), root).receive(
+                        self.rfile.read(length), self.headers.get('X-U1-Voice-Signature',''), allow_pairing=personal)
                     self.send_json(200,value)
                     return
                 helper = method == 'POST' and self.path in (PREFIX+'helper/start', PREFIX+'helper/finish')
@@ -211,10 +214,20 @@ def handler(app):
 
 
 def main():
+    from u1_public_voice import supervise
+
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
     server = ThreadingHTTPServer(('127.0.0.1', 4547), handler(Application()))
     server.daemon_threads = True
-    server.serve_forever()
+    stop = threading.Event()
+    agent = threading.Thread(target=supervise, args=(stop,), name='u1-public-alexa', daemon=True)
+    agent.start()
+    try:
+        server.serve_forever()
+    finally:
+        stop.set()
+        agent.join(timeout=3)
+        server.server_close()
 
 
 if __name__ == '__main__':

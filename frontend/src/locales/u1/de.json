@@ -1749,5 +1749,17 @@
   "s4aed2cd288de1810": "Violett",
   "s5533d398a7b59a62": "Geschwindigkeit um 10 Prozentpunkte senken",
   "sb63108cbbdbf831a": "Geschwindigkeit um 10 Prozentpunkte erhöhen",
-  "s4a790252922d7961": "Verfahrwege"
+  "s4a790252922d7961": "Verfahrwege",
+  "s69d69dc48e2b68d6": "Öffentlicher Skill U1 Companion",
+  "scae19c155f43367b": "Aktiviere U1 Companion in der Alexa-App und verbinde den Skill mit diesem Drucker.",
+  "sc0eefc6c0e6cf9e8": "Adresse des Alexa-Dienstes",
+  "s141eca52fcb1cbe7": "Lies die acht Ziffern im Alexa-Befehl zum Verbinden vor.",
+  "sbaa1c76e4bf06a33": "Bestätige nur, wenn Alexa diese Nummer vorgelesen hat.",
+  "s6c078dad8ba2fa2a": "Alexa-Verbindung bestätigen",
+  "s1c829beb406e9006": "Alexa-Skill trennen",
+  "sbef1ac477b98a77a": "Ungültige Adresse des Alexa-Dienstes",
+  "sfaa25adc2f1b3ef1": "Der Alexa-Dienst ist nicht erreichbar",
+  "sbe9da8a24b2ae55e": "Trenne zuerst die vorhandene Alexa-Verbindung",
+  "sf5e4b3d8a1961f62": "Die Alexa-Bestätigungsnummer hat sich geändert oder ist abgelaufen",
+  "s81a98e852bfa3f2b": "Dieses Alexa-Konto ist bereits verbunden oder der Code ist abgelaufen"
 }

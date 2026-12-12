@@ -29,6 +29,7 @@
 **/auth.json
 **/control.key
 **/pairing.json
+**/public_config.json
 # Editor/runtime artifacts
 .vscode/
 .idea/

@@ -1,0 +1,37 @@
+name = "u1-companion-alexa"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+[vars]
+SKILL_ID = "amzn1.ask.skill.01548e4e-74bd-4bb6-96cd-3f3499e83757"
+
+[triggers]
+crons = ["17 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "u1-companion-alexa"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[durable_objects.bindings]]
+name = "PRINTERS"
+class_name = "PrinterConnection"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PrinterConnection"]
+
+[[ratelimits]]
+name = "REGISTRATIONS"
+namespace_id = "2026121201"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "CLAIMS"
+namespace_id = "2026121202"
+simple = { limit = 5, period = 60 }

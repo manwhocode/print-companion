@@ -2,6 +2,8 @@
 
 [Инструкция на русском](README.ru.md)
 
+For the shared service, see the [public Alexa skill and pairing instructions](broker/README.md).
+
 With beta.8 and the English (US) model, say “Alexa, open Printer Helper” and then “commands”. With the German model, say “Alexa, öffne Druck Helfer” and then “Befehle”. The English list is also available through Telegram’s `/commands`.
 
 | English (US) | German (DE) |

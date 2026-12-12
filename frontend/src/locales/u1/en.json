@@ -1749,5 +1749,17 @@
   "s4aed2cd288de1810": "Purple",
   "s5533d398a7b59a62": "Decrease speed by 10 percentage points",
   "sb63108cbbdbf831a": "Increase speed by 10 percentage points",
-  "s4a790252922d7961": "Travel"
+  "s4a790252922d7961": "Travel",
+  "s69d69dc48e2b68d6": "U1 Companion public skill",
+  "scae19c155f43367b": "Enable U1 Companion in the Alexa app, then pair it with this printer.",
+  "sc0eefc6c0e6cf9e8": "Alexa service URL",
+  "s141eca52fcb1cbe7": "Read the eight digits in the Alexa pairing command.",
+  "sbaa1c76e4bf06a33": "Confirm only if Alexa read this number.",
+  "s6c078dad8ba2fa2a": "Confirm Alexa pairing",
+  "s1c829beb406e9006": "Disconnect Alexa skill",
+  "sbef1ac477b98a77a": "Invalid Alexa service address",
+  "sfaa25adc2f1b3ef1": "Alexa service is unavailable",
+  "sbe9da8a24b2ae55e": "Disconnect the existing Alexa link first",
+  "sf5e4b3d8a1961f62": "The Alexa verification number changed or expired",
+  "s81a98e852bfa3f2b": "This Alexa account is already paired or the code expired"
 }

@@ -1,10 +1,18 @@
 # Print Companion Alexa skill privacy notice
 
-Last updated: 18 November 2026.
+Last updated: 12 December 2026.
 
 Print Companion is an independent, self-hosted printer companion. The personal Alexa skill connects an Amazon account to the printer installation chosen by its owner. It is not an Amazon or Snapmaker product.
 
-## Data used by the voice skill
+## Public U1 Companion skill
+
+The public skill connects an Alexa account to a printer after the owner confirms a one-time pairing in Print Companion. Amazon supplies the account identifier and voice intent. The service hosted on Cloudflare uses the identifier to find the connected printer. It sends a pseudonym and the data needed for the command to the printer. The printer sends the requested status or action result back to Alexa.
+
+The service stores a printer token hash and pseudonymous account mapping while linked. Pending pairings expire after five minutes and are removed by scheduled cleanup. Commands and responses are sent over the active connection and are not intentionally saved by the service. Cloudflare and Amazon may process operational metadata under their own privacy policies. The public skill does not require the owner's Amazon password or an inbound printer connection.
+
+Disconnect the public skill in Print Companion or disable the skill in the Alexa app to remove the account mapping from the service. Disconnection does not erase the printer's local history. If the printer cannot reach the service, local disconnection stops voice commands immediately. Retry disconnection once the printer is back online to remove the service mapping.
+
+## Data used by the personal voice skill
 
 Amazon processes voice recordings and speech recognition under Amazon's own privacy terms. This skill does not receive microphone recordings. Amazon supplies recognized intents and parameters, such as a pairing code, a timer duration or a requested model name, together with account, session and request identifiers and the request language.
 

@@ -81,7 +81,7 @@ class Voice:
         self.moon,self.root,self.clock=moon,Path(root),clock
         self.root.mkdir(mode=0o700,parents=True,exist_ok=True)
 
-    def receive(self,raw,signature):
+    def receive(self,raw,signature,*,allow_pairing=True):
         import fcntl
         if len(raw)>65536:raise PermissionError('Request too large')
         cfg=config(self.root)
@@ -89,6 +89,10 @@ class Voice:
         expected=hmac.new(authenticated_key.encode(),raw,hashlib.sha256).hexdigest()
         if not cfg.get('enabled') or not cfg.get('key') or not hmac.compare_digest(expected,signature or ''):raise PermissionError('Voice authentication failed')
         body=json.loads(raw);request=body.get('request',{});system=body.get('context',{}).get('System',{})
+        if not allow_pairing:
+            deadline=body.get('companionDeadline')
+            if type(deadline) is not int or not self.clock()*1000<deadline<=self.clock()*1000+6000:
+                raise PermissionError('Expired relay request')
         session=body.get('session',{});user=system.get('user',{}).get('userId','')
         app=system.get('application',{}).get('applicationId')
         if app!=cfg.get('skillId') or session.get('application',{}).get('applicationId',app)!=app or not user:raise PermissionError('Wrong Alexa account or skill')
@@ -111,7 +115,7 @@ class Voice:
             ledger[ident]={'time':self.clock()};atomic(ledger_path,ledger)
             user_hash=hashlib.sha256(user.encode()).hexdigest()
             intent=request.get('intent',{});name=intent.get('name');kind=request.get('type')
-            if name=='LinkPrinterIntent':
+            if allow_pairing and name=='LinkPrinterIntent':
                 code=str(intent.get('slots',{}).get('code',{}).get('value','')).replace(' ','')
                 if re.fullmatch(r'\d{1,6}',code):code=''.join(str(unicodedata.decimal(c)) for c in code).zfill(6)
                 valid=cfg.get('pairExpires',0)>self.clock() and cfg.get('pairAttempts',0)<5 and re.fullmatch(r'\d{6}',code) and hmac.compare_digest(cfg.get('pairHash',''),hashlib.sha256(code.encode()).hexdigest())

@@ -1752,5 +1752,17 @@
   "Фиолетовый": "s4aed2cd288de1810",
   "Уменьшить скорость на 10 п. п.": "s5533d398a7b59a62",
   "Увеличить скорость на 10 п. п.": "sb63108cbbdbf831a",
-  "Перемещения": "s4a790252922d7961"
+  "Перемещения": "s4a790252922d7961",
+  "Публичный навык U1 Companion": "s69d69dc48e2b68d6",
+  "Включите U1 Companion в приложении Alexa, затем привяжите его к этому принтеру.": "scae19c155f43367b",
+  "Адрес сервиса Alexa": "sc0eefc6c0e6cf9e8",
+  "Произнесите восемь цифр в команде привязки Alexa.": "s141eca52fcb1cbe7",
+  "Подтвердите, только если Alexa назвала этот номер.": "sbaa1c76e4bf06a33",
+  "Подтвердить привязку Alexa": "s6c078dad8ba2fa2a",
+  "Отключить навык Alexa": "s1c829beb406e9006",
+  "Invalid Alexa service address": "sbef1ac477b98a77a",
+  "Alexa service is unavailable": "sfaa25adc2f1b3ef1",
+  "Disconnect the existing Alexa link first": "sbe9da8a24b2ae55e",
+  "The Alexa verification number changed or expired": "sf5e4b3d8a1961f62",
+  "This Alexa account is already paired or the code expired": "s81a98e852bfa3f2b"
 }

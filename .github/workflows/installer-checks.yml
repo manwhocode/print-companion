@@ -25,5 +25,6 @@ jobs:
         env:
           PYTHONPATH: backend
       - run: node --test alexa/events.test.cjs alexa/speech.test.cjs alexa/speech-settings.test.cjs
+      - run: node --test alexa-skill/broker/worker.test.mjs
       - run: bash -n desktop/U1-Companion.command
       - run: sh -n install.sh && sh -n services/S96u1-remote && sh -n services/S97u1-ai && sh -n services/S98u1-spool-accounting && sh -n services/S99u1-alexa-bridge

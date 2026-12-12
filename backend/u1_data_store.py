@@ -616,6 +616,10 @@ class DataStore:
         if operation in ('voice_state','voice_setup','voice_enable','voice_pair'):
             from u1_voice_control import settings
             return settings(operation,payload,self.folder/'alexa-voice')
+        if operation in ('voice_public_state', 'voice_public_start', 'voice_public_check',
+                         'voice_public_approve', 'voice_public_disconnect'):
+            from u1_public_voice import settings
+            return settings(operation,payload,self.folder/'alexa-voice'/'public')
         if operation == 'companion_info':
             from u1_companion_info import info
             return info(force=payload.get('refresh') is True)

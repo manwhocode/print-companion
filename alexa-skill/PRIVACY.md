@@ -10,7 +10,7 @@ The public skill connects an Alexa account to a printer after the owner confirms
 
 The service stores a printer token hash and pseudonymous account mapping while linked. Pending pairings expire after five minutes and are removed by scheduled cleanup. Commands and responses are sent over the active connection and are not intentionally saved by the service. Cloudflare and Amazon may process operational metadata under their own privacy policies. The public skill does not require the owner's Amazon password or an inbound printer connection.
 
-Disconnect the public skill in Print Companion or disable the skill in the Alexa app to remove the account mapping from the service. Disconnection does not erase the printer's local history. If the printer cannot reach the service, local disconnection stops voice commands immediately. Retry disconnection once the printer is back online to remove the service mapping.
+Disconnect the public skill in Print Companion to remove the account mapping from the service. Disabling the skill in the Alexa app stops Alexa from invoking it. Disconnection does not erase the printer's local history. If the printer cannot reach the service, local disconnection stops voice commands immediately. Retry disconnection once the printer is back online to remove the service mapping.
 
 ## Data used by the personal voice skill
 

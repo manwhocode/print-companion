@@ -12,10 +12,10 @@ The public skill uses one Cloudflare Workers service for all printers. A printer
 
 ## Connect a printer
 
-1. Enable **U1 Companion** in the Alexa app. Use an English (US) or German (DE) device setting.
+1. Install [Print Companion beta.9](https://github.com/manwhocode/print-companion/releases/tag/v0.1.1-beta.9) on your Snapmaker U1. Enable **U1 Companion** in the Alexa app once it is available in the Alexa Skills Store. Use an English (US) or German (DE) device setting.
 2. In Print Companion, open **Add-on settings → Alexa → U1 Companion public skill**. Get a pairing code. It expires in five minutes.
 3. Say “Alexa, open printer helper” or “Alexa, starte Druck Helfer.” Then say “link printer with code” or “Drucker verbinden mit,” followed by the eight digits shown in Print Companion.
 4. Compare the verification number spoken by Alexa with the number in Print Companion and confirm in Print Companion. Use the same Alexa account to ask for printer status.
-5. To switch printers, disconnect in Print Companion first. If you have lost access to the printer, disable the skill in the Alexa app and re-enable it before pairing another printer.
+5. To switch printers or remove the account mapping, disconnect in Print Companion first.
 
 One printer can be linked per Alexa account. Anyone who can invoke the skill on that account's Alexa devices may request commands. Print and movement commands retain Companion's existing confirmations and safety checks.

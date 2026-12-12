@@ -2,7 +2,7 @@
 
 ## Voice control through Alexa
 
-Print Companion v0.1.1-beta.8 adds English (US) and German voice commands for bed leveling, dynamic flow calibration for one or all toolheads, and X/Y vibration compensation. Alexa can also check print status, pause and resume a job, and read out the command list. Calibration requires a spoken confirmation. [Set up the personal Alexa skill](alexa-skill/README.md).
+Print Companion v0.1.1-beta.8 adds English (US) and German voice commands for bed leveling, dynamic flow calibration for one or all toolheads, and X/Y vibration compensation. Alexa can also check print status, pause and resume a job, and read out the command list. Calibration requires a spoken confirmation. [Set up the personal Alexa skill](alexa-skill/README.md). Beta.9 also supports pairing with the shared U1 Companion skill, which requires Amazon certification before it appears in the Alexa Skills Store. [Shared skill setup](alexa-skill/broker/README.md).
 
 ## Watch Print Companion in action
 

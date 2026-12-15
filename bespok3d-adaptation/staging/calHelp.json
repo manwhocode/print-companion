@@ -1,0 +1,548 @@
+{
+  "en": {
+    "k": "Filament pressure advance (K)",
+    "tabs": [
+      "Run",
+      "Results",
+      "Storage"
+    ],
+    "saved": "Saved",
+    "spool": "This spool only",
+    "shared": "Shared color · all linked spools",
+    "native": "Saved on U1 only",
+    "unassigned": "No spool assigned. K stays on U1 and is not saved to a spool.",
+    "file": "Check the file and spools. Verify the head and material. With the plate clear, confirm and press “Start now”. Only slice manually for custom settings.",
+    "tips": [
+      "If the first layer varies across the plate, map the bed again. Clean the nozzle, fit the empty plate and confirm. Press Start and stay clear during heating and movement.|U1 measures surface differences and uses the mesh to correct the nozzle height. After success, check the next first layer for even lines.",
+      "Repeat after moving the printer or if edges show ripples. Use a firm surface, fit an empty plate and secure loose items. Confirm and press Start. Expect strong vibration.|U1 measures X and Y resonance and applies compensation. Wait for success and compare the edges on the next print.",
+      "K compensates for nozzle pressure as speed changes. Recheck after changing filament or nozzle, especially if corners bulge or look thin.|Assign spools, select heads, enable saving, clear the plate, confirm and start. U1 heats and extrudes. Results shows saved K. Storage selects a spool or shared color. Without assignment K stays on U1. Native pre-print calibration takes priority.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Keep speed at 100%. Stop if extrusion repeatedly skips. Measure the first defect from the plate. Use the chart to find the last smooth band. Set a slightly lower maximum volumetric speed in the slicer filament profile. A perfect spiral only verifies the tested range.",
+      "Compare temperatures for new filament or stringing. Pick 1 head and a range in °C within the spool rating. Check the step and offsets.|Use the chart to compare layers, bridges and strings on each tower. Manually enter the best strong, clean band’s nozzle temperature in the corresponding slicer filament profile.",
+      "Diagnose sagging, strings and tight fits. Choose the material and head. Print without supports.|Compare bridges, overhangs, tips and holes. Use the smallest freely fitting hole. Adjust cooling, retraction or bridge speed in the slicer one at a time. Nothing changes automatically.",
+      "Smooth a flat top for a specific color. Choose the assigned head and the speed and flow ranges. Speed increases to the right in mm/s and flow upwards in %.|Tap the smoothest square without gaps or ridges and save for the spool or shared color. Copy both values into the slicer’s ironing settings manually.",
+      "Check dimensions after changing material or profile. Select a head and edge length in mm.|Cool the cube, measure width X, depth Y and height Z away from the bottom rim. Enter all three to see deviations. Check repeatability before adjusting shrinkage in the slicer. Axis settings stay unchanged."
+    ],
+    "flowAction": "Prepare test on U1",
+    "flowHint": "Pre-sliced file. Check the file and spools, then confirm and start when the bed is clear."
+  },
+  "ru": {
+    "k": "Калибровка подачи пластика (K)",
+    "tabs": [
+      "Запуск",
+      "Результаты",
+      "Хранение"
+    ],
+    "saved": "Сохранено",
+    "spool": "Только эта катушка",
+    "shared": "Общий цвет · все связанные катушки",
+    "native": "Сохранено только на U1",
+    "unassigned": "Катушка не назначена. K остался на U1, в карточку не записан.",
+    "file": "Проверьте файл и катушки. Сверьте головку и материал. Когда стол свободен, подтвердите готовность и нажмите «Запустить сейчас». Ручная нарезка нужна только для своих параметров.",
+    "tips": [
+      "Если первый слой ложится неравномерно, обновите карту стола. Очистите сопло, установите пустую пластину, подтвердите готовность и нажмите «Запустить». Дождитесь окончания нагрева и движений.|U1 измеряет неровности и учитывает их при печати. После успешной калибровки проверьте равномерность линий первого слоя.",
+      "Запускайте после перестановки принтера или при волнах за углами модели. Установите U1 на устойчивую поверхность, освободите стол, установите пластину и уберите незакреплённые предметы. Подтвердите и нажмите «Запустить». Будет сильная вибрация.|U1 измерит резонанс по X и Y и применит компенсацию. Дождитесь завершения и сравните края следующей детали.",
+      "При разгоне и торможении K компенсирует изменение давления в сопле. Проверьте после смены филамента или сопла, если на углах наплывы или пробелы.|Назначьте катушки, выберите головки, включите сохранение, освободите стол, подтвердите и запустите. U1 нагреет сопла и подаст пластик. Во вкладке «Результаты» проверьте K, в «Хранении» выберите катушку или общий цвет. Без привязки K останется на U1. Штатный замер перед печатью имеет приоритет.",
+      "Штатная модель Snapmaker Orca проверяет, сколько пластика успевает расплавить сопло. Сначала печатается широкая кайма, затем одна извилистая стенка без дна. Начните с 5–20 для Standard или 10–30 для High Flow. Расход плавно растёт на выбранный шаг за каждый миллиметр высоты от стола.|Оставьте скорость 100%. При постоянных пропусках подачи остановите тест. Измерьте высоту первого дефекта от стола. Найдите по шкале последнюю ровную ступень перед ним. В профиле филамента в слайсере задайте чуть меньший максимальный объёмный расход. Если дефектов нет, проверен только выбранный диапазон.",
+      "Для нового пластика или при появлении нитей сравните температуры. Выберите 1 головку, диапазон в °C в пределах рекомендации на катушке, шаг.|По шкале башни сравните прочность слоёв, провисание мостов и нити. Температуру самого чистого и прочного участка вручную перенесите в профиль филамента в слайсере.",
+      "При провисаниях, нитях или тугой посадке выберите головку и материал. Печатайте без поддержек.|Сравните мосты, нависания, кончики и отверстия. Найдите минимальный зазор, при котором штифт входит свободно. По очереди меняйте обдув, откат или скорость мостов в слайсере. Автоматических изменений нет.",
+      "Для гладкого верха выберите головку с нужной катушкой и диапазоны. Слева направо растёт скорость в мм/с, снизу вверх — подача в %.|Нажмите на самый ровный квадрат без щелей и наплывов. Сохраните для катушки или общего цвета. Оба значения вручную перенесите в настройки глажки слайсера.",
+      "Проверьте размеры после смены пластика или профиля. Выберите головку и длину ребра в мм.|Остудите куб. Измерьте ширину X, глубину Y и высоту Z вдали от наплыва первого слоя. Введите три размера и сравните отклонения. Перед ручной поправкой усадки в слайсере повторите замер. Настройки осей не меняются."
+    ],
+    "flowAction": "Добавить тест в файлы U1",
+    "flowHint": "Файл уже нарезан. После добавления нажмите «Проверить файл и катушки». Сверьте материал и головку. Перед запуском освободите стол."
+  },
+  "de": {
+    "k": "Filamentkalibrierung (K)",
+    "tabs": [
+      "Start",
+      "Ergebnisse",
+      "Speicherung"
+    ],
+    "saved": "Gespeichert",
+    "spool": "Nur diese Spule",
+    "shared": "Gemeinsame Farbe · alle verknüpften Spulen",
+    "native": "Nur auf dem U1 gespeichert",
+    "unassigned": "Keine Spule zugeordnet. K bleibt nur auf dem U1.",
+    "file": "Datei und Spulen prüfen. Kopf und Material kontrollieren. Bei freier Platte bestätigen und „Jetzt starten“ wählen. Nur für eigene Einstellungen manuell slicen.",
+    "tips": [
+      "Bei ungleichmäßiger erster Schicht die Düse reinigen, leere Platte einsetzen, bestätigen und starten. Während des Heizens und der Bewegung Abstand halten.|U1 erfasst Unebenheiten und gleicht sie mit dem Höhenprofil aus. Nach Abschluss die Linien der ersten Schicht prüfen.",
+      "Nach dem Umstellen oder bei Wellen hinter Kanten auf stabilem Tisch testen. Leere Platte einsetzen, lose Gegenstände entfernen, bestätigen und starten. Starke Vibrationen sind zu erwarten.|U1 misst Resonanzen auf X und Y und wendet die Kompensation an. Danach Kanten vergleichen.",
+      "K gleicht Druckänderungen in der Düse beim Beschleunigen und Bremsen aus. Bei Wülsten oder Lücken nach Material- oder Düsenwechsel prüfen.|Spulen zuweisen, Köpfe wählen, Speichern aktivieren, Bett räumen, bestätigen und starten. U1 heizt und extrudiert. Ergebnisse zeigt K. Speicherung legt Spule oder gemeinsame Farbe fest. Ohne Zuordnung bleibt K auf dem U1.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Bei 100 % drucken. Bei anhaltenden Aussetzern stoppen. Höhe des ersten Fehlers ab Platte messen. Letzte glatte Stufe in der Tabelle suchen. Im Filamentprofil des Slicers etwas weniger als diesen maximalen Volumenstrom eintragen. Ohne Fehler ist nur der Testbereich bestätigt.",
+      "Bei neuem Material oder Fäden 1 Kopf, Bereich in °C laut Spule, Schritt und Versatz wählen.|Je Turm Haftung, Brücken und Fäden vergleichen. Temperatur der saubersten stabilen Stufe manuell ins Filamentprofil im Slicer übernehmen.",
+      "Bei Durchhang, Fäden oder schlechter Passung Kopf und Material wählen. Ohne Stützen drucken.|Brücken, Überhänge, Spitzen und Löcher vergleichen. Kleinste freie Passung prüfen. Kühlung, Rückzug oder Brückengeschwindigkeit einzeln im Slicer anpassen.",
+      "Für glatte Oberseiten Kopf und Bereiche wählen. Geschwindigkeit steigt nach rechts in mm/s, Fluss nach oben in %.|Glattestes Feld ohne Lücken oder Wülste antippen, für Spule oder gemeinsame Farbe speichern. Beide Werte manuell in die Bügeleinstellungen im Slicer übertragen.",
+      "Nach einem Materialwechsel Kopf und Kantenlänge in mm wählen.|Abgekühlten Würfel messen. Breite X, Tiefe Y und Höhe Z eingeben. Abweichung vor einer manuellen Schrumpfkorrektur im Slicer erneut prüfen. Achsen bleiben unverändert."
+    ],
+    "flowAction": "Test auf dem U1 vorbereiten",
+    "flowHint": "Companion erstellt die Spirale auf dem U1. Datei und Spulen prüfen. Wenn das Bett frei ist, bestätigen und starten."
+  },
+  "uk": {
+    "k": "Калібрування подачі пластику (K)",
+    "tabs": [
+      "Запуск",
+      "Результати",
+      "Зберігання"
+    ],
+    "saved": "Збережено",
+    "spool": "Лише ця котушка",
+    "shared": "Спільний колір · усі пов’язані котушки",
+    "native": "Збережено лише на U1",
+    "unassigned": "Котушку не призначено. K залишився тільки на U1.",
+    "file": "Перевірте файл, котушки, головку й матеріал. Якщо стіл вільний, підтвердьте й натисніть «Запустити зараз». Ручна нарізка потрібна лише для власних параметрів.",
+    "tips": [
+      "Якщо перший шар нерівний, очистіть сопло й установіть порожню пластину. Підтвердьте та запустіть. Під час нагріву й руху тримайтеся осторонь.|U1 виміряє нерівності та врахує карту висот. Після завершення перевірте лінії першого шару.",
+      "Після перенесення принтера або за появи хвиль на кутах поставте U1 на стійку поверхню, установіть порожню пластину й приберіть зайві речі. Підтвердьте та запустіть. Буде сильна вібрація.|U1 виміряє резонанс X і Y та застосує компенсацію. Порівняйте краї наступної деталі.",
+      "K компенсує зміну тиску в соплі під час розгону та гальмування. Перевіряйте після заміни матеріалу або сопла, якщо на кутах напливи чи пропуски.|Призначте котушки, виберіть головки, увімкніть збереження, звільніть стіл, підтвердьте й запустіть. U1 нагріє сопла й подасть пластик. У результатах перевірте K. У сховищі виберіть котушку або спільний колір. Без прив’язки K залишиться на U1.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Залиште швидкість 100%. За постійних пропусків зупиніть тест. Виміряйте висоту першого дефекту від столу. Знайдіть за шкалою останню рівну сходинку. У профілі філаменту слайсера вкажіть трохи меншу максимальну об’ємну витрату. Без дефектів перевірено лише вибраний діапазон.",
+      "Для нового пластику чи за появи ниток виберіть 1 головку, діапазон у °C за етикеткою котушки, крок.|Для кожної вежі порівняйте міцність шарів, мости й нитки. Температуру найкращої ділянки вручну перенесіть до профілю філаменту в слайсері.",
+      "За провисання, ниток чи тугої посадки виберіть матеріал і головку. Друкуйте без підтримок.|Порівняйте мости, нависання, вістря й отвори. Знайдіть найменший вільний зазор. Змінюйте обдув, відкат чи швидкість мостів у слайсері по одному.",
+      "Для гладкого верху виберіть головку та діапазони. Праворуч зростає швидкість у мм/с, угору — подача у %.|Виберіть найгладкіший квадрат без щілин і напливів, збережіть для котушки чи кольору. Обидва значення вручну перенесіть у налаштування прасування слайсера.",
+      "Після зміни матеріалу виберіть головку й довжину ребра в мм.|Остудіть куб. Введіть ширину X, глибину Y та висоту Z. Перевірте відхилення повторно перед ручною поправкою усадки в слайсері. Налаштування осей не змінюються."
+    ],
+    "flowAction": "Підготувати тест на U1",
+    "flowHint": "Companion створить спіраль на U1. Перевірте файл і котушки. Коли стіл вільний, підтвердьте готовність і запустіть друк."
+  },
+  "es": {
+    "k": "Avance de presión (K)",
+    "tabs": [
+      "Iniciar",
+      "Resultados",
+      "Almacenamiento"
+    ],
+    "saved": "Guardado",
+    "spool": "Solo esta bobina",
+    "shared": "Color compartido · todas las bobinas vinculadas",
+    "native": "Solo en U1",
+    "unassigned": "Sin bobina asignada. K solo se guarda en U1.",
+    "file": "Comprueba el archivo, las bobinas, el cabezal y el material. Con la placa libre, confirma e inicia. Solo lamina para ajustes propios.",
+    "tips": [
+      "Si falla la primera capa, limpia la boquilla, instala la placa vacía, confirma e inicia. U1 aplica el mapa. Revisa las líneas.",
+      "Tras mover la máquina o si ves ondas, asegura la base, vacía la placa e inicia. Vibrará. U1 compensa X/Y. Compara los bordes.",
+      "K compensa la presión al cambiar de velocidad. Tras cambiar material, asigna bobinas, selecciona cabezales y guardado, despeja y confirma. U1 calienta y extruye. Revisa K por bobina o color.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Imprime al 100 %. Para si faltan líneas. En el perfil de filamento del laminador usa un poco menos que el último tramo uniforme.",
+      "Para material nuevo selecciona 1 cabezal, intervalo en °C y paso. Guarda en el laminador la temperatura más sólida y limpia según la escala.",
+      "Si hay hilos o caídas, imprime sin soportes. Compara puentes, puntas y agujeros. Ajusta ventilación o retracción en el laminador.",
+      "Para alisar compara velocidad hacia la derecha (mm/s) y flujo hacia arriba (%). Guarda la mejor casilla y copia ambos valores en el laminador.",
+      "Para comprobar dimensiones mide X/Y/Z en frío en mm. Introduce los datos y verifica antes de corregir la contracción en el laminador."
+    ],
+    "flowAction": "Preparar prueba en la U1",
+    "flowHint": "Companion crea la espiral en la U1. Revisa el archivo y las bobinas. Con la cama libre, confirma e inicia la impresión."
+  },
+  "fr": {
+    "k": "Avance de pression (K)",
+    "tabs": [
+      "Lancer",
+      "Résultats",
+      "Stockage"
+    ],
+    "saved": "Enregistré",
+    "spool": "Cette bobine seulement",
+    "shared": "Couleur commune · bobines liées",
+    "native": "Sur U1 uniquement",
+    "unassigned": "Aucune bobine associée. K reste sur U1.",
+    "file": "Vérifiez le fichier, les bobines, la tête et la matière. Plateau libre, confirmez et lancez. Tranchage manuel uniquement pour personnaliser.",
+    "tips": [
+      "Première couche irrégulière ? Nettoyez la buse, posez le plateau vide, confirmez et lancez. U1 applique la carte. Vérifiez les lignes.",
+      "Après déplacement ou en cas d’ondulations, stabilisez la machine, dégagez le plateau et lancez. Fortes vibrations. U1 compense X/Y. Comparez les bords.",
+      "K compense la pression aux changements de vitesse. Après changement de matériau, associez les bobines, choisissez les têtes et la sauvegarde, dégagez et confirmez. U1 chauffe et extrude. Vérifiez K par bobine ou couleur.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Gardez 100 %. Arrêtez si le débit décroche. Dans le profil filament du trancheur, indiquez un peu moins que le dernier palier régulier.",
+      "Nouvelle matière ? Choisissez 1 tête, plage en °C et pas. Reportez la température du palier propre et solide dans le trancheur.",
+      "En cas de fils ou de défauts, imprimez sans supports. Comparez ponts, pointes et trous. Ajustez ventilation ou rétraction dans le trancheur.",
+      "Pour lisser, comparez vitesse vers la droite (mm/s) et débit vers le haut (%). Enregistrez la meilleure case et recopiez les valeurs dans le trancheur.",
+      "Contrôlez les dimensions à froid en mm. Entrez X/Y/Z et vérifiez les écarts avant de corriger le retrait dans le trancheur."
+    ],
+    "flowAction": "Préparer le test sur la U1",
+    "flowHint": "Companion crée la spirale sur la U1. Vérifiez le fichier et les bobines. Une fois le plateau dégagé, confirmez et lancez le test."
+  },
+  "it": {
+    "k": "Anticipo di pressione (K)",
+    "tabs": [
+      "Avvio",
+      "Risultati",
+      "Salvataggio"
+    ],
+    "saved": "Salvato",
+    "spool": "Solo questa bobina",
+    "shared": "Colore comune · bobine collegate",
+    "native": "Solo su U1",
+    "unassigned": "Nessuna bobina assegnata. K resta su U1.",
+    "file": "Controlla file, bobine, testa e materiale. Con il piano libero conferma e avvia. Affetta manualmente solo per impostazioni personalizzate.",
+    "tips": [
+      "Se il primo strato è irregolare, pulisci l’ugello, monta la piastra vuota, conferma e avvia. U1 applica la mappa. Controlla le linee.",
+      "Dopo uno spostamento o con ondulazioni, stabilizza la macchina, libera il piano e avvia. Forti vibrazioni. U1 compensa X/Y. Confronta i bordi.",
+      "K compensa la pressione al variare della velocità. Dopo un cambio assegna bobine, scegli teste e salvataggio, libera e conferma. U1 scalda ed estrude. Verifica K per bobina o colore.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Mantieni 100 %. Ferma se il flusso salta. Imposta nel profilo filamento dello slicer poco meno dell’ultimo livello uniforme.",
+      "Per nuovo materiale scegli 1 testa, intervallo in °C e passo. Copia nello slicer la temperatura più pulita e resistente sulla scala.",
+      "Per fili e cedimenti stampa senza supporti. Confronta ponti, punte e fori. Regola raffreddamento o retrazione nello slicer.",
+      "Per levigare confronta velocità verso destra (mm/s) e flusso verso l’alto (%). Salva il quadrato migliore e copia i valori nello slicer.",
+      "Misura il cubo freddo in mm. Inserisci X/Y/Z e verifica gli scarti prima di correggere il ritiro nello slicer."
+    ],
+    "flowAction": "Prepara test su U1",
+    "flowHint": "Companion crea la spirale su U1. Controlla il file e le bobine. A piano libero, conferma e avvia la stampa."
+  },
+  "pl": {
+    "k": "Kompensacja ciśnienia (K)",
+    "tabs": [
+      "Start",
+      "Wyniki",
+      "Zapis"
+    ],
+    "saved": "Zapisano",
+    "spool": "Tylko ta szpula",
+    "shared": "Wspólny kolor · powiązane szpule",
+    "native": "Tylko na U1",
+    "unassigned": "Nie przypisano szpuli. K pozostaje na U1.",
+    "file": "Sprawdź plik, szpule, głowicę i materiał. Przy pustej płycie potwierdź i uruchom. Ręczne cięcie tylko dla własnych ustawień.",
+    "tips": [
+      "Przy nierównej pierwszej warstwie wyczyść dyszę, załóż pustą płytę, potwierdź i uruchom. U1 zastosuje mapę. Sprawdź linie.",
+      "Po przeniesieniu lub przy falach na krawędziach ustabilizuj drukarkę, opróżnij płytę i uruchom. Silne drgania. U1 skompensuje X/Y. Porównaj krawędzie.",
+      "K wyrównuje ciśnienie przy zmianach prędkości. Po zmianie materiału przypisz szpule, wybierz głowice i zapis, zwolnij stół i potwierdź. U1 nagrzeje dysze i poda plastik. Sprawdź K dla szpuli lub koloru.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Zachowaj 100 %. Zatrzymaj przy przerwach. W profilu filamentu w slicerze ustaw nieco mniej niż ostatni równy poziom.",
+      "Dla nowego materiału wybierz 1 głowicę, zakres °C i krok. Wpisz w slicerze temperaturę najmocniejszego czystego poziomu ze skali.",
+      "Przy nitkach lub zwisach drukuj bez podpór. Porównaj mosty, czubki i otwory. Skoryguj chłodzenie lub retrakcję w slicerze.",
+      "Dla gładkiej góry porównaj prędkość w prawo (mm/s) i przepływ w górę (%). Zapisz najlepsze pole i przenieś wartości do slicera.",
+      "Po ostygnięciu zmierz X/Y/Z w mm. Wpisz wymiary, sprawdź odchyłki przed korektą skurczu w slicerze."
+    ],
+    "flowAction": "Przygotuj test na U1",
+    "flowHint": "Companion utworzy spiralę na U1. Sprawdź plik i szpule. Gdy stół będzie pusty, potwierdź i rozpocznij druk."
+  },
+  "nl": {
+    "k": "Drukcompensatie (K)",
+    "tabs": [
+      "Start",
+      "Resultaten",
+      "Opslag"
+    ],
+    "saved": "Opgeslagen",
+    "spool": "Alleen deze spoel",
+    "shared": "Gedeelde kleur · gekoppelde spoelen",
+    "native": "Alleen op U1",
+    "unassigned": "Geen spoel gekoppeld. K blijft op de U1.",
+    "file": "Controleer bestand, spoelen, kop en materiaal. Bevestig bij een lege plaat en start. Alleen handmatig slicen voor eigen instellingen.",
+    "tips": [
+      "Bij een ongelijke eerste laag de nozzle reinigen, lege plaat plaatsen, bevestigen en starten. U1 past de hoogtekaart toe. Controleer de lijnen.",
+      "Na verplaatsing of bij golven de printer stabiel neerzetten, plaat vrijmaken en starten. Sterke trillingen. U1 compenseert X/Y. Vergelijk de randen.",
+      "K compenseert druk bij snelheidswissels. Na een materiaalwissel spoelen koppelen, koppen en opslag kiezen, plaat vrijmaken en bevestigen. U1 verwarmt en voert door. Controleer K per spoel of kleur.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Houd 100 % aan. Stop bij haperingen. Stel in het filamentprofiel van de slicer iets minder dan de laatste egale stap in.",
+      "Kies bij nieuw materiaal 1 kop, bereik in °C en stap. Neem de temperatuur van de sterkste nette laag over in de slicer.",
+      "Print bij draden of doorzakken zonder steunen. Vergelijk bruggen, punten en gaten. Pas koeling of terugtrekking aan in de slicer.",
+      "Vergelijk voor een glad oppervlak snelheid naar rechts (mm/s) en debiet omhoog (%). Sla het beste vak op en kopieer beide waarden naar de slicer.",
+      "Meet de afgekoelde kubus in mm. Voer X/Y/Z in en controleer de afwijking vóór krimpcorrectie in de slicer."
+    ],
+    "flowAction": "Test voorbereiden op U1",
+    "flowHint": "Companion maakt de spiraal op de U1. Controleer het bestand en de spoelen. Bevestig en start als het bed vrij is."
+  },
+  "pt": {
+    "k": "Avanço de pressão (K)",
+    "tabs": [
+      "Iniciar",
+      "Resultados",
+      "Armazenamento"
+    ],
+    "saved": "Guardado",
+    "spool": "Só esta bobina",
+    "shared": "Cor comum · bobinas associadas",
+    "native": "Só na U1",
+    "unassigned": "Sem bobina associada. K fica na U1.",
+    "file": "Verifique ficheiro, bobinas, cabeça e material. Com a placa livre confirme e inicie. Só precisa de fatiar para ajustes próprios.",
+    "tips": [
+      "Se a primeira camada for irregular, limpe o bico, coloque a placa vazia, confirme e inicie. A U1 aplica o mapa. Verifique as linhas.",
+      "Depois de mover ou se houver ondulações, estabilize a máquina, liberte a placa e inicie. Vibração forte. A U1 compensa X/Y. Compare as arestas.",
+      "K compensa a pressão ao variar a velocidade. Ao mudar o material associe bobinas, selecione cabeças e gravação, liberte a placa e confirme. A U1 aquece e extrude. Confira K por bobina ou cor.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Mantenha 100 %. Pare se houver falhas. No perfil de filamento do fatiador use um pouco menos que o último nível uniforme.",
+      "Para material novo escolha 1 cabeça, intervalo em °C e passo. Copie a temperatura do nível mais limpo e resistente para o fatiador.",
+      "Para fios ou deformação imprima sem suportes. Compare pontes, pontas e furos. Ajuste ventilação ou retração no fatiador.",
+      "Para alisar compare velocidade para a direita (mm/s) e fluxo para cima (%). Guarde o melhor quadrado e copie os valores para o fatiador.",
+      "Meça o cubo frio em mm. Introduza X/Y/Z e confira os desvios antes de corrigir a contração no fatiador."
+    ],
+    "flowAction": "Preparar teste na U1",
+    "flowHint": "O Companion cria a espiral na U1. Verifique o ficheiro e as bobinas. Com a mesa livre, confirme e inicie a impressão."
+  },
+  "cs": {
+    "k": "Kompenzace tlaku (K)",
+    "tabs": [
+      "Spustit",
+      "Výsledky",
+      "Uložení"
+    ],
+    "saved": "Uloženo",
+    "spool": "Jen tato cívka",
+    "shared": "Společná barva · propojené cívky",
+    "native": "Jen na U1",
+    "unassigned": "Cívka není přiřazena. K zůstane na U1.",
+    "file": "Ověřte soubor, cívky, hlavu a materiál. S prázdnou deskou potvrďte a spusťte. Ruční příprava jen pro vlastní nastavení.",
+    "tips": [
+      "Při nerovné první vrstvě očistěte trysku, nasaďte prázdnou desku, potvrďte a spusťte. U1 použije mapu. Zkontrolujte čáry.",
+      "Po přesunu či při vlnění postavte tiskárnu na pevný stůl, uvolněte desku a spusťte. Silné vibrace. U1 kompenzuje X/Y. Porovnejte hrany.",
+      "K vyrovnává tlak při změně rychlosti. Po změně materiálu přiřaďte cívky, vyberte hlavy a uložení, uvolněte desku a potvrďte. U1 zahřívá a vytlačuje. Zkontrolujte K pro cívku nebo barvu.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Ponechte 100 %. Při výpadcích zastavte. V profilu filamentu ve sliceru nastavte o něco méně než poslední rovnoměrný úsek.",
+      "Pro nový materiál zvolte 1 hlavu, rozsah °C a krok. Teplotu nejčistšího pevného úseku přeneste do sliceru.",
+      "Při vláknech či prověšení tiskněte bez podpěr. Porovnejte mosty, hroty a otvory. Ve sliceru upravte chlazení nebo retrakci.",
+      "Pro hladký povrch porovnejte rychlost doprava (mm/s) a průtok nahoru (%). Uložte nejlepší pole a přeneste hodnoty do sliceru.",
+      "Chladnou kostku změřte v mm. Zadejte X/Y/Z a před korekcí smrštění ve sliceru ověřte odchylku."
+    ],
+    "flowAction": "Připravit test na U1",
+    "flowHint": "Companion vytvoří spirálu na U1. Zkontrolujte soubor a cívky. Pokud je podložka volná, potvrďte a spusťte tisk."
+  },
+  "hu": {
+    "k": "Nyomáskompenzáció (K)",
+    "tabs": [
+      "Indítás",
+      "Eredmények",
+      "Tárolás"
+    ],
+    "saved": "Mentve",
+    "spool": "Csak ez a tekercs",
+    "shared": "Közös szín · kapcsolt tekercsek",
+    "native": "Csak az U1-en",
+    "unassigned": "Nincs társított tekercs. K az U1-en marad.",
+    "file": "Ellenőrizd a fájlt, tekercseket, fejet és anyagot. Üres lapnál erősítsd meg és indítsd. Kézi szeletelés csak saját beállításokhoz kell.",
+    "tips": [
+      "Egyenetlen első rétegnél tisztítsd meg a fúvókát, helyezd be az üres lapot és indítsd el. Az U1 alkalmazza a térképet. Ellenőrizd a vonalakat.",
+      "Áthelyezés vagy hullámok esetén stabil asztalon, üres lappal indítsd. Erős rezgés várható. Az U1 kompenzálja az X/Y rezgést. Hasonlítsd össze az éleket.",
+      "K sebességváltáskor kiegyenlíti a nyomást. Anyagcsere után társíts tekercset, válassz fejet és mentést, ürítsd a lapot és indítsd. Az U1 fűt és extrudál. Ellenőrizd a K értékét szín vagy tekercs szerint.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Maradjon 100 %. Akadozáskor állítsd le. A szeletelő anyagprofiljába az utolsó sima szintnél kicsit kevesebbet írj.",
+      "Új anyaghoz válassz 1 fejet, °C tartományt és lépést. A legtisztább erős szint hőmérsékletét írd a szeletelőbe.",
+      "Szálazásnál nyomtass támasz nélkül. Hasonlítsd össze a hidakat, csúcsokat és furatokat. Állítsd a hűtést vagy visszahúzást a szeletelőben.",
+      "A simításhoz jobbra a sebesség (mm/s), felfelé az áramlás (%) nő. Mentsd a legjobb mezőt, másold az értékeket a szeletelőbe.",
+      "A kihűlt kockán mérd meg az X/Y/Z méreteket mm-ben. Ellenőrizd az eltérést, mielőtt a szeletelőben zsugorodást módosítasz."
+    ],
+    "flowAction": "Teszt előkészítése az U1-en",
+    "flowHint": "A Companion elkészíti a spirált az U1-en. Ellenőrizd a fájlt és a tekercseket. Ha üres a tárgyasztal, erősítsd meg és indítsd el a nyomtatást."
+  },
+  "af": {
+    "k": "Drukkompensasie (K)",
+    "tabs": [
+      "Begin",
+      "Resultate",
+      "Berging"
+    ],
+    "saved": "Gestoor",
+    "spool": "Net dié spoel",
+    "shared": "Gedeelde kleur · gekoppelde spoele",
+    "native": "Net op U1",
+    "unassigned": "Geen spoel gekoppel nie. K bly op U1.",
+    "file": "Kontroleer die lêer, spoele, kop en materiaal. Bevestig met ’n leë plaat en begin. Sny net vir eie instellings.",
+    "tips": [
+      "Vir ’n ongelyke eerste laag, maak die spuitkop skoon, plaas die leë plaat en begin. U1 pas die hoogtekaart toe. Kyk na die lyne.",
+      "Ná verskuiwing of by golwe, maak die plaat leeg en begin op ’n stewige tafel. Sterk vibrasie. U1 vergoed vir X/Y. Vergelyk rande.",
+      "K vergoed vir druk by spoedverandering. Koppel nuwe spoele, kies koppe en berging, maak die plaat leeg en bevestig. U1 verhit en voer. Kyk na K per spoel of kleur.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Hou 100 %. Stop by onderbrekings. Stel die snyprogram se filamentprofiel net onder die laaste gladde vlak.",
+      "Kies vir nuwe materiaal 1 kop, °C-reeks en stap. Kopieer die beste sterk, gladde vlak se temperatuur na die snyprogram.",
+      "Druk sonder stutte vir drade en insakking. Vergelyk brûe, punte en gate. Pas verkoeling of terugtrekking in die snyprogram aan.",
+      "Vir gladheid verhoog spoed na regs (mm/s) en vloei opwaarts (%). Stoor die beste blokkie en kopieer die waardes na die snyprogram.",
+      "Meet die koue kubus in mm. Voer X/Y/Z in en bevestig die verskil voordat jy krimping in die snyprogram aanpas."
+    ],
+    "flowAction": "Berei toets op U1 voor",
+    "flowHint": "Companion skep die spiraal op die U1. Gaan die lêer en rolle na. Bevestig en begin as die bed leeg is."
+  },
+  "sl": {
+    "k": "Izravnava tlaka (K)",
+    "tabs": [
+      "Zagon",
+      "Rezultati",
+      "Shramba"
+    ],
+    "saved": "Shranjeno",
+    "spool": "Samo ta kolut",
+    "shared": "Skupna barva · povezani koluti",
+    "native": "Samo na U1",
+    "unassigned": "Kolut ni dodeljen. K ostane na U1.",
+    "file": "Preverite datoteko, kolute, glavo in material. Pri prazni plošči potrdite in zaženite. Ročno rezanje samo za lastne nastavitve.",
+    "tips": [
+      "Pri neenakomerni prvi plasti očistite šobo, vstavite prazno ploščo in zaženite. U1 uporabi višinsko karto. Preverite črte.",
+      "Po premiku ali ob valovih izpraznite ploščo in zaženite na trdni mizi. Močne vibracije. U1 izravna X/Y. Primerjajte robove.",
+      "K izravna tlak ob spremembi hitrosti. Ob menjavi povežite kolute, izberite glave in shranjevanje, sprostite ploščo in potrdite. U1 segreva in iztiska. Preverite K po kolutu ali barvi.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Ohranite 100 %. Pri prekinitvah ustavite. V profil filamenta v rezalniku vnesite malo manj od zadnje gladke ravni.",
+      "Za nov material izberite 1 glavo, obseg °C in korak. Temperaturo najlepše trdne ravni prenesite v rezalnik.",
+      "Pri nitkah tiskajte brez podpor. Primerjajte mostove, konice in luknje. V rezalniku nastavite hlajenje ali umik.",
+      "Za glajenje hitrost narašča desno (mm/s), pretok navzgor (%). Shranite najboljše polje in prenesite vrednosti v rezalnik.",
+      "Ohlajeno kocko izmerite v mm. Vnesite X/Y/Z in preverite odstopanja pred popravkom krčenja v rezalniku."
+    ],
+    "flowAction": "Pripravi preizkus na U1",
+    "flowHint": "Companion ustvari spiralo na U1. Preverite datoteko in kolute. Ko je plošča prazna, potrdite in zaženite tisk."
+  },
+  "tr": {
+    "k": "Basınç telafisi (K)",
+    "tabs": [
+      "Başlat",
+      "Sonuçlar",
+      "Depolama"
+    ],
+    "saved": "Kaydedildi",
+    "spool": "Yalnız bu makara",
+    "shared": "Ortak renk · bağlı makaralar",
+    "native": "Yalnız U1’de",
+    "unassigned": "Makara atanmadı. K yalnız U1’de kalır.",
+    "file": "Dosya, makaralar, kafa ve malzemeyi kontrol edin. Tabla boşsa onaylayıp başlatın. Yalnız özel ayarlar için dilimleyin.",
+    "tips": [
+      "İlk katman düzensizse nozulu temizleyin, boş plakayı takıp başlatın. U1 yükseklik haritasını uygular. Çizgileri kontrol edin.",
+      "Taşıma sonrası veya dalgalanmada sağlam zeminde boş tabla ile başlatın. Güçlü titreşim olur. U1 X/Y telafisini uygular. Kenarları karşılaştırın.",
+      "K hız değişirken basıncı dengeler. Malzeme değişince makaraları atayın, kafaları ve kaydı seçin, tablayı boşaltıp onaylayın. U1 ısıtır ve besler. K değerini makara veya renge göre kontrol edin.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|Hız %100 kalsın. Akış kesilirse durdurun. Dilimleyicinin filament profiline son düzgün kademeden biraz düşük değer girin.",
+      "Yeni malzeme için 1 kafa, °C aralığı ve adım seçin. En temiz ve sağlam kademenin sıcaklığını dilimleyiciye girin.",
+      "İpliklenme için desteksiz basın. Köprü, uç ve delikleri karşılaştırın. Dilimleyicide soğutmayı veya geri çekmeyi ayarlayın.",
+      "Ütülemede hız sağa (mm/sn), akış yukarı (%) artar. En düzgün kareyi kaydedip değerleri dilimleyiciye girin.",
+      "Soğuyan küpü mm olarak ölçün. X/Y/Z girin, dilimleyicide çekmeyi düzeltmeden önce sapmayı doğrulayın."
+    ],
+    "flowAction": "Testi U1 üzerinde hazırla",
+    "flowHint": "Companion spirali U1 üzerinde oluşturur. Dosyayı ve makaraları kontrol edin. Tabla boşsa onaylayıp baskıyı başlatın."
+  },
+  "zh-CN": {
+    "k": "压力提前校准 (K)",
+    "tabs": [
+      "启动",
+      "结果",
+      "存储"
+    ],
+    "saved": "已保存",
+    "spool": "仅此料盘",
+    "shared": "共享颜色 · 所有关联料盘",
+    "native": "仅保存在 U1",
+    "unassigned": "未绑定料盘，K 仅保留在 U1。",
+    "file": "检查文件、料盘、喷头和材料。确认打印板已清空后开始。仅自定义设置需要手动切片。",
+    "tips": [
+      "首层不均时清洁喷嘴，装好空打印板，确认并启动。U1 自动应用高度图。完成后检查首层线条。",
+      "移动机器后或边缘有波纹时，在稳固桌面上清空打印板并启动。机器会强烈振动。U1 自动补偿 X/Y，之后比较边缘。",
+      "K 补偿变速时的喷嘴压力变化。更换材料后绑定料盘，选择喷头和保存方式，清空平台并确认。U1 会加热挤出。按料盘或颜色查看 K。",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|速度保持 100%，连续缺料时停止。查表找到最后平滑的一段，在切片软件耗材配置中填入略低的最大体积流量。",
+      "新耗材选择 1 个喷头、温度范围 °C 和步长。比较拉丝和强度，将最整洁牢固段的温度填入切片软件。",
+      "有拉丝或下垂时无支撑打印。比较桥接、尖端和孔，在切片软件中调整冷却或回抽。",
+      "熨平测试向右增加速度 (mm/s)，向上增加流量 (%)。保存最平滑的格子，将两个数值复制到切片软件。",
+      "冷却后测量方块 X/Y/Z，单位 mm。输入尺寸，重复确认偏差后再在切片软件中调整收缩率。"
+    ],
+    "flowAction": "在 U1 上准备测试",
+    "flowHint": "Companion 会在 U1 上生成螺旋模型。检查文件和料盘，确认打印平台已清空，再确认并开始打印。"
+  },
+  "zh-HK": {
+    "k": "壓力提前校準 (K)",
+    "tabs": [
+      "啟動",
+      "結果",
+      "儲存"
+    ],
+    "saved": "已儲存",
+    "spool": "僅此料盤",
+    "shared": "共用顏色 · 所有關聯料盤",
+    "native": "僅儲存在 U1",
+    "unassigned": "未連結料盤，K 僅保留在 U1。",
+    "file": "檢查檔案、料盤、噴頭和材料。確認列印板已清空後開始。僅自訂設定需要手動切片。",
+    "tips": [
+      "首層不均時清潔噴嘴，裝好空列印板，確認並啟動。U1 自動套用高度圖。完成後檢查首層線條。",
+      "移動機器後或邊緣有波紋時，在穩固桌面上清空列印板並啟動。機器會強烈振動。U1 自動補償 X/Y，之後比較邊緣。",
+      "K 補償變速時的噴嘴壓力變化。更換材料後連結料盤，選擇噴頭和儲存方式，清空平台並確認。U1 會加熱擠出。按料盤或顏色查看 K。",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|速度保持 100%，連續缺料時停止。查表找到最後平滑的一段，在切片軟件耗材設定中填入略低的最大體積流量。",
+      "新耗材選擇 1 個噴頭、溫度範圍 °C 和步長。比較拉絲和強度，將最整潔牢固段的溫度填入切片軟件。",
+      "有拉絲或下垂時無支撐列印。比較橋接、尖端和孔，在切片軟件中調整冷卻或回抽。",
+      "熨平測試向右增加速度 (mm/s)，向上增加流量 (%)。儲存最平滑的格子，將兩個數值複製到切片軟件。",
+      "冷卻後測量方塊 X/Y/Z，單位 mm。輸入尺寸，重複確認偏差後再在切片軟件中調整收縮率。"
+    ],
+    "flowAction": "在 U1 上準備測試",
+    "flowHint": "Companion 會在 U1 上產生螺旋模型。檢查檔案和線軸，確認打印平台已清空，再確認並開始打印。"
+  },
+  "ja": {
+    "k": "圧力補正 (K)",
+    "tabs": [
+      "開始",
+      "結果",
+      "保存先"
+    ],
+    "saved": "保存しました",
+    "spool": "このスプールのみ",
+    "shared": "共通色 · 関連するスプール",
+    "native": "U1 のみ",
+    "unassigned": "スプール未割り当てのため K は U1 にのみ残ります。",
+    "file": "ファイル、スプール、ヘッド、材料を確認し、プレートを空にして開始します。手動スライスは独自設定のときだけ必要です。",
+    "tips": [
+      "初層が不均一ならノズルを清掃し、空のプレートを取り付けて開始します。U1 が高さマップを適用します。初層の線を確認します。",
+      "移動後や波模様が出たら安定した台でプレートを空にして開始します。強く振動します。U1 が X/Y を補正します。角を比較します。",
+      "K は速度変化時の圧力を補正します。材料変更後はスプールを割り当て、ヘッドと保存先を選び、プレートを空にして確認します。加熱し押し出します。スプールまたは色ごとに K を確認します。",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|速度 100 % で、押出が途切れ続けたら停止します。最後の滑らかな段より少し低い値をスライサーの材料設定に入力します。",
+      "新しい材料はヘッド 1 個、温度範囲 °C と刻みを選びます。きれいで強い段の温度をスライサーに入力します。",
+      "糸引きや垂れはサポートなしで印刷します。ブリッジ、先端、穴を比較し、スライサーで冷却や引き戻しを調整します。",
+      "アイロンがけは右に速度 (mm/s)、上に流量 (%) が増えます。最も滑らかなマスを保存し、値をスライサーに転記します。",
+      "冷えた立方体の X/Y/Z を mm で測り入力します。誤差を再確認してからスライサーで収縮率を調整します。"
+    ],
+    "flowAction": "U1 でテストを準備",
+    "flowHint": "Companion が U1 上でらせんを生成します。ファイルとスプールを確認し、ベッドが空なら操作を承認して印刷を開始します。"
+  },
+  "ko": {
+    "k": "압력 보정 (K)",
+    "tabs": [
+      "시작",
+      "결과",
+      "저장 위치"
+    ],
+    "saved": "저장됨",
+    "spool": "이 스풀만",
+    "shared": "공유 색상 · 연결된 스풀",
+    "native": "U1에만 저장",
+    "unassigned": "지정한 스풀이 없어 K는 U1에만 남습니다.",
+    "file": "파일과 스풀, 헤드, 재료를 확인하세요. 빈 플레이트를 확인하고 시작하세요. 사용자 설정만 별도로 슬라이스하세요.",
+    "tips": [
+      "첫 층이 고르지 않으면 노즐을 청소하고 빈 플레이트를 장착한 뒤 시작하세요. U1이 높이 지도를 적용합니다. 첫 층 선을 확인하세요.",
+      "이동 후나 물결 무늬가 생기면 안정된 탁자에서 플레이트를 비우고 시작하세요. 진동이 강합니다. U1이 X/Y를 보정합니다. 모서리를 비교하세요.",
+      "K는 속도가 바뀔 때 압력을 보정합니다. 재료 교체 후 스풀을 연결하고 헤드와 저장 방식을 선택한 뒤 플레이트를 비우고 확인하세요. 가열 및 압출됩니다. 스풀 또는 색상별로 K를 확인하세요.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|속도 100 %로 유지하고 압출이 계속 끊기면 중지하세요. 마지막 매끄러운 단계보다 조금 낮은 값을 슬라이서 필라멘트 설정에 입력하세요.",
+      "새 재료는 헤드 1개, 온도 범위 °C와 간격을 선택하세요. 깨끗하고 튼튼한 단계의 온도를 슬라이서에 입력하세요.",
+      "실이나 처짐은 지지대 없이 인쇄하세요. 다리와 끝, 구멍을 비교해 슬라이서에서 냉각이나 리트랙션을 조절하세요.",
+      "다림질은 오른쪽으로 속도(mm/s), 위로 유량(%)이 증가합니다. 가장 매끄러운 칸을 저장하고 슬라이서에 옮기세요.",
+      "식은 큐브의 X/Y/Z를 mm로 측정해 입력하세요. 슬라이서에서 수축률을 바꾸기 전에 오차를 재확인하세요."
+    ],
+    "flowAction": "U1에서 테스트 준비",
+    "flowHint": "Companion이 U1에서 나선을 생성합니다. 파일과 스풀을 확인하고 베드가 비어 있으면 승인 후 출력을 시작하세요."
+  },
+  "ar": {
+    "k": "تعويض الضغط (K)",
+    "tabs": [
+      "تشغيل",
+      "النتائج",
+      "الحفظ"
+    ],
+    "saved": "تم الحفظ",
+    "spool": "هذه البكرة فقط",
+    "shared": "اللون المشترك · البكرات المرتبطة",
+    "native": "على U1 فقط",
+    "unassigned": "لا توجد بكرة مرتبطة. تبقى K على U1 فقط.",
+    "file": "تحقق من الملف والبكرات والرأس والمادة. تأكد من خلو اللوح ثم أكّد وابدأ. التقطيع اليدوي للإعدادات الخاصة فقط.",
+    "tips": [
+      "عند تفاوت الطبقة الأولى نظّف الفوهة وركّب اللوح الفارغ وأكّد وابدأ. يطبق U1 خريطة الارتفاع. افحص الخطوط.",
+      "بعد نقل الجهاز أو ظهور تموجات، ثبّته وأفرغ اللوح وابدأ. الاهتزاز قوي. يعوض U1 المحورين X/Y. قارن الحواف.",
+      "يعوض K تغير الضغط عند تغير السرعة. بعد تغيير المادة اربط البكرات واختر الرؤوس والحفظ وأخلِ اللوح وأكّد. يبدأ التسخين والبثق. راجع K للبكرة أو اللون.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|أبق السرعة 100 % وتوقف عند تكرر الانقطاع. أدخل في ملف المادة ببرنامج التقطيع قيمة أقل قليلاً من آخر درجة ملساء.",
+      "للمادة الجديدة اختر رأسًا واحدًا ونطاق الحرارة °C والخطوة. انقل حرارة أقوى درجة نظيفة لبرنامج التقطيع.",
+      "عند ظهور خيوط أو ترهل اطبع دون دعامات. قارن الجسور والأطراف والثقوب واضبط التبريد أو السحب ببرنامج التقطيع.",
+      "للتنعيم تزيد السرعة يميناً (مم/ث) والتدفق للأعلى (%). احفظ أنعم مربع وانقل القيم لبرنامج التقطيع.",
+      "قس المكعب البارد بالملم وأدخل X/Y/Z. تحقق من الانحراف قبل تصحيح الانكماش في برنامج التقطيع."
+    ],
+    "flowAction": "تحضير الاختبار على U1",
+    "flowHint": "ينشئ Companion الشكل الحلزوني على U1. راجع الملف والبكرات، ثم تأكد من خلو المنصة وأكّد بدء الطباعة."
+  },
+  "ta": {
+    "k": "அழுத்த ஈடு (K)",
+    "tabs": [
+      "தொடங்கு",
+      "முடிவுகள்",
+      "சேமிப்பு"
+    ],
+    "saved": "சேமிக்கப்பட்டது",
+    "spool": "இந்தச் சுருள் மட்டும்",
+    "shared": "பொது நிறம் · இணைத்த சுருள்கள்",
+    "native": "U1 இல் மட்டும்",
+    "unassigned": "சுருள் இணைக்கவில்லை. K மதிப்பு U1 இல் மட்டுமே இருக்கும்.",
+    "file": "கோப்பு, சுருள், தலை மற்றும் பொருளைச் சரிபார்க்கவும். தட்டு காலியாக இருந்தால் உறுதிப்படுத்தித் தொடங்கவும். தனிப்பயன் அமைப்புக்கு மட்டும் கைமுறை ஸ்லைசிங் தேவை.",
+    "tips": [
+      "முதல் அடுக்கு சீரற்றால் முனையைச் சுத்தம் செய்து காலித் தட்டை வைத்து தொடங்கவும். U1 உயர வரைபடத்தைப் பயன்படுத்தும். கோடுகளைச் சரிபார்க்கவும்.",
+      "இடமாற்றம் அல்லது அலைகள் தோன்றினால் உறுதியான மேசையில் காலித் தட்டுடன் தொடங்கவும். அதிக அதிர்வு வரும். U1 X/Y அதிர்வை ஈடு செய்யும். விளிம்புகளை ஒப்பிடவும்.",
+      "வேகம் மாறும்போது K அழுத்தத்தை ஈடு செய்கிறது. பொருள் மாற்றியதும் சுருள்களை இணைத்து தலைகள் மற்றும் சேமிப்பைத் தேர்ந்து தட்டைக் காலி செய்து உறுதிப்படுத்தவும். சூடாகிப் பொருள் வெளியேறும். சுருள் அல்லது நிறத்தின் K மதிப்பைப் பார்க்கவும்.",
+      "SpeedTestStructure · 0.32 mm · +0.5 / +1 mm³/s/mm|வேகம் 100 %. தொடர்ந்து தடைப்பட்டால் நிறுத்தவும். கடைசி சீரான படியை விடச் சற்றுக் குறைவாக ஸ்லைசரில் பொருள் அமைப்பில் இடவும்.",
+      "புதிய பொருளுக்கு 1 தலை, °C வரம்பு, படி தேர்வு செய்யவும். வலுவான சுத்தமான படியின் வெப்பத்தை ஸ்லைசரில் இடவும்.",
+      "நூல் அல்லது தொய்வுக்கு ஆதரவின்றி அச்சிடவும். பாலங்கள், முனைகள், துளைகளை ஒப்பிட்டு ஸ்லைசரில் குளிர்ச்சி அல்லது பின்னிழுப்பை மாற்றவும்.",
+      "மென்மைக்கு வலப்புறம் வேகம் (mm/s), மேலே ஓட்டம் (%) அதிகரிக்கும். சிறந்த கட்டத்தைச் சேமித்து மதிப்புகளை ஸ்லைசரில் இடவும்.",
+      "குளிர்ந்த கனசதுரத்தை mm இல் அளந்து X/Y/Z உள்ளிடவும். ஸ்லைசரில் சுருக்கத்தை மாற்றுமுன் விலகலை உறுதி செய்யவும்."
+    ],
+    "flowAction": "U1 இல் சோதனையைத் தயார் செய்",
+    "flowHint": "Companion சுருளை U1 இல் உருவாக்கும். கோப்பையும் இழைச் சுருள்களையும் சரிபார்க்கவும். தளம் காலியாக இருந்தால் உறுதிப்படுத்தி அச்சிடவும்."
+  }
+}

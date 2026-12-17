@@ -1,29 +1,31 @@
-# Universal Windows launcher
+# Windows · Standalone SSH installer
 
-[Download U1-Companion-Setup.exe](https://github.com/manwhocode/print-companion/releases/download/windows-installer-v1.0.1/U1-Companion-Setup.exe)
+**English** · [Русский](README.ru.md) · [Deutsch](README.de.md)
 
-Portable Windows x64 application. Python and SSH dependencies are bundled; Windows administrator access is not required. This EXE does not install an application on the PC: it operates on your U1 over SSH.
+[Download U1-Companion-Setup.exe](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-Setup.exe) · [Requirements and rollback](../INSTALL.md) · [Bespok3d edition](../docs/bespok3d/INSTALL.md)
 
-1. Enable root SSH on the printer, keep it idle and heaters off.
-2. Open the EXE, read the license/warnings and check the acknowledgement box.
-3. Enter your printer IP. The factory root password is used automatically. If you changed it, check **I changed the SSH password** and enter your own password. Select **Install**, **Update** or **Uninstall**.
-4. On first connection, verify the displayed SSH fingerprint. Review and confirm the operation plan in the console. Keep the window/power open until completion.
+This portable Windows x64 launcher works over SSH. It includes Python and the SSH client. No administrator rights or installation on the PC are required. If you already use Bespok3d, follow its separate guide. Never run both editions together.
 
-The module version is **not embedded**. Every operation fetches the current official `main/install.sh` over verified HTTPS; that script selects and verifies the current module release. The same EXE can be used for future compatible module releases. Credentials are not included or saved. Only the printer's public SSH key is saved locally; changed keys are rejected.
+## Install, update or remove
 
-Uninstall is available for installations managed by the unified installer. It backs up owned files, removes program components and restores native Fluidd routes. Personal libraries, credentials, logs, certificates and the shared persistence flag remain. It refuses modified owned files and legacy/manual installations without a removal inventory. It never resets printer firmware or performs print/heating/motion commands.
+1. Download the EXE from this repository and verify the release checksum. The EXE is unsigned. Windows may show an unknown publisher warning. Keep security protections enabled.
+2. Back up your data, enable Root Access / SSH on the U1 and wait until it is idle with heaters off. Open the EXE, read the agreement and warnings, then check the acknowledgement box if you agree.
+3. Enter the printer IP. The launcher tries the factory password by default. If you changed it, check **I changed the SSH password** and enter your password. Choose **Install module**, **Update module** or **Uninstall module**.
+4. Verify the SSH fingerprint on the first connection. Check the version and operation plan in the console before confirming. Keep the console open and the printer powered until completion.
 
-The bundled agreement explains GPL-3.0, no warranty, risks and liability limits subject to applicable law. It cannot exclude mandatory legal rights. Original GPL text and third-party notices are bundled; this acknowledgement adds no restrictions to GPL rights.
+## What changes
 
-The EXE is not code-signed, so Windows may show an unknown-publisher warning. Verify the release checksum and obtain it from this repository. Do not disable security protections. The source remains available here.
+The launcher retrieves the latest published release, verifies the checksum and version of `install.sh` and shows the selected version before preflight. Replace older launchers that used cached copies from `main`. The current launcher can handle future compatible releases. It stores only the printer’s public SSH key and rejects changed keys. It does not save the password.
 
-To build on Windows in an isolated Python environment:
+Removal backs up managed files, removes program components and restores the original Fluidd routes. Libraries, credentials, logs, certificates and the shared persistence flag remain. Modified files or legacy installs without an inventory require manual review. The installer does not reset firmware or issue print, heat or movement commands.
+
+The bundle includes the GPL-3.0 text, third-party notices and an agreement about risks, warranty and liability. The acknowledgement does not restrict GPL rights or mandatory legal rights.
+
+## Build from source
 
 ```sh
 python -m pip install -r desktop/requirements-build.txt
 python desktop/build_windows.py --output desktop/dist
 ```
 
-The build runs `--self-test`, which checks packaged dependencies and license resources without accepting the agreement or contacting a printer. The author has successfully tested Windows installation, updating and removal on a physical U1. The macOS Terminal launcher uses the same verified SSH installer; its actual execution still requires a Mac test.
-
-The current launcher resolves the latest published GitHub release with a cache-busting request, verifies the bootstrap checksum and matching release version, and prints the selected version before preflight. Download the new launcher once to replace older launchers that used cached main/install.sh.
+Use an isolated Python environment on Windows. The build runs `--self-test` to check dependencies and license files offline without accepting the agreement. Windows installation, update and removal were tested on a physical U1. The [macOS launcher](README-macOS.txt) still needs verification on a Mac.

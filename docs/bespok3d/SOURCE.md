@@ -1,5 +1,7 @@
 # Print Companion for Bespok3d
 
+**English** · [Русский](SOURCE.ru.md) · [Deutsch](SOURCE.de.md)
+
 This edition uses the Print Companion GPLv3 sources at commit aa2e814ea773d2e4abe0868cbfe7647e097f06f7. Fluidd, Snapmaker Fluidd and the bundled dependencies keep their respective notices and licenses. The distributions include the notices in doc and files/licenses. See the [original source](https://github.com/manwhocode/print-companion/tree/aa2e814ea773d2e4abe0868cbfe7647e097f06f7) and [repository notices](https://github.com/manwhocode/print-companion/blob/main/NOTICE.md).
 
 ## Calibration credits

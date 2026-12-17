@@ -1,40 +1,59 @@
+# Print Companion
+
+**English** · [Русский](README.ru.md) · [Deutsch](README.de.md)
+
+<p align="center"><img src="docs/assets/u1-companion.png" width="144" height="144" alt="Print Companion" /></p>
+
+**Print Companion runs directly on the Snapmaker U1.** Check your spools, manage a print and track maintenance from a phone or computer. This unofficial interface builds on Snapmaker Fluidd and local Python services. Core functions work without an extra server or always-on PC. Alexa, Telegram and GPT use their own accounts and services.
+
+## Guides
+
+- [Bespok3d installation and rollback](docs/bespok3d/INSTALL.md) · [U1 user guide](print-companion/doc/README.md) · [Home add-on](print-companion-home/doc/README.md)
+- [Standalone SSH](INSTALL.md) · [Windows](desktop/README.md) · [macOS](desktop/README-macOS.txt)
+- [Shared Alexa skill](alexa-skill/broker/README.md) · [Personal Alexa skill](alexa-skill/README.md) · [Source and credits](docs/bespok3d/SOURCE.md)
+
 ## New in 0.1.46-pre · Install via Bespok3d Staging
 
-> **You can now install Print Companion on your Snapmaker U1 through Bespok3d.** While the catalog listing is under review, use the Windows EXE or CLI from the release below with your paired printer.
->
-> [Staging catalog submission #104](https://github.com/Bespok3d/main-index/pull/104) passed the automated check and is awaiting review by the Bespok3d team.
+[Download Print Companion 0.1.46-pre](https://github.com/manwhocode/print-companion/releases/tag/v0.1.46-pre) · [Staging catalog submission #104](https://github.com/Bespok3d/main-index/pull/104)
 
-[Download Print Companion 0.1.46-pre](https://github.com/manwhocode/print-companion/releases/tag/v0.1.46-pre) · [Setup and rollback](print-companion/doc/README.md) · [Home add-on](print-companion-home/doc/README.md) · [Source and credits](docs/bespok3d/SOURCE.md)
+The catalog submission passed the automated check and is awaiting review. Use the signed .b3 plugin, Windows EXE or CLI ZIP with a paired U1 in Bespok3d 0.7.8 Staging and its U1 adapter. The optional Home add-on opens Companion at the printer address and keeps Fluidd at `/index.html#/`.
 
-This release requires Bespok3d 0.7.8 Staging and its U1 adapter. The optional Home add-on opens Companion at the printer address and keeps Fluidd at `/index.html#/`.
+Back up your data and uninstall standalone before switching. Wait until the U1 is idle and cool. In the extracted CLI folder, run `python install.py --ip PRINTER_IP --check` to verify at least 384 MiB of available RAM. Installation restarts Klipper and the web server.
 
-Export your backup and remove the standalone installation before switching. Wait until the U1 is idle and cool. Check for at least 384 MiB of available RAM before upload with `python install.py --ip PRINTER_IP --check` from the extracted ZIP. Installation restarts Klipper and the web server. The SSH instructions below apply only to the standalone edition.
+## Features
 
-**Print Companion runs directly on Snapmaker U1.** Core features work without a separate server, an always-on computer, or extra hardware. Optional Alexa, Telegram and GPT features use their respective services and accounts. You can open the interface from a phone or a web browser. Upstream Fluidd and Snapmaker attribution and licenses remain preserved.
+- **[U1 internet speed test](print-companion/doc/README.md#u1-internet-speed-test)** · 0.1.48-pre
+- Color library and physical spool inventory, manufacturers/materials, empty-spool tare weights, remaining filament and cost accounting.
+- QR labels and NTAG216 NFC workflows. Browser NFC availability depends on phone/browser. iPhone writing uses an NFC app.
+- Print controls, delayed start, timed pause and pauses by layer for magnets, with stock U1 methods and safety checks.
+- Filament K calibration, profile inheritance, nozzle/bed temperatures, usage/error export, maintenance reminders, cover-fan night mode and bed drying.
+- Optional Alexa voice notifications and GPT/Codex assistant, with separately stored credentials and configurable action confirmation.
+- Optional temporary HTTPS external access with a locally generated pairing code, protected API and revocable WebSocket sessions.
+- Print Companion translations in 21 supported UI languages.
 
 ## U1 internet speed test · 0.1.48-pre
 
-**Tested on a Snapmaker U1.** This preview is available in the 0.1.48-pre test build. The 0.1.46-pre download above and the current Bespok3d submission do not include it.
+**Tested on a Snapmaker U1.** This preview is in the 0.1.48-pre test build. The 0.1.46-pre release and the current Bespok3d submission do not include it.
 
-On an idle printer, open **Settings → Internet speed → Start test**. The U1 measures download speed, upload speed and TCP latency over its own internet connection. The color scale rates download speed from **Poor** to **Excellent**.
+On an idle printer, open **Settings → Internet speed → Start test**. The U1 measures download speed, upload speed and TCP latency. The color scale rates download speed from **Poor** to **Excellent**. Local G-code transfers use a different network path.
 
-<a href="docs/assets/u1-internet-speed-en.png"><img src="docs/assets/u1-internet-speed-en.png" width="460" alt="Example of the U1 internet speed test with download, upload and TCP latency"></a>
+<a href="docs/assets/u1-internet-speed-en.png"><img src="docs/assets/u1-internet-speed-en.png" width="460" alt="U1 internet speed test, sample readings"></a>
 
-[How to read the scale and what the test measures](print-companion/doc/README.md#u1-internet-speed-test)
+[How to read the scale](print-companion/doc/README.md#u1-internet-speed-test)
 
 ## Voice control through Alexa
 
-Print Companion v0.1.1-beta.8 adds English (US) and German voice commands for bed leveling, dynamic flow calibration for one or all toolheads, and X/Y vibration compensation. Alexa can also check print status, pause and resume a job, and read out the command list. Calibration requires a spoken confirmation. [Set up the personal Alexa skill](alexa-skill/README.md). Beta.9 also supports pairing with the shared U1 Companion skill, which requires Amazon certification before it appears in the Alexa Skills Store. [Shared skill setup](alexa-skill/broker/README.md).
+In English (US) and German (DE), ask for status, pause or resume a print, hear available commands, level the bed, calibrate dynamic flow on one or all heads, or run X/Y vibration compensation. Confirm calibrations by voice. Use the [personal skill](alexa-skill/README.md) with six digits or the [shared U1 Companion skill](alexa-skill/broker/README.md) with eight. Store availability depends on Amazon approval.
 
 ## Watch Print Companion in action
 
-[![Print Companion — Watch the full 18:37 demonstration on YouTube](docs/assets/u1-companion-video.jpg)](https://www.youtube.com/watch?v=a3_lz2_JgmM)
+[![Print Companion · YouTube](docs/assets/u1-companion-video.jpg)](https://www.youtube.com/watch?v=a3_lz2_JgmM)
 
-**[▶ Watch the full 18:37 demonstration on YouTube](https://www.youtube.com/watch?v=a3_lz2_JgmM)**
+[▶ Watch the full demonstration · 18:37](https://www.youtube.com/watch?v=a3_lz2_JgmM)
 
 ## Inside Print Companion
 
-The new dashboard brings print controls, live speed, printer statistics and the four toolheads onto one page. Settings include seven accent colors. These screenshots show the running interface with sample data.
+The dashboard shows print controls, live speed, statistics and four heads. Settings include seven accent colors. Screenshots use sample data.
 
 <a href="docs/assets/beta-7/01-dashboard.png"><img src="docs/assets/beta-7/01-dashboard.png" alt="Dashboard"></a>
 
@@ -75,65 +94,27 @@ Click any screenshot to open it at full size.
 - Configure Telegram in Settings, receive end-of-print photos, use printer controls and chat with the configured GPT. The in-app GPT supports more printer actions, including bed calibration and camera controls.
 - Security improvements.
 
-
----
-
-<p align="center"><img src="docs/assets/u1-companion.png" width="144" height="144" alt="Print Companion" /></p>
-
-**Public beta v0.1.1-beta.8.**
-
-Download the universal installers: **[Windows EXE](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-Setup.exe)** · **[macOS ZIP](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-macOS.zip)**. Installation, updating and removal are supported. This is beta software; physical print recovery remains experimental.
-
-
-# Print Companion
-
-**Your smart 3D printing assistant.**
-
-Spools, printing and maintenance for Snapmaker U1. Unofficial companion UI built on Snapmaker Fluidd, with local Python services.
-
-**Full SSH installer, early access.** Installation, uninstallation and updating have been tested successfully by the author on a physical U1. Most features have also been tested and work. Automated Linux tests cover installation and rollback; unsupported firmware or conflicting custom setups are rejected before installation.
-
-[Русский](README.ru.md) · [Installation guide](INSTALL.md) · [Установка по-русски](INSTALL.ru.md)
-
-## Planned features
-
-- Resume printing after cancellation or a prolonged stoppage.
-- Start printing from a selected layer rather than the first layer.
-
-These features are planned or under development and are not yet presented as fully verified functionality.
-
 ## Install
 
-**Windows:** [Download the universal EXE](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-Setup.exe). Enable Root Access / SSH in the printer settings, enter its IP and choose Install, Update or Uninstall. The factory password is used automatically; check “I changed the SSH password” only if you need to enter your own. It includes a license/risk acknowledgement checkbox and always fetches the current module installer. [Details and limitations](desktop/README.md).
+[Windows EXE](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-Setup.exe) · [macOS ZIP](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-macOS.zip) · [SSH guide](INSTALL.md)
 
-**Command line:** the SSH method below remains available on Windows/macOS/Linux.
-
-Enable SSH/root access on your U1, keep it idle with heaters off, and connect from Windows Terminal or macOS Terminal:
+**Standalone only.** Enable Root Access / SSH. Keep the printer idle with heaters off. For Windows use the portable launcher. On macOS extract the ZIP and open `U1-Companion.command` in Terminal. Both offer installation, updating and removal. Windows was tested on a U1. Mac execution remains unverified. For a terminal installation on Windows, macOS or Linux, replace `PRINTER_IP` with the printer address.
 
 ```sh
 ssh root@PRINTER_IP
 ```
 
-Replace `PRINTER_IP` with your printer's address and enter its SSH password. Then paste **inside that SSH session**:
+Verify the fingerprint, enter your SSH password and run the next command **inside the SSH session**.
 
 ```sh
 curl -fL https://raw.githubusercontent.com/manwhocode/print-companion/main/install.sh -o /userdata/u1-companion-install.sh && sh /userdata/u1-companion-install.sh
 ```
 
-Confirm the displayed plan once. The installer downloads all components, checks their hashes, backs up replaced files, installs the UI/services, restarts idle Klipper and prints the browser address. You do not need npm, Python or a desktop installer on your PC. See [INSTALL.md](INSTALL.md) for prerequisites, verification and rollback.
+Review the plan before confirming. The installer checks hashes, creates a backup, restarts idle Klipper and shows the browser address. Fresh personal libraries are empty. Only the public Snapmaker catalog is included.
 
-**Fresh user libraries are empty.** Only the public Snapmaker catalog is built in. Configure your own GPT/Amazon accounts and external access after installation; no owner's email, spools, print history or credentials are shipped.
+## Planned features
 
-## Features
-
-- **Internet speed test (0.1.48-pre preview).** [Measure the U1’s connection](print-companion/doc/README.md#u1-internet-speed-test) before troubleshooting a slow download.
-- Color library and physical spool inventory, manufacturers/materials, empty-spool tare weights, remaining filament and cost accounting.
-- QR labels and NTAG216 NFC workflows; browser NFC availability depends on phone/browser. iPhone writing uses an NFC app.
-- Print controls, delayed start, timed pause and pauses by layer for magnets, with stock U1 methods and safety checks.
-- Filament K calibration, profile inheritance, nozzle/bed temperatures, usage/error export, maintenance reminders, cover-fan night mode and bed drying.
-- Optional Alexa voice notifications and GPT/Codex assistant, with separately stored credentials and configurable action confirmation.
-- Optional temporary HTTPS external access with a locally generated pairing code, protected API and revocable WebSocket sessions.
-- Print Companion translations in 21 supported UI languages.
+Resuming after cancellation or a long interruption and starting at a selected layer remain under development. Physical print recovery is experimental.
 
 ## Repository layout
 
@@ -141,7 +122,7 @@ Confirm the displayed plan once. The installer downloads all components, checks 
 - `backend/`: current deployed Python service sources; `backend/u1_ai/` is the assistant sidecar.
 - `remote-access/`: public gateway template and static resources. The control-key placeholder must be generated locally during installation.
 - `alexa/`: optional unofficial Alexa bridge source and npm lockfile.
-- `services/`: current service-launch references; they assume the tested U1 paths and require resource isolation.
+- `services/`: current service-launch references. They assume the tested U1 paths and require resource isolation.
 - `installer/` and `install.sh`: the complete guided SSH installer, release builder and simulated tests.
 - `tools/legacy/`: historical, incomplete installers, retained only as references.
 
@@ -169,30 +150,26 @@ python test-u1-ai.py
 python test-u1-data-store.py
 ```
 
-Linux/device-specific checks are separate. A passing unit test or build does not certify safe movement or recovery of a physical print. Print recovery remains experimental; verify adhesion and coordinates before any continuation.
+Linux/device-specific checks are separate. A passing unit test or build does not certify safe movement or recovery of a physical print. Print recovery remains experimental. Verify adhesion and coordinates before any continuation.
 
 ## Installation status
 
-The installer includes the full UI, accounting and maintenance, profiles/calibration services, layer pauses, drying, cover-fan controls, and all dependencies for optional Alexa, Codex and external access. Integrations remain disconnected until you configure them. Services target `/home/lava/u1-addons/filament-ui` and private state under `/userdata/u1-addons/`. Runtime binaries are checksum-pinned release assets with upstream licenses, not Git source files. Do not expose port 7125 directly.
+The installer includes the full UI, accounting and maintenance, profiles/calibration services, layer pauses, drying, cover-fan controls, and all dependencies for optional Alexa, Codex and external access. Integrations remain disconnected until you configure them. Services target `/home/lava/u1-addons/filament-ui` and private state under `/userdata/u1-addons/`. Published releases supply the runtime binaries with fixed checksums and upstream licenses. Do not expose port 7125 directly.
 
 ## Contributions
 
-Everyone may submit a Pull Request from a fork. The owner controls merges and repository write access. See CONTRIBUTING.md and SECURITY.md. Redistribution and modifications of copies are governed by GPL-3.0, not by repository permissions.
+Everyone may submit a Pull Request from a fork. The owner controls merges and repository write access. See CONTRIBUTING.md and SECURITY.md. Redistribution and modifications of copies are governed by GPL-3.0.
 
 ## License
 
-GPL-3.0; see LICENSE and NOTICE.md. Snapmaker and Fluidd retain their names and upstream copyrights.
+GPL-3.0. See LICENSE and NOTICE.md. Snapmaker and Fluidd retain their names and upstream copyrights.
 
 ---
 
 ## Support development
 
-Enjoying Print Companion? Buy me a coffee! Your support helps me keep improving the product, add useful features, fix bugs and make it easier for everyone to use. Thank you for supporting the project!
+If you enjoy Print Companion, a coffee helps fund new features, bug fixes and usability improvements. Thank you!
 
 <a href="https://www.buymeacoffee.com/snapIV"><picture><source srcset="frontend/src/assets/buy-me-a-coffee.svg" type="image/svg+xml"><img src="https://img.buymeacoffee.com/button-api/?text=Buy me a coffee&emoji=&slug=snapIV&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" /></picture></a>
 
-Follow my projects and models: [Instagram](https://www.instagram.com/3dlabstorex/) · [MakerWorld](https://makerworld.com/ru/@user_110109506) · [Snapmaker Space](https://space.snapmaker.com/en/creator/75133?tab=models).
-
-**macOS installer:** [U1-Companion-macOS.zip](https://github.com/manwhocode/print-companion/releases/latest/download/U1-Companion-macOS.zip). Extract the ZIP and open U1-Companion.command in Terminal. Uses built-in SSH; supports install, update and uninstall. macOS execution has not yet been verified on a Mac.
-
-[Personal Alexa voice skill setup](alexa-skill/README.md): control, status and timing commands with German/English sample phrases. Requires pairing and your own Alexa-hosted skill; physical Echo testing is pending.
+[Instagram](https://www.instagram.com/3dlabstorex/) · [MakerWorld](https://makerworld.com/ru/@user_110109506) · [Snapmaker Space](https://space.snapmaker.com/en/creator/75133?tab=models).

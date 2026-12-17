@@ -53,6 +53,7 @@ class Packaging(unittest.TestCase):
                 self.assertFalse(any('.mypy_cache' in n or n.lower().endswith(('.exe','.msi','.pyc','.dmg')) for n in z.namelist()))
         self.assertFalse(any(p.suffix.lower() in ('.msi','.exe','.dmg') for p in CLI.rglob('*')))
     def test_preflight(self):
+        self.assertEqual(installer.STOCK,standalone.SplitPrintSpeed.STOCK)
         self.assertGreater(installer.verify(CLI),100)
         suffix=installer.CONFIG_KEY+'\n#*# abc\n'
         cfg=installer.printer_config('[printer]\n'+suffix)

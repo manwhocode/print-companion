@@ -11,6 +11,7 @@ cd ..
 python3 -B tools/check_channel.py
 python3 -B build.py --edition both --pack --out out
 python3 -B tests/test_modular.py out
+python3 -B tests/test_cli.py out
 python3 -B tests/managed_direct.py out
 python3 -B out/standalone/install.py verify
 python3 -B tools/check_channel.py out

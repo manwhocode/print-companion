@@ -15,7 +15,8 @@ CONFIG_KEY='#*# <---------------------- SAVE_CONFIG'
 BLOCK='# Print Companion CLI\n[include print-companion-cli.cfg]\n'
 B3=Path('/userdata/bespok3d/usr/local/plugins')
 STOCK={'virtual_sdcard':'38e769f078ee637c3393008e8d0dbb87dc4261ea1f1cd6ae9061fdb23673dc1e',
-       'gcode_move':'1de8e2545d783ffaab34c753424f535dda235cfd0108c14335dc1f02c88a2c0c'}
+       'gcode_move':'1de8e2545d783ffaab34c753424f535dda235cfd0108c14335dc1f02c88a2c0c',
+       'gcode':'e857546ab17e0bca13a0286cf8ea50f2271382702412a2df269183f12bc8e484'}
 def digest(data):return hashlib.sha256(data).hexdigest()
 
 def verify(root):
@@ -58,7 +59,8 @@ def preflight():
     if BASE.is_symlink() or DATA.is_symlink():
         raise ValueError('Unexpected link')
     for k,h in STOCK.items():
-        if digest((EXTRAS/(k+'.py')).read_bytes())!=h:
+        source=(EXTRAS.parent if k=='gcode' else EXTRAS)/(k+'.py')
+        if digest(source.read_bytes())!=h:
             raise ValueError('Unsupported Klipper version: '+k)
     check_idle(query('webhooks&print_stats&idle_timeout&machine_state_manager&exception_manager&print_task_config&extruder&extruder1&extruder2&extruder3&heater_bed'))
     for sub,states in {'schedule':['armed','starting'],'timed-pause':['armed','pausing','waiting_pause','resuming','checking_resume'],
@@ -166,6 +168,7 @@ def install(plan):
             try:
                 status=query('webhooks&u1_filament_profiles&u1_dryer&u1_magnet_pause&u1_camera_hook')
                 if (status['webhooks']['state']=='ready' and status['u1_filament_profiles']['version']==1 and
+                    isinstance(status['u1_filament_profiles'].get('split_speed'),dict) and
                     status['u1_dryer']['version']==1 and status['u1_magnet_pause']['available'] and status['u1_camera_hook']['installed']):
                     break
             except (OSError,ValueError,KeyError):pass

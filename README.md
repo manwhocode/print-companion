@@ -1,8 +1,12 @@
-## Snapmaker U1 with Bespok3d Staging
+## New in 0.1.46-pre · Install via Bespok3d Staging
+
+> **You can now install Print Companion on your Snapmaker U1 through Bespok3d.** While the catalog listing is under review, use the Windows EXE or CLI from the release below with your paired printer.
+>
+> [Staging catalog submission #104](https://github.com/Bespok3d/main-index/pull/104) passed the automated check and is awaiting review by the Bespok3d team.
 
 [Download Print Companion 0.1.46-pre](https://github.com/manwhocode/print-companion/releases/tag/v0.1.46-pre) · [Setup and rollback](print-companion/doc/README.md) · [Home add-on](print-companion-home/doc/README.md) · [Source and credits](docs/bespok3d/SOURCE.md)
 
-Use this prerelease with Bespok3d 0.7.8 Staging and its U1 adapter. Choose the signed plugin, the Windows installer or the CLI ZIP. All three use a printer paired with Bespok3d. The optional Home add-on opens Companion at the printer address and keeps Fluidd at `/index.html#/`.
+This release requires Bespok3d 0.7.8 Staging and its U1 adapter. The optional Home add-on opens Companion at the printer address and keeps Fluidd at `/index.html#/`.
 
 Export your backup and remove the standalone installation before switching. Wait until the U1 is idle and cool. Check for at least 384 MiB of available RAM before upload with `python install.py --ip PRINTER_IP --check` from the extracted ZIP. Installation restarts Klipper and the web server. The SSH instructions below apply only to the standalone edition.
 

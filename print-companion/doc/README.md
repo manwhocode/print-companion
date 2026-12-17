@@ -20,4 +20,23 @@ The camera backend uses 127.0.0.1:18786 and Nginx serves it at /print-companion/
 
 Telegram and Alexa start unlinked. Configure them in Settings over trusted HTTPS. On HTTP-only printers, use an interactive SSH terminal on the U1. Run `python3 -I -B /userdata/bespok3d/usr/local/plugins/print-companion/files/pair.py` for Telegram or append ` alexa` for Alexa. For Telegram, choose pair and press Start through the private link. Error photos, completion photos and private chat controls are independent options. For Alexa, choose pair, speak the eight digits to the skill and enter its four-digit reply. Using Alexa requires access to the matching Amazon skill and its relay. Check each integration separately after import.
 
+## U1 internet speed test
+
+**Preview in the 0.1.48-pre test build.** Release 0.1.46-pre and the current Bespok3d submission do not include this feature.
+
+On an idle printer, open **Settings → Internet speed → Start test**. The U1 measures download speed, upload speed and TCP latency over its own internet connection. The color scale rates download speed from **Poor** to **Excellent**.
+
+The U1 exchanges up to 72 MB of test data with `speed.cloudflare.com` over HTTPS. Print files stay on the printer. You can stop the test at any time. Starting a print stops it automatically.
+
+| Download speed | Rating |
+| --- | --- |
+| Below 5 Mbps | Poor |
+| 5 to under 20 Mbps | Fair |
+| 20 to under 100 Mbps | Good |
+| 100 Mbps or more | Excellent |
+
+These ranges are a guide for downloading files. An excellent result can coexist with slow G-code transfers from your computer. Test the local network and the slicer separately if that happens.
+
+## Rollback
+
 To roll back, export new data, disconnect Alexa, turn off Telegram and cancel schedules. Make sure the printer is idle and cool. Uninstall through Bespok3d while retaining data, and verify stock Klipper and web access before reinstalling standalone. Restore the export there if needed.

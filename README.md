@@ -12,6 +12,16 @@ Export your backup and remove the standalone installation before switching. Wait
 
 **Print Companion runs directly on Snapmaker U1.** Core features work without a separate server, an always-on computer, or extra hardware. Optional Alexa, Telegram and GPT features use their respective services and accounts. You can open the interface from a phone or a web browser. Upstream Fluidd and Snapmaker attribution and licenses remain preserved.
 
+## U1 internet speed test · 0.1.48-pre
+
+**Tested on a Snapmaker U1.** This preview is available in the 0.1.48-pre test build. The 0.1.46-pre download above and the current Bespok3d submission do not include it.
+
+On an idle printer, open **Settings → Internet speed → Start test**. The U1 measures download speed, upload speed and TCP latency over its own internet connection. The color scale rates download speed from **Poor** to **Excellent**.
+
+<a href="docs/assets/u1-internet-speed-en.png"><img src="docs/assets/u1-internet-speed-en.png" width="460" alt="Example of the U1 internet speed test with download, upload and TCP latency"></a>
+
+[How to read the scale and what the test measures](print-companion/doc/README.md#u1-internet-speed-test)
+
 ## Voice control through Alexa
 
 Print Companion v0.1.1-beta.8 adds English (US) and German voice commands for bed leveling, dynamic flow calibration for one or all toolheads, and X/Y vibration compensation. Alexa can also check print status, pause and resume a job, and read out the command list. Calibration requires a spoken confirmation. [Set up the personal Alexa skill](alexa-skill/README.md). Beta.9 also supports pairing with the shared U1 Companion skill, which requires Amazon certification before it appears in the Alexa Skills Store. [Shared skill setup](alexa-skill/broker/README.md).
@@ -116,6 +126,7 @@ Confirm the displayed plan once. The installer downloads all components, checks 
 
 ## Features
 
+- **Internet speed test (0.1.48-pre preview).** [Measure the U1’s connection](print-companion/doc/README.md#u1-internet-speed-test) before troubleshooting a slow download.
 - Color library and physical spool inventory, manufacturers/materials, empty-spool tare weights, remaining filament and cost accounting.
 - QR labels and NTAG216 NFC workflows; browser NFC availability depends on phone/browser. iPhone writing uses an NFC app.
 - Print controls, delayed start, timed pause and pauses by layer for magnets, with stock U1 methods and safety checks.

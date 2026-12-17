@@ -42,6 +42,7 @@ jobs:
           export PC_BUILDER="$GITHUB_WORKSPACE/.builder/dist/cli/main.js"
           python3 -B build.py --edition both --out out --pack
           python3 -B tests/test_modular.py out
+          python3 -B tests/test_cli.py out
           python3 -B tests/managed_direct.py out
           python3 -B out/standalone/install.py verify
           python3 tools/check_channel.py out

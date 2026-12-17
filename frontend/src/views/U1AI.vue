@@ -2,11 +2,15 @@
 <div class="u1-ai-page">
   <v-alert v-if="settingsOnly && error" dense type="error">{{ error }}</v-alert>
   <template v-if="!settingsOnly">
+    <div class="ai-header"><span>{{ config.enabled ? config.model : $u1t('GPT отключён') }}</span>
+    <v-btn outlined small @click="showSettings = !showSettings" @keydown.esc="closeOptions"><v-icon small left>{{ settingsIcon }}</v-icon>{{ $u1t(showSettings ? 'Закрыть' : 'Настройки GPT') }}</v-btn></div>
+    <U1AI v-if="showSettings" settings-only @saved="load" />
+    <div v-show="!showSettings">
   
   <v-alert v-if="error" dense type="error" dismissible @input="error = ''">{{ error }}</v-alert>
   <v-alert v-if="!config.enabled" dense type="info">{{ $u1t("Помощник отключён. Подключите аккаунт ChatGPT или API-ключ, выберите модель и разрешите передачу выбранных данных в OpenAI.") }}</v-alert>
   <div class="ai-chat-layout">
-    <aside><v-btn outlined small :disabled="busy" @click="newChat">{{ $u1t("Новый диалог") }}</v-btn><details class="ai-history"><summary>{{ $u1t("Диалоги") }}</summary><v-list dense rounded><v-list-item v-for="item in chats" :key="item.id" :disabled="busy" :input-value="chat === item.id" @click="selectChat(item.id)"><v-list-item-content><v-list-item-title>{{ item.title || $u1t("Диалог") }}</v-list-item-title></v-list-item-content><v-btn icon small :disabled="busy" :aria-label="$u1t('Удалить диалог ') + item.title" :title="$u1t('Удалить диалог')" @click.stop="deleteTarget = item"><span aria-hidden="true">×</span></v-btn></v-list-item></v-list></details><v-checkbox class="ai-confirm-toggle" dense hide-details :input-value="config.requireConfirmation !== false" :label="$u1t('Требовать подтверждения действий в чате')" :disabled="busy || loading || saving" @change="setConfirmation" /></aside>
+    <aside><v-btn outlined small :disabled="busy" @click="newChat">{{ $u1t("Новый диалог") }}</v-btn><details class="ai-history"><summary>{{ $u1t("Диалоги") }}</summary><v-list dense rounded><v-list-item v-for="item in chats" :key="item.id" :disabled="busy" :input-value="chat === item.id" @click="selectChat(item.id)"><v-list-item-content><v-list-item-title>{{ item.title || $u1t("Диалог") }}</v-list-item-title></v-list-item-content><v-btn icon small :disabled="busy" :aria-label="$u1t('Удалить диалог ') + item.title" :title="$u1t('Удалить диалог')" @click.stop="deleteTarget = item"><span aria-hidden="true">×</span></v-btn></v-list-item></v-list></details><small class="ml-auto">{{ $u1t('Управление с подтверждением') }}</small></aside>
     <v-card outlined class="ai-chat-card">
       <div class="ai-messages" role="log" aria-live="polite">
         <p v-if="!messages.length" class="text--secondary">{{ $u1t("Чем помочь с U1?") }}</p>
@@ -30,11 +34,12 @@
   <p class="text-caption">{{ $u1t("Стоимость не рассчитывается без подтверждённого тарифа. Использование OpenAI API учитывается отдельно.") }}</p>
 <h3>{{ $u1t("История AI-действий") }}</h3><p v-for="(item, i) in audit.slice().reverse()" :key="i" class="text-caption mb-1">{{ date(item.time) }} · {{ item.kind }}<span v-if="item.tool"> · {{ item.tool }}</span></p><p v-if="!audit.length">{{ $u1t("Действий пока нет.") }}</p></v-card-text></v-card></v-dialog>
   <v-dialog :value="!!deleteTarget" max-width="440" content-class="u1-dialog u1-unified-dialog" @input="!$event && (deleteTarget = null)"><v-card><u1-dialog-close @close="deleteTarget = null" /><v-card-title>{{ $u1t("Удалить диалог?") }}</v-card-title><v-card-text>{{ deleteTarget?.title }}<p>{{ $u1t("Сообщения и неподтверждённые предложения этого диалога будут удалены.") }}</p><v-btn color="error" :disabled="busy" @click="deleteChat">{{ $u1t("Удалить диалог") }}</v-btn></v-card-text></v-card></v-dialog>
+    </div>
   </template>
   <div v-if="settingsOnly" class="ai-settings-only"><v-card :flat="settingsOnly"><u1-dialog-close v-if="!settingsOnly" @close="settingsOpen = false" /><v-card-title>{{ $u1t("Настройки GPT") }}</v-card-title><v-card-text>
     <v-alert v-if="settingsError" dense type="error">{{ settingsError }}</v-alert>
     <v-alert v-if="!secure" dense type="info">{{ $u1t("Для ввода API-ключа откройте доверенный HTTPS.") }}<v-btn text color="primary" :href="httpsUrl">{{ $u1t("Открыть HTTPS") }}</v-btn></v-alert>
-    <v-select v-model="edit.provider" outlined dense :label="$u1t('Способ подключения')" :items="[{text:$u1t('ChatGPT / Codex · вход по коду без API-ключа'),value:'codex'},{text:$u1t('Аккаунт ChatGPT · вход с помощником'),value:'chatgpt'},{text:$u1t('OpenAI API · ключ'),value:'api'}]" />
+    <v-select v-model="edit.provider" outlined dense :label="$u1t('Способ подключения')" :items="[{text:$u1t('ChatGPT / Codex · вход по коду без API-ключа'),value:'codex'},{text:$u1t('OpenAI API · ключ'),value:'api'}]" />
     <section v-if="edit.provider === 'codex'">
       <p>{{ $u1t("Вход по одноразовому коду на странице OpenAI. Можно войти в свой аккаунт через Google. Ничего скачивать на ПК не требуется. Используется доступ и лимиты Codex вашей подписки; доступны чтение и управление с отдельным подтверждением каждого действия.") }}</p>
       <v-alert v-if="codex.connected" type="success" dense>{{ $u1t("Аккаунт подключён. Сохраните способ подключения, загрузите модели и включите GPT.") }}</v-alert>
@@ -46,16 +51,6 @@
         <p>{{ $u1t("Отсканируйте QR или откройте ссылку, войдите и введите код. После подтверждения статус обновится автоматически. Если OpenAI требует разрешить вход по коду, включите его в настройках безопасности ChatGPT.") }}</p>
       </div>
       <v-alert v-if="codex.login?.error" type="error" dense>{{ codex.login.error }}</v-alert>
-    </section>
-    <section v-if="edit.provider === 'chatgpt'">
-      <p>{{ $u1t("Первый вход выполняется с Windows-ПК. Скачайте помощник, распакуйте ZIP и откройте Start.cmd. Входите только на странице OpenAI. Код подключения действует 10 минут. Пароль и токены в ZIP не записываются.") }}</p>
-      <v-btn outlined :disabled="!secure || saving" @click="pairAccount()">Continue with ChatGPT</v-btn>
-      <p v-if="loginNotice" role="status">{{ loginNotice }}</p>
-      <v-btn v-if="loginUrl" :href="loginUrl" download="U1-ChatGPT-Login.zip" outlined>{{ $u1t("Скачать помощник входа") }}</v-btn>
-      <v-select v-if="accounts.profiles.length" :value="accounts.active" :items="accounts.profiles" item-text="label" item-value="id" outlined dense :label="$u1t('Аккаунт ChatGPT')" @change="selectAccount" />
-      <v-btn v-for="p in accounts.profiles.filter(p => !p.connected)" :key="p.id" small outlined @click="pairAccount(p.id)">{{ $u1t("Повторить вход ·") }} {{ p.label }}</v-btn>
-      <p>{{ $u1t("Используется лимит вашего аккаунта ChatGPT. Максимум токенов ниже для этого способа подключения не применяется.") }}</p>
-      <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">{{ $u1t("Лимиты и отключение доступа в ChatGPT") }}</a>
     </section>
     <v-alert v-if="config.hasKey && edit.provider === 'api'" type="success" dense outlined>{{ $u1t("Ключ сохранён на принтере. Пустое поле ниже не означает удаление ключа. Для замены введите новый ключ и сохраните.") }}</v-alert>
     <p v-if="config.hasKey && !config.model" class="text-caption">{{ $u1t("Далее нажмите «Загрузить доступные модели», выберите модель, включите разрешение передачи данных и GPT, затем сохраните настройки.") }}</p>
@@ -95,7 +90,7 @@ interface Accounts { active: string | null; profiles: {id: string; label: string
 interface DeviceLogin { pending?: boolean; code?: string; url?: string; error?: string }
 interface CodexState { connected: boolean; login?: DeviceLogin }
 interface State { codex?: CodexState; accounts?: Accounts; settings: Config; busy: boolean; chats: { id: string; title: string }[]; usage: Record<string, number>; audit: { time: number; kind: string; tool?: string }[]; printer: {webhooks?: {state?: string}; print_stats?: {state?: string; filename?: string}}; actions?: {id: string; state: string; sameSession: boolean}[] }
-@Component({components:{QrcodeVue}})
+@Component({name:'U1AI',components:{QrcodeVue}})
 export default class U1AI extends Vue {
   translatedMessage (content: string) { return localizeU1AIMessage(content, u1t) }
   translatedAction (summary: string) { return localizeU1AIAction(summary, u1t) }
@@ -105,7 +100,18 @@ export default class U1AI extends Vue {
   async beginCodex () {
     if (this.busy) return
     this.busy=true; this.settingsError=''; this.busyLabel=u1t("Подготавливаю одноразовый код OpenAI…")
-    try { const r=await aiRequest<{job:string}>('codex/login',{}); const result=await this.wait(r.job); this.deviceLogin=result } catch(e) {this.settingsError=(e as Error).message} finally {this.busy=false}
+    try { const r=await aiRequest<{job:string}>('codex/login',{}); const result=await this.wait(r.job); this.deviceLogin=result
+      if (this.timer !== null) window.clearInterval(this.timer)
+      const end = Date.now()+600000
+      this.timer = window.setInterval(async () => {
+        if (!this.alive || this.loading) return
+        await this.load()
+        if (this.codex.connected || Date.now()>end) {
+          if (this.timer !== null) window.clearInterval(this.timer)
+          this.timer = null
+          this.deviceLogin = null
+        }
+      },4000) } catch(e) {this.settingsError=(e as Error).message} finally {this.busy=false}
   }
   accounts: Accounts = {active:null, profiles:[]}
   loginNotice = ''
@@ -124,6 +130,10 @@ export default class U1AI extends Vue {
   sendIcon = mdiSend
   config: Config = { provider: 'api', revision: '', enabled: false, consent: false, model: '', access: 'read', instructions: '', keepHistory: true, contextChars: 24000, maxOutputTokens: 2000 }
   edit = { ...this.config }
+  closeOptions (event: KeyboardEvent) {
+    if (this.showSettings) { event.stopPropagation(); this.showSettings=false }
+  }
+  showSettings = false
   settingsOpen = false
   settingsError = ''
   key = ''
@@ -171,7 +181,7 @@ export default class U1AI extends Vue {
   async save (close: boolean) {
     this.saving = true; this.settingsError = ''
     const { hasKey, ...edit } = this.edit
-    try { this.config = await aiRequest<Config>('settings', { ...edit, ...(this.key ? { apiKey: this.key.trim() } : {}), ...(this.clearKey ? { clearKey: true } : {}) }); this.edit = { ...this.config }; if (close) this.settingsOpen = false } catch (e) { this.settingsError = (e as Error).message } finally { this.key = ''; this.clearKey = false; this.saving = false }
+    try { this.config = await aiRequest<Config>('settings', { ...edit, ...(this.key ? { apiKey: this.key.trim() } : {}), ...(this.clearKey ? { clearKey: true } : {}) }); this.edit = { ...this.config }; this.$emit('saved'); if (close) { this.settingsOpen = false; this.modelNotice = '✓ ' + this.$u1t('Настройки GPT') } } catch (e) { this.settingsError = (e as Error).message } finally { this.key = ''; this.clearKey = false; this.saving = false }
   }
   async wait (job: string): Promise<NonNullable<Job['result']>> {
     const deadline = Date.now() + 900000
@@ -193,8 +203,11 @@ export default class U1AI extends Vue {
     } catch (e) { this.modelError = (e as Error).message; this.modelNotice = '' } finally { this.busy = false; this.modelsLoading = false }
   }
   async deleteChat () { if (!this.deleteTarget || this.busy) return; const id = this.deleteTarget.id; try { await aiRequest('chats/delete', { id, confirmed: true }); if (this.chat === id) this.newChat(); this.deleteTarget = null; await this.load() } catch (e) { this.error = (e as Error).message } }
+  scrollEnd () {
+    this.$nextTick(() => { const log = this.$el.querySelector('.ai-messages'); if (log) log.scrollTop=log.scrollHeight })
+  }
   newChat () { this.chat = uuid(); this.messages = []; this.decisions = {}; this.error = '' }
-  async selectChat (id: string) { if (this.busy) return; try { const h = await aiRequest<{messages: Message[]}>('chats/' + id); this.chat = id; this.messages = h.messages; await this.load() } catch (e) { this.error = (e as Error).message } }
+  async selectChat (id: string) { if (this.busy) return; try { const h = await aiRequest<{messages: Message[]}>('chats/' + id); this.chat = id; this.messages = h.messages; this.scrollEnd(); await this.load() } catch (e) { this.error = (e as Error).message } }
   async setConfirmation (value: boolean) { this.saving = true; this.error = ''; try { this.config = await aiRequest<Config>('settings', { revision: this.config.revision, requireConfirmation: value }); this.edit = { ...this.config } } catch (e) { this.error = (e as Error).message } finally { this.saving = false } }
   infoOpen = false
   composerKey (event: KeyboardEvent) { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); if (!this.busy && this.config.enabled && this.draft.trim()) this.send() } }
@@ -202,7 +215,8 @@ export default class U1AI extends Vue {
     if (this.busy || !this.draft.trim()) return
     const text = this.draft.trim(); this.draft = ''; this.busy = true; this.error = ''; this.busyLabel = u1t("GPT готовит ответ…")
     this.messages.push({ role: 'user', content: text })
-    try { const job = await aiRequest<{job: string}>('chat', { text, chat: this.chat }); const r = await this.wait(job.job); if (r.message) this.messages.push(r.message) } catch (e) { this.error = (e as Error).message } finally { this.busy = false; await this.load() }
+    this.scrollEnd()
+    try { const job = await aiRequest<{job: string}>('chat', { text, chat: this.chat }); const r = await this.wait(job.job); if (r.message) { this.messages.push(r.message); this.scrollEnd() } } catch (e) { this.error = (e as Error).message } finally { this.busy = false; await this.load() }
   }
   ask (p: Proposal) { this.selected = p; this.confirmed = false; this.confirmOpen = true }
   async reject (p: Proposal) { try { await aiRequest('actions/reject', { id: p.actionId }); this.$set(this.decisions, p.actionId, u1t("Отклонено")) } catch (e) { this.error = (e as Error).message } }
@@ -237,4 +251,20 @@ export default class U1AI extends Vue {
 <style scoped>
 .ai-chat-layout aside { flex-wrap:wrap }.ai-chat-layout aside > .v-btn,.ai-history summary { height:32px;min-height:32px;box-sizing:border-box;display:flex;align-items:center;margin:0 }.ai-confirm-toggle { margin:0 0 0 auto;padding:0 }.ai-confirm-toggle >>> label { font-size:12px;line-height:1.25 }
 @media(max-width:600px) { .ai-confirm-toggle { margin-left:0;flex-basis:100% } }
+</style>
+
+<style scoped>
+.ai-chat-card,.ai-chat-layout >>> .v-list,.ai-settings-only >>> .v-card { background:#102438!important; border:1px solid #45617c!important }
+.ai-chat-card { height:clamp(270px,49vh,540px);max-height:none }
+.ai-messages { max-height:none;padding:12px }
+.ai-chat-layout aside { position:relative; flex-wrap:wrap; min-width:0 }
+.ai-chat-layout aside .ai-history { position:static }
+.ai-chat-layout aside .ai-history .v-list { box-sizing:border-box!important; width:min(360px,100%); left:0; right:auto; top:calc(100% + 4px); overflow-x:hidden }
+.ai-history .v-list-item { min-width:0; padding:0 10px }
+.ai-history .v-list-item__title { white-space:normal; overflow-wrap:anywhere; line-height:1.35 }
+.ai-header { flex-wrap:wrap }
+.ai-header span { overflow-wrap:anywhere; color:var(--u1-user-accent) }
+.ai-settings-only >>> .v-btn { max-width:100%;height:auto;min-height:36px;white-space:normal }
+.ai-settings-only >>> .v-btn__content { flex:1 1 auto;white-space:normal;overflow-wrap:anywhere }
+@media(max-width:600px){ .ai-settings-only >>> .v-card__text {padding:8px} .ai-composer .v-btn span.ml-2 {display:none} }
 </style>

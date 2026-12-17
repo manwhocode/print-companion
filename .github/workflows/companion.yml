@@ -1,0 +1,58 @@
+name: Build Print Companion
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, bespok3d]
+  push:
+    branches: [main, bespok3d]
+    tags: ['plugin-*-v*', 'standalone-v*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify branch and tag
+        run: python3 tools/check_channel.py
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Bespok3d/b3-builder
+          ref: 6a3c75ed4c743dbb0277c2bdf3fcf2067534305f
+          path: .builder
+          persist-credentials: false
+      - name: Compile the pinned builder
+        working-directory: .builder
+        run: npm ci --ignore-scripts && npm run build
+      - name: Test channel selection and build UI
+        working-directory: frontend
+        run: |
+          npm ci
+          node node_modules/vitest/vitest.mjs run src/utils/u1UpdateClient.spec.ts
+          npm run build
+      - name: Build and verify both targets offline
+        run: |
+          export PC_BUILDER="$GITHUB_WORKSPACE/.builder/dist/cli/main.js"
+          python3 -B build.py --edition both --out out --pack
+          python3 -B tests/test_modular.py out
+          python3 -B tests/managed_direct.py out
+          python3 -B out/standalone/install.py verify
+          python3 tools/check_channel.py out
+      - name: Keep unsigned development artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: print-companion-dev
+          path: |
+            out/*.zip
+            out/packages/*.b3
+            out/bespok3d/print-companion-suite/manifest.json
+            out/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7

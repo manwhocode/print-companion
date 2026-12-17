@@ -42,7 +42,6 @@ const defaultRouteConfig: Partial<RouteConfig> = {
 }
 
 const routes: Array<RouteConfig> = [
-  {path: '/u1-ai', name: 'u1_ai', redirect: { name: 'u1_filaments', query: { gpt: '1' } }, ...defaultRouteConfig},
   {
     path: '/u1-filaments',
     name: 'u1_filaments',

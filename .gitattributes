@@ -1,7 +1,11 @@
 * text=auto eol=lf
+*.xz binary
+*.zip binary
+*.jpg binary
 *.png binary
 *.ico binary
 *.woff binary
 *.woff2 binary
 *.ttf binary
 *.wasm binary
+assets/files/licenses/** -whitespace

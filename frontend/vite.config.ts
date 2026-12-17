@@ -11,6 +11,9 @@ import version from './vite.config.inject-version'
 import securityPatches from './build/securityPatches'
 
 export default defineConfig({
+  build: { rollupOptions: { output: {
+    manualChunks(id) { if (id.endsWith('/temperatureTower.json')) return 'temperature-tower' }
+  } } },
   plugins: [
     securityPatches(),
     VitePWA({

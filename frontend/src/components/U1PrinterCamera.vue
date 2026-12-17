@@ -35,6 +35,7 @@
 
 <script lang="ts">
 import Vue from 'vue'
+import { mediaFetch } from '@/utils/b3Media'
 import { Component, Watch } from 'vue-property-decorator'
 import { mdiCamera, mdiLightbulbOnOutline, mdiRefresh } from '@mdi/js'
 import { u1t } from '@/plugins/i18n'
@@ -67,11 +68,11 @@ export default class U1PrinterCamera extends Vue {
   selectAll (enabled: boolean) { this.selected = enabled ? this.cameraState.photos.map(photo => photo.id) : [] }
   togglePhoto (id: string, enabled: boolean) { this.selected = enabled ? [...new Set([...this.selected, id])] : this.selected.filter(value => value !== id) }
   date (time: number) { return new Date(time * 1000).toLocaleString(this.$i18n.locale) }
-  photoUrl (id: string) { return '/webcam/?action=photo&id=' + encodeURIComponent(id) }
+  photoUrl (id: string) { return '/print-companion/camera/?action=photo&id=' + encodeURIComponent(id) }
 
   async loadState () {
     try {
-      const response = await fetch('/webcam/?action=state', { cache: 'no-store', credentials: 'same-origin' })
+      const response = await mediaFetch('/print-companion/camera/?action=state', { cache: 'no-store', credentials: 'same-origin' })
       if (!response.ok) throw new Error('Camera unavailable')
       this.cameraState = await response.json() as CameraState
       this.selected = this.selected.filter(id => this.cameraState.photos.some(photo => photo.id === id))
@@ -80,7 +81,7 @@ export default class U1PrinterCamera extends Vue {
   }
 
   async request (action: string, payload: object) {
-    const response = await fetch('/webcam/?action=' + encodeURIComponent(action), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-U1-Camera-Token': this.cameraState.token }, body: JSON.stringify(payload) })
+    const response = await mediaFetch('/print-companion/camera/?action=' + encodeURIComponent(action), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-U1-Camera-Token': this.cameraState.token }, body: JSON.stringify(payload) })
     if (!response.ok) throw new Error('Camera action failed')
     return response
   }
@@ -123,7 +124,7 @@ export default class U1PrinterCamera extends Vue {
     this.controller = controller
     const timeout = window.setTimeout(() => controller.abort(), 10000)
     try {
-      const response = await fetch('/webcam/?action=snapshot&t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin', signal: controller.signal })
+      const response = await mediaFetch('/print-companion/camera/?action=snapshot&t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin', signal: controller.signal })
       if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) throw new Error('Camera unavailable')
       const blob = await response.blob()
       if (!this.opened || this.tab !== 0 || controller.signal.aborted) return

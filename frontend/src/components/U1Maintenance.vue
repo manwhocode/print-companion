@@ -1,18 +1,25 @@
 <template>
 <div class="u1-maintenance mb-3">
-  <div class="maintenance-toolbar">
-    <v-btn small outlined @click="open()"><v-icon left small>{{ wrenchIcon }}</v-icon>{{ $u1t("Обслуживание U1") }}</v-btn>
-    <small v-if="state?.value">{{ $u1t("Общая наработка:") }} {{ hours(state.totalSeconds) }} {{ $u1t("ч") }}</small>
-  </div>
   <v-alert v-if="state?.serviceDue" dense type="warning" class="mt-2 mb-1">{{ state.value?.service ? $u1t("Пора выполнить обслуживание U1.") : $u1t("Дата обслуживания неизвестна. Подтвердите выполненные работы в разделе «Обслуживание U1».") }}</v-alert>
   <v-alert v-if="state?.bedDue" dense type="info" class="maintenance-calibration-due mt-2 mb-1"><div class="maintenance-bed-notice"><span>{{ state.value?.bed ? $u1t("Пора выполнить штатную калибровку стола.") : $u1t("Последняя калибровка стола не отмечена. Подтвердите её после выполнения.") }}</span><v-btn small outlined :disabled="saving || state.calibrationActive" @click="bedConfirmOpen = true">{{ $u1t("Выполнить калибровку") }}</v-btn></div></v-alert>
   <v-alert v-if="state?.bedCalibration?.message && (state.calibrationActive || ['failed', 'interrupted'].includes(state.bedCalibration.state))" dense :type="state.bedCalibration.state === 'failed' || state.bedCalibration.state === 'interrupted' ? 'warning' : 'info'" class="mt-2 mb-1">{{ state.bedCalibration.message }}</v-alert>
   <v-alert v-if="error || state?.message" dense type="warning" class="mt-2">{{ error || state?.message }}</v-alert>
-  <v-dialog v-model="opened" content-class="u1-maintenance-dialog u1-unified-dialog" max-width="760" scrollable>
+  <v-dialog v-model="opened" content-class="u1-maintenance-dialog u1-maintenance-hub u1-unified-dialog" max-width="760" scrollable>
     <v-card>
       <u1-dialog-close @close="opened = false" />
       <v-card-title>{{ $u1t("Обслуживание U1") }}<v-spacer /></v-card-title>
-      <v-card-text v-if="state?.value">
+      <div class="maintenance-switch">
+        <button type="button" :aria-pressed="!showCalibrations" @click="showSection('service')">
+          <v-icon small>{{ wrenchIcon }}</v-icon>{{ $u1t("Обслуживание") }}
+        </button>
+        <button type="button" :aria-pressed="showCalibrations" @click="showSection('calibrations')">
+          <v-icon small>{{ targetIcon }}</v-icon>{{ $u1t("Калибровки") }}
+        </button>
+      </div>
+      <v-card-text v-if="showCalibrations" key="calibrations" class="calibration-content">
+        <slot v-if="opened" name="calibrations" />
+      </v-card-text>
+      <v-card-text v-else-if="state?.value" key="service">
         <p>{{ $u1t("Активная печать без пауз:") }} <strong>{{ hours(state.totalSeconds) }} {{ $u1t("ч") }}</strong>{{ $u1t(". Завершённых печатей в доступной истории:") }} {{ state.completedPrints }}.</p>
         <p>{{ $u1t("Исходная наработка взята из штатной истории U1. Удалённые до установки записи могут не содержать деталей. Счётчики сохраняются при перезагрузке; нагрев и ожидание не добавляются по часам на компьютере.") }}</p>
         <v-btn outlined class="mb-3" :disabled="saving" @click="openPeriods">{{ $u1t("Периоды и уведомления") }}</v-btn>
@@ -91,7 +98,7 @@ import { u1t } from '@/plugins/i18n'
 
 
 import Vue from 'vue'
-import { mdiDeleteOutline, mdiWrenchOutline } from '@mdi/js'
+import { mdiDeleteOutline, mdiTarget, mdiWrenchOutline } from '@mdi/js'
 import { Component, Watch } from 'vue-property-decorator'
 import { u1DataRequest } from '@/utils/u1DataClient'
 interface Period { enabled: boolean; hours: number | null; days: number | null; months: number | null; prints: number | null }
@@ -129,7 +136,18 @@ export default class U1Maintenance extends Vue {
   async deleteHistory () { if (this.deleteId && await this.change({ action: 'delete_history', id: this.deleteId, confirmed: true })) { this.deleteOpen = false; this.deleteId = '' } }
   opened = false
   wrenchIcon = mdiWrenchOutline
-  open () { this.opened = true; void this.load() }
+  targetIcon = mdiTarget
+  showCalibrations = false
+  showSection (section: 'service' | 'calibrations') {
+    this.showCalibrations = section === 'calibrations'
+    if (!this.showCalibrations) this.$emit('reset-calibrations')
+  }
+  open (section: 'service' | 'calibrations' = 'service') {
+    this.$emit('reset-calibrations')
+    this.showCalibrations = section === 'calibrations'
+    this.opened = true
+    void this.load()
+  }
 
   @Watch('state')
   reportRuntime () { this.$emit('runtime', this.state?.value ? this.state.totalSeconds : null) }
@@ -183,7 +201,36 @@ export default class U1Maintenance extends Vue {
 .u1-maintenance-dialog .v-card__title { overflow-wrap: anywhere; word-break: normal }
 .u1-maintenance-dialog input { font-size: 16px !important }
 .maintenance-actions { padding-left: 64px !important; flex-wrap: wrap; gap: 8px }
-.maintenance-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+.u1-maintenance-hub .maintenance-switch {
+  display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); flex: none; gap: 6px; padding: 12px 16px;
+}
+.maintenance-switch button {
+  display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 5px;
+  min-height: 42px; border: 1px solid var(--u1-dialog-border); border-radius: 9px;
+  color: var(--u1-dialog-ink); background: #102237; font-size: 14px; font-weight: 600;
+  line-height: 1.25; overflow-wrap: anywhere;
+}
+.maintenance-switch button[aria-pressed="true"], .maintenance-switch button:hover {
+  border-color: var(--u1-dialog-accent); color: var(--u1-dialog-accent);
+  background: color-mix(in srgb, var(--u1-dialog-accent) 9%, #102237);
+}
+.maintenance-switch button:focus-visible { outline: 2px solid var(--u1-dialog-accent); outline-offset: 2px }
+.maintenance-switch button .v-icon { color: inherit }
+.u1-maintenance-hub > .v-card > .calibration-content { padding: 2px 16px 16px }
+.u1-maintenance-hub .machine-calibrations > .v-expansion-panel {
+  background: #14283d; border: 1px solid var(--u1-dialog-border); border-radius: 9px; margin-bottom: 6px;
+}
+.u1-maintenance-hub .machine-calibrations > .v-expansion-panel--active { border-color: var(--u1-dialog-accent) }
+.machine-calibrations > .v-expansion-panel > .v-expansion-panel-header {
+  min-height: 48px; font-weight: 600; line-height: 1.35; padding: 12px 14px;
+}
+.machine-calibrations > .v-expansion-panel > .v-expansion-panel-header--active { color: var(--u1-dialog-accent) }
+.machine-calibrations > .v-expansion-panel > .v-expansion-panel-content > .v-expansion-panel-content__wrap { padding: 0 6px 6px }
+@media (max-width: 500px) {
+  .u1-maintenance-hub .maintenance-switch { padding: 10px 8px }
+  .maintenance-switch button { font-size: 12px }
+  .u1-maintenance-hub > .v-card > .calibration-content { padding: 0 8px 10px }
+}
 .maintenance-bed-notice { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
 .maintenance-bed-notice span { flex: 1 1 280px }
 </style>

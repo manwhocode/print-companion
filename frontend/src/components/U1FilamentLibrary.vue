@@ -8,13 +8,16 @@
   <v-card-text>
   <p>{{ $u1t("Библиотека хранится на принтере. Выбор только заполняет форму головки.") }}</p>
   <v-alert v-if="message" :type="failed ? 'error' : 'success'">{{ message }}</v-alert>
-  <div v-if="!fullSpectrumOnly" class="library-dialog-actions">
+  <div class="library-dialog-actions">
     <v-btn outlined :disabled="busy" @click="load">{{ $u1t("Обновить библиотеку") }}</v-btn>
     <v-btn outlined :disabled="busy" @click="editNew">{{ $u1t("Добавить цвет") }}</v-btn>
     <v-btn outlined @click="$emit('read-tag')">{{ $u1t("Считать NFC-метку") }}</v-btn>
     <v-btn color="primary" @click="openCatalog">{{ $u1t("Каталог Snapmaker") }}</v-btn>
   </div>
-  <v-text-field v-model="search" :label="$u1t('Поиск по производителю, названию, материалу или HEX')" />
+  <div class="library-filter-row my-3">
+    <v-text-field v-model="search" :label="$u1t('Поиск по производителю, названию, материалу или HEX')" outlined dense clearable hide-details />
+    <v-btn small :outlined="!fullSpectrumOnly" :color="fullSpectrumOnly ? 'primary' : undefined" :aria-pressed="fullSpectrumOnly" @click="fullSpectrumOnly = !fullSpectrumOnly">Full Spectrum</v-btn>
+  </div>
   <p v-if="!visible.length">{{ emptyMessage }}</p>
   <v-expansion-panels :value="expandGroups ? groups.map((_, i) => i) : undefined" multiple>
   <v-expansion-panel v-for="group in groups" :key="group.name">
@@ -27,7 +30,7 @@
     <v-col v-for="entry in material.entries" :key="entry.id" cols="12" sm="6" lg="4">
       <v-card outlined class="pa-3">
         <h3><span class="swatch" :style="{ background: swatch(entry.hex, entry.secondaryHex) }" />{{ entry.name }}</h3>
-        <p>{{ entry.material }} · {{ entry.hex }}{{ entry.secondaryHex ? ' / ' + entry.secondaryHex : '' }}{{ entry.fullSpectrum ? ' · Full Spectrum' : '' }}</p>
+        <div v-if="ironingText(entry,true)" class="pc-ironing-value">{{ $u1t("Глажка верхней поверхности") }} · {{ ironingText(entry,true) }}</div><p>{{ entry.material }} · {{ entry.hex }}{{ entry.secondaryHex ? ' / ' + entry.secondaryHex : '' }}{{ entry.fullSpectrum ? ' · Full Spectrum' : '' }}</p>
         <v-btn v-if="target !== null" small color="primary" class="ma-1" :disabled="busy" @click="choose(entry)">{{ $u1t("В головку") }} {{ target + 1 }}</v-btn>
         <p v-if="entry.nozzleTemperature != null || entry.bedTemperature != null">{{ $u1t("Сопло:") }} {{ entry.nozzleTemperature == null ? $u1t("из слайсера") : entry.nozzleTemperature + ' °C' }} {{ $u1t("· Стол:") }} {{ entry.bedTemperature == null ? $u1t("из слайсера") : entry.bedTemperature + ' °C' }}</p>
         <v-btn small class="ma-1" :disabled="busy" @click="draft = {...entry}">{{ $u1t("Изменить") }}</v-btn>
@@ -131,6 +134,7 @@
 </div>
 </template>
 <script lang="ts">
+import { ironingText, refreshIroning } from "@/utils/ironingResults"
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
@@ -172,14 +176,14 @@ export default class U1FilamentLibrary extends Vue {
     if (this.target === null) return u1t("Библиотека цветов")
     return this.fullSpectrumOnly ? u1t("Full Spectrum · Головка {p0}", { p0: this.target + 1 }) : u1t("Цвет для головки {p0}", { p0: this.target + 1 })
   }
-  get expandGroups () { return this.fullSpectrumOnly || !!this.search.trim() }
+  get expandGroups () { return this.fullSpectrumOnly || !!this.search?.trim() }
   get emptyMessage () {
     if (!this.ready) return u1t("Загрузка библиотеки…")
-    if (this.search.trim()) return u1t("Цвета не найдены.")
+    if (this.search?.trim()) return u1t("Цвета не найдены.")
     return this.fullSpectrumOnly ? u1t("Отметьте нужные цвета галочкой «Цвет из Full Spectrum» в «Моих цветах».") : u1t("Нет сохранённых цветов")
   }
   get visible () {
-    const search = this.search.trim().toLowerCase()
+    const search = (this.search || '').trim().toLowerCase()
     return this.entries.filter(entry => (!this.fullSpectrumOnly || entry.fullSpectrum === true) &&
       u1t("{p0} {p1} {p2} {p3}", { p0: entry.manufacturer || u1t("Без производителя"), p1: entry.name, p2: entry.material, p3: entry.hex }).toLowerCase().includes(search))
   }
@@ -259,7 +263,9 @@ export default class U1FilamentLibrary extends Vue {
       throw e
     }
   }
+  ironingText = ironingText
   async load () {
+    void refreshIroning()
     this.busy = true
     try { const v = await this.read(); this.entries = v.entries; this.trash = v.trash; this.revision = v.revision; this.ready = true; this.$emit('entries', this.entries) }
     catch (e) { this.failed = true; this.message = String(e) }
@@ -344,4 +350,7 @@ export default class U1FilamentLibrary extends Vue {
 .color-draft-actions .v-btn { min-height: 42px; text-transform: none; letter-spacing: normal }
 .library-dialog-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 6px; margin-bottom: 8px }
 .library-dialog-actions .v-btn { min-height: 40px; padding-inline: 5px; text-transform: none; letter-spacing: normal }
+.library-filter-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.library-filter-row >>> .v-text-field { flex:1 1 200px; min-width:0 }
+.library-filter-row > .v-btn { text-transform:none; letter-spacing:normal }
 </style>

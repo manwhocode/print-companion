@@ -1,0 +1,134 @@
+"""Per-spool volumetric results. Saving a limit never starts or changes a print."""
+import math
+import re
+import time
+import uuid
+
+NS='b3_print_companion'
+KEY='u1_flow_limits_v1'
+RATED={'standard':32,'high_flow':55}
+TEST=re.compile(r'(?:.*/)?PC-SpeedTestStructure(-HF)?-(PLA|PETG|ASA|ABS)-H([1-4])-(\d{1,2})-(\d{1,2})-(0\.5|1)-[a-f0-9]{12}\.gcode')
+TEMPS={'standard':dict(PLA=220,PETG=255,ABS=270,ASA=260),
+       'high_flow':dict(PLA=220,PETG=245,ABS=280,ASA=280)}
+
+def identity(s):
+    return {k:s.get(k,'') for k in ('id','name','manufacturer','material','hex','colorId')}
+
+def valid(value,low,high):
+    return type(value) in (float,int) and math.isfinite(value) and low<=value<=high
+
+def calculate(records, spool, payload):
+    job=next((r for r in records if r['id']==payload['test']),None)
+    if not job or job['state']!='applied' or len(job['rows'])!=1 or job['status'] not in ('completed','cancelled'):
+        raise ValueError('Check the test record')
+    row=job['rows'][0]
+    m=TEST.fullmatch(job['filename'])
+    if not m or row.get('spoolId')!=spool['id'] or row.get('head')!=int(m[3])-1 or m[2]!=spool['material'] or row.get('colorId')!=spool.get('colorId'):
+        raise ValueError('Spool does not match test')
+    mode='high_flow' if m[1] else 'standard'
+    height,margin=payload['height'],payload['margin']
+    start,end,step=int(m[4]),int(m[5]),float(m[6])
+    if not valid(height,.1,(end-start)/step) or type(margin) is not int or margin not in (10,15,20):
+        raise ValueError('Invalid defect height or margin')
+    limit=math.floor((start+height*step)*(100-margin)/10+1e-8)/10
+    return dict(mode=mode,temp=TEMPS[mode][m[2]],limit=limit,test=job['id'],height=height,margin=margin)
+
+def handle(store,operation,payload):
+    inv=store.get(NS,'u1_spool_inventory_v1')
+    now=store.get(NS,KEY,{'revision':'','items':[]})
+    spools={s['id']:identity(s) for s in inv['spools']}
+    heads=[spools.get(i) for i in inv['heads']]
+    items=[v for v in now['items'] if spools.get(v['id'])==identity(v)]
+    if operation=='flow_state':
+        return dict(heads=heads,items=items,revision=now['revision'],inventory=inv['revision'])
+    if operation=='flow_save':
+        if payload['previous']!=now['revision'] or payload['inventory']!=inv['revision']:
+            raise ValueError('Refresh and select the spool again')
+        spool=spools[payload['id']]
+        if payload.get('test'):
+            result=calculate(store.get(NS,'u1_spool_usage_v1')['records'],spool,payload)
+        else:
+            result={k:payload[k] for k in ('mode','temp','limit')}
+        mode=result['mode']
+        if mode not in RATED or type(result['temp']) is not int or not 150<=result['temp']<=300 or not valid(result['limit'],1,RATED[mode]):
+            raise ValueError('Invalid temperature or flow limit')
+        saved=dict(spool,**result,time=int(time.time()))
+        rest=[v for v in now['items'] if (v['id'],v['mode'])!=(spool['id'],mode)]
+        store.put(NS,KEY,dict(revision=uuid.uuid4().hex,items=[saved]+rest))
+        return saved
+    if operation!='flow_boost' or not re.fullmatch('[a-f0-9]{24}',payload['job']):
+        raise ValueError('Invalid job')
+    job=payload['job']
+    if payload.get('enabled') is False:
+        script='PC_ADJUST_PRINT_SPEED MODE=normal JOB='+job
+        speed=store.api('/printer/objects/query?u1_filament_profiles=split_speed')['status']['u1_filament_profiles']['split_speed']
+        fields=dict(mode='normal',job=job)
+    else:
+        head=payload['head']
+        if payload.get('enabled') is not True or type(head) is not int or head not in range(4) or not heads[head]:
+            raise ValueError('Select an assigned head')
+        if payload['revision']!=now['revision'] or heads[head]['id']!=payload['id'] or inv['revision']!=payload['inventory']:
+            raise ValueError('Refresh and confirm the current spool')
+        usage=store.get(NS,'u1_spool_usage_v1')
+        tracked=usage.get('tracked') or {}
+        if tracked.get('changed') or not any(r['head']==head and r.get('spoolId')==payload['id'] for r in tracked.get('rows',[])):
+            raise ValueError('No matching spool for this print')
+        if payload.get('once') is True:
+            # One job only. Keep the saved spool profile and test history untouched.
+            profile=dict(heads[head],mode=payload['mode'],temp=payload['temp'],limit=payload['confirmedLimit'])
+        else:
+            profile=next(v for v in items if v['id']==payload['id'] and v['mode']==payload['mode'])
+        mode=profile['mode']
+        rate,temp=profile['limit'],profile['temp']
+        if mode not in RATED or not valid(rate,1,RATED[mode]) or type(temp) is not int or not 150<=temp<=300:
+            raise ValueError('Invalid saved limit')
+        # A cached pre-override dialog must not authorize more than its displayed cap.
+        if payload.get('confirmedLimit')!=rate:
+            raise ValueError('Refresh and confirm the spool limit')
+        name='extruder'+(str(head) if head else '')
+        live=store.api('/printer/objects/query?print_stats&configfile=settings&print_task_config&u1_filament_profiles=split_speed&'+name+'=target,temperature,nozzle_volume_type,nozzle_diameter')['status']
+        speed=live['u1_filament_profiles']['split_speed']
+        task=live['print_task_config']
+        if payload.get('once') is True and (live[name].get('nozzle_volume_type')!=mode or live[name].get('nozzle_diameter')!=.4):
+            raise ValueError('Verify the physical nozzle for this print')
+        arming=bool(speed.get('beforeSecond') and speed.get('boostJob')==job)
+        previous=speed.get('boost')
+        file_mode=(speed.get('boostTypes') or {}).get(str(head),speed.get('boostType'))
+        if (previous and (speed.get('boostJob') or speed.get('job'))==job
+                and file_mode==mode and previous.get('head')==head
+                and previous.get('temp')==temp and live['print_stats']['state']=='printing'
+                and live['print_stats']['filename']==tracked.get('filename')
+                and math.isclose(previous['limit'], rate, abs_tol=.001)):
+            return {'ok':True}
+        if ((not arming and (speed.get('job')!=job or not speed.get('printAvailable'))) or
+            file_mode!=mode or speed.get('boost') or
+            live['print_stats']['state']!='printing' or live['print_stats']['filename']!=tracked.get('filename') or
+            not task['filament_exist'][head] or task['filament_type'][head]!=profile['material'] or
+            task['filament_color_rgba'][head][:6].upper()!=profile['hex'].lstrip('#').upper() or
+            live['configfile']['settings'][name]['nozzle_diameter']!=.4 or
+            (not arming and (live[name]['target']!=temp or abs(live[name]['temperature']-temp)>5))):
+            raise ValueError('Check active print, spool, nozzle and temperature')
+        script='PC_ADJUST_PRINT_SPEED MODE=%s JOB=%s HEAD=%d LIMIT=%.6f TEMP=%d' % ('arm' if arming else 'boost',job,head,rate,temp)
+        fields=dict(mode='arm' if arming else 'boost',job=job,head=head,limit=rate,temp=temp)
+    try:
+        if speed.get('directControls') is True:
+            response=store.api('/printer/control/print_companion',fields)
+            if response.get('state')!='success':
+                raise ValueError('Printer busy or boost no longer available')
+        else:
+            store.api('/printer/gcode/script',{'script':script})
+    except TimeoutError:
+        # A long startup macro can retain Klipper's command lock after the HTTP timeout.
+        # Let the UI observe the original request. Never resend it automatically.
+        return {'ok':False,'waiting':True}
+    # Moonraker can return HTTP 200 for a command Klipper did not recognise.
+    verified=store.api('/printer/objects/query?u1_filament_profiles=split_speed')['status']['u1_filament_profiles']['split_speed']
+    applied=verified.get('boost')
+    if payload['enabled']:
+        if (not applied or applied.get('head')!=head or applied.get('temp')!=temp or
+                not math.isclose(applied.get('limit',0),rate,abs_tol=.001) or
+                (verified.get('boostJob') or verified.get('job'))!=job):
+            raise ValueError('Boost was not confirmed by Klipper')
+    elif applied:
+        raise ValueError('Boost is still active')
+    return {'ok':True}

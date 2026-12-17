@@ -2,7 +2,7 @@
 <div>
   <v-btn @click="open('spools')"><v-icon>$filamentSpool</v-icon>{{ $u1t("Мои катушки ·") }} {{ inventory.spools.length }}</v-btn>
   <v-btn @click="open('cores')"><v-icon>{{ coreIcon }}</v-icon>{{ $u1t("Пустые катушки ·") }} {{ inventory.cores.length }}</v-btn>
-  <v-dialog content-class="u1-dialog u1-unified-dialog" v-model="opened" max-width="760" scrollable>
+  <v-dialog content-class="u1-dialog u1-unified-dialog" v-model="opened" :max-width="section === 'spools' ? 900 : 760" scrollable>
     <v-card>
       <u1-dialog-close @close="opened = false" />
       <v-card-title>{{ title }}</v-card-title>
@@ -13,39 +13,26 @@
           <v-btn class="ma-1" :disabled="!ready || busy || !colors.length" @click="newSpool">{{ $u1t("Добавить мою катушку") }}</v-btn>
           <p v-if="!colors.length">{{ $u1t("Добавьте основу в «Мои цвета», чтобы создать свою катушку.") }}</p>
           <p v-if="ready && !inventory.spools.length">{{ $u1t("Здесь будут ваши физические катушки и остаток пластика на каждой.") }}</p>
-          <v-text-field v-model="spoolSearch" :label="$u1t('Найти катушку')" :placeholder="$u1t('Введите название катушки')" outlined dense clearable hide-details class="my-3" />
-          <template v-if="spoolSearch && spoolSearch.trim()">
-            <p v-if="!matchingSpools.length">{{ $u1t("Катушки не найдены. Попробуйте другое название.") }}</p>
-            <v-card v-for="spool in matchingSpools" :key="spool.id" outlined class="pa-3 my-2">
-              <strong><span class="spool-swatch" :style="{ backgroundColor: spool.hex }" />{{ spool.name }}</strong>
-              <div>{{ spool.manufacturer }} {{ spool.material }} · {{ spool.hex }} · {{ remaining(spool) }} {{ $u1t("г филамента") }}</div>
-              <div>{{ spool.coreName }} {{ $u1t("· тара") }} {{ spool.tare }} {{ $u1t("г · общий вес") }} {{ weight(remaining(spool) + spool.tare) }} {{ $u1t("г") }}</div>
-              <div>{{ spoolCalibration(spool) }}</div>
-                        <div>{{ spoolTemperatures(spool) }}</div>
-              <div v-if="spool.pricePerGram != null">{{ formatUnitPrice(spool.pricePerGram) }} {{ $u1t("за грамм") }}</div>
-              <v-btn v-if="target !== null" small class="ma-1" color="primary" :disabled="busy" @click="choose(spool)">{{ $u1t("В головку") }} {{ target + 1 }}</v-btn>
-              <v-btn v-else small outlined class="ma-1" color="primary" :disabled="busy" @click="assignment = spool">{{ $u1t("Добавить в головку") }}</v-btn>
-              <v-btn small class="ma-1" :disabled="busy" @click="editSpool(spool)">{{ $u1t("Изменить") }}</v-btn>
-              <v-btn small outlined class="ma-1" :disabled="busy" @click="$emit('error-history', {id: spool.id, name: spool.name})">{{ $u1t("История ошибок") }}</v-btn>
-                        <v-btn small class="ma-1" :disabled="busy" @click="$emit('calibration', spool.id)">{{ $u1t("Калибровка") }}</v-btn>
-              <v-btn small class="ma-1" :disabled="busy" @click="writeTag(spool)">{{ $u1t("Записать NFC-метку") }}</v-btn>
-              <v-btn icon small class="ma-1" :title="$u1t('QR-этикетка катушки')" :aria-label="$u1t('QR-этикетка катушки')" :disabled="busy" @click="openSpoolQr(spool)"><v-icon small>{{ qrIcon }}</v-icon></v-btn>
-              <v-btn small text color="error" class="ma-1" :disabled="busy" @click="removeSpool(spool, false)">{{ $u1t("Удалить") }}</v-btn>
-            </v-card>
-          </template>
-          <v-expansion-panels v-else multiple>
+          <div class="spool-filter-row my-3">
+            <v-text-field v-model="spoolSearch" :label="$u1t('Найти катушку')" outlined dense clearable hide-details />
+            <v-btn small :outlined="!fullSpectrumOnly" :color="fullSpectrumOnly ? 'primary' : undefined" :aria-pressed="fullSpectrumOnly" @click="fullSpectrumOnly = !fullSpectrumOnly">Full Spectrum</v-btn>
+          </div>
+          <p v-if="ready && !matchingSpools.length && expandSpoolGroups">{{ $u1t("Катушки не найдены.") }}</p>
+          <v-expansion-panels :value="expandSpoolGroups ? spoolGroups.map((_, i) => i) : undefined" multiple>
             <v-expansion-panel v-for="group in spoolGroups" :key="group.name">
               <v-expansion-panel-header>📁 {{ group.name }} ({{ group.count }})</v-expansion-panel-header>
               <v-expansion-panel-content>
-                <v-expansion-panels multiple>
+                <v-expansion-panels :value="expandSpoolGroups ? group.materials.map((_, i) => i) : undefined" multiple>
                   <v-expansion-panel v-for="material in group.materials" :key="material.name">
                     <v-expansion-panel-header>{{ material.name }} ({{ material.entries.length }})</v-expansion-panel-header>
                     <v-expansion-panel-content>
-                      <v-card v-for="spool in material.entries" :key="spool.id" outlined class="pa-3 my-2">
-                        <strong><span class="spool-swatch" :style="{ backgroundColor: spool.hex }" />{{ spool.name }}</strong>
+                      <v-row>
+                      <v-col v-for="spool in material.entries" :key="spool.id" cols="12" sm="6" lg="4">
+                      <v-card outlined class="pa-3 spool-choice-card">
+                        <h3><span class="spool-swatch" :style="{ backgroundColor: spool.hex }" />{{ spool.name }}</h3>
                         <div>{{ spool.manufacturer }} {{ spool.material }} · {{ spool.hex }} · {{ remaining(spool) }} {{ $u1t("г филамента") }}</div>
                         <div>{{ spool.coreName }} {{ $u1t("· тара") }} {{ spool.tare }} {{ $u1t("г · общий вес") }} {{ weight(remaining(spool) + spool.tare) }} {{ $u1t("г") }}</div>
-                        <div>{{ spoolCalibration(spool) }}</div>
+                        <div v-if="ironingText(spool)" class="pc-ironing-value">{{ $u1t("Глажка верхней поверхности") }} · {{ ironingText(spool) }}</div><div>{{ spoolCalibration(spool) }}</div>
                         <div>{{ spoolTemperatures(spool) }}</div>
                         <div v-if="spool.pricePerGram != null">{{ formatUnitPrice(spool.pricePerGram) }} {{ $u1t("за грамм") }}</div>
                         <v-btn v-if="target !== null" small class="ma-1" color="primary" :disabled="busy" @click="choose(spool)">{{ $u1t("В головку") }} {{ target + 1 }}</v-btn>
@@ -59,6 +46,8 @@
                         </v-btn>
                         <v-btn small text color="error" class="ma-1" :disabled="busy" @click="removeSpool(spool, false)">{{ $u1t("Удалить") }}</v-btn>
                       </v-card>
+                      </v-col>
+                      </v-row>
                     </v-expansion-panel-content>
                   </v-expansion-panel>
                 </v-expansion-panels>
@@ -183,6 +172,7 @@
 </template>
 
 <script lang="ts">
+import { ironingText, refreshIroning } from "@/utils/ironingResults"
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
@@ -202,7 +192,7 @@ import clipboardCopy from '@/util/clipboard-copy'
 import { readU1Item, u1DataRequest } from '@/utils/u1DataClient'
 import { calibrationSummary } from '@/utils/u1Calibration'
 
-interface Color extends FilamentPreset { id: string; name: string; nozzleTemperature?: number; bedTemperature?: number }
+interface Color extends FilamentPreset { id: string; name: string; nozzleTemperature?: number; bedTemperature?: number; fullSpectrum?: boolean }
 interface Core { id: string; name: string; kind: string; grams: number }
 export interface Spool extends Color { colorId: string; coreId: string; coreName: string; grams: number; tare: number; accountedGrams?: number; pricePerGram?: number; inheritPurchasePrice?: boolean }
 export function remainingGrams (spool: Spool, totals: Record<string, number>) {
@@ -236,6 +226,7 @@ export default class U1SpoolInventory extends Vue {
   target: number | null = null
   assignment: Spool | null = null
   spoolSearch = ''
+  fullSpectrumOnly = false
   error = ''
   draftError = ''
   coreError = ''
@@ -260,11 +251,14 @@ export default class U1SpoolInventory extends Vue {
     return this.target === null ? u1t("Мои катушки") : u1t("Катушка для головки {p0}", { p0: this.target + 1 })
   }
 
-  get spoolGroups () { return groupFilaments(this.inventory.spools) }
+  get expandSpoolGroups () { return this.fullSpectrumOnly || !!this.spoolSearch?.trim() }
+  get spoolGroups () { return groupFilaments(this.matchingSpools) }
 
   get matchingSpools () {
     const words = (this.spoolSearch || '').trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
+    const spectrumColors = new Set(this.colors.filter(color => color.fullSpectrum).map(color => color.id))
     return this.inventory.spools.filter(spool => {
+      if (this.fullSpectrumOnly && !spectrumColors.has(spool.colorId) && !spool.fullSpectrum && !/\bfull\s+spectrum\b/i.test(spool.name)) return false
       const text = [spool.name, spool.manufacturer, spool.material, spool.hex, spool.id, spool.coreName].filter(Boolean).join(' ').toLocaleLowerCase()
       return words.every(word => text.includes(word))
     })
@@ -343,7 +337,9 @@ export default class U1SpoolInventory extends Vue {
     }
   }
 
+  ironingText = ironingText
   async load () {
+    void refreshIroning()
     if (this.busy) return
     this.busy = true
     this.error = ''
@@ -365,9 +361,10 @@ export default class U1SpoolInventory extends Vue {
     this.ready = true
   }
 
-  open (section: 'spools' | 'cores', slot: number | null = null) {
+  open (section: 'spools' | 'cores', slot: number | null = null, fullSpectrumOnly = false) {
     this.assignment = null
-    if (slot !== null && slot !== this.target) this.spoolSearch = ''
+    if (fullSpectrumOnly || slot !== this.target) this.spoolSearch = ''
+    this.fullSpectrumOnly = fullSpectrumOnly
     this.section = section
     this.target = slot
     this.opened = true
@@ -576,7 +573,8 @@ export default class U1SpoolInventory extends Vue {
   }
 
   choose (spool: Spool, slot: number | null = this.target) {
-    if (slot === null || this.busy || !this.headOptions.some(head => head.slot === slot && !head.disabled)) return
+    // The parent checks the current printer state before offering to write.
+    if (slot === null || this.busy) return
     this.assignment = null
     this.opened = false
     this.$emit('choose', { slot, preset: { ...spool, spoolId: spool.id } })
@@ -617,5 +615,10 @@ export default class U1SpoolInventory extends Vue {
 
 <style scoped>
 .spool-swatch { display: inline-block; width: 1em; height: 1em; margin-right: .5em; border-radius: 50%; border: 1px solid #999; vertical-align: middle }
+.spool-choice-card { height:100%; overflow-wrap:anywhere }
+.spool-choice-card .spool-swatch { width:26px; height:26px; margin-right:8px }
+.spool-filter-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.spool-filter-row >>> .v-text-field { flex:1 1 200px; min-width:0 }
+.spool-filter-row > .v-btn { text-transform:none; letter-spacing:normal }
 .spool-qr-image { display: block; max-width: 100%; width: 280px; height: auto; margin: 0 auto }
 </style>

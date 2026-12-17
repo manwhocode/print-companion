@@ -21,13 +21,24 @@
           <v-btn icon class="player-secondary" :disabled="busy || (!printing && !paused)" :aria-label="$u1t('Открыть таймер паузы')" :title="$u1t('Пауза с таймером')" @click="$emit('timer')"><v-icon>$clock</v-icon></v-btn>
         </div>
       </div>
-      <div class="player-progress">
+      <flow-race v-if="raceStyle==='true'||raceStyle==='winter'" :winter="raceStyle==='winter'" :state="raceState" :gain="splitSpeed?.gain || 0"/>
+      <div v-if="phone || (raceStyle!=='winter' && raceStyle!=='true')" class="player-progress">
         <v-progress-linear :value="percent" height="8" rounded :color="paused ? '#ffb864' : accentColor" background-color="#7590ac" :background-opacity="0.28" :aria-label="$u1t('Прогресс печати')" />
-        <strong>{{ percent }}%</strong>
+        <strong>{{ percent.toLocaleString($i18n.locale) }}%</strong>
       </div>
       <div class="player-telemetry">
-        <div><v-icon small>{{ icons.nozzle }}</v-icon><strong>{{ nozzleTemperature }}</strong><small>{{ $u1t('Температура сопла, °C') }}</small></div>
-        <div><v-icon small>{{ icons.bed }}</v-icon><strong>{{ bedTemperature }}</strong><small>{{ $u1t('Температура стола, °C') }}</small></div>
+        <div v-for="zone in heatZones" :key="zone" class="pc-heat">
+          <v-icon small>{{ icons[zone] }}</v-icon>
+          <strong>{{ zone==='bed'?bedTemperature:nozzleTemperature }}</strong>
+          <small>{{ heatName(zone) }}</small>
+          <div class="heat-steps">
+            <button type="button" :aria-label="heatName(zone)+' −1 °C'" :disabled="!canHeat(zone,-1)" @click="setHeat(zone,'down')"><v-icon small>{{ icons.down }}</v-icon></button>
+            <b>{{ splitSpeed?.heat?.[zone]?.target ?? '—' }}°</b>
+            <button type="button" :aria-label="heatName(zone)+' +1 °C'" :disabled="!canHeat(zone,1)" @click="setHeat(zone,'up')"><v-icon small>{{ icons.up }}</v-icon></button>
+          </div>
+          <label :title="heatCopy.hint"><input type="checkbox" :checked="!!splitSpeed?.heat?.[zone]?.locked"
+            :disabled="!canHeat(zone,0)" @change="setHeat(zone,splitSpeed?.heat?.[zone]?.locked?'unlock':'lock',$event)"/>{{ heatCopy.lock }}</label>
+        </div>
         <div><v-icon small>{{ icons.layers }}</v-icon><strong>{{ layer }}</strong><small>{{ $t('app.general.label.layer') }}</small></div>
         <div><v-icon small>{{ icons.clock }}</v-icon><strong>{{ remaining }}</strong><small>{{ $u1t('Осталось') }}</small></div>
         <div class="player-speed">
@@ -35,7 +46,7 @@
             <v-icon small>{{ icons.speed }}</v-icon><strong>{{ liveSpeed }}</strong>
           </div>
           <v-btn small outlined class="speed-mode" :aria-pressed="speedMode === 'travel'" @click="toggleSpeedMode">
-            {{ speedModeLabel }}
+            {{ speedModeLabel }}<template v-if="stockMode"> · {{ speedMode === 'travel' ? 'M221' : 'M220' }}</template>
           </v-btn>
           <div class="speed-adjustment" role="group" :aria-label="speedModeLabel">
             <v-btn icon class="speed-step" :disabled="!canChangeSpeed(-1)" :title="$u1t('Уменьшить скорость на 10 п. п.')" :aria-label="$u1t('Уменьшить скорость на 10 п. п.')" @click="changeSpeed(-1)"><v-icon small>{{ icons.down }}</v-icon></v-btn>
@@ -46,6 +57,7 @@
       </div>
     </div>
   </div>
+  <boost-panel :state="state" :speed="splitSpeed" @refresh="load"/>
   <u1-magnet-pause><slot /></u1-magnet-pause>
   <v-alert v-if="connectionError || error" dense type="error" class="mt-3 mb-0">{{ connectionError || error }}</v-alert>
   <p v-if="notice" class="player-notice mb-0 mt-2" role="status">{{ notice }}</p>
@@ -57,14 +69,22 @@
       <v-card-title>{{ $u1t("Запустить печать") }}</v-card-title>
       <v-card-text>
         <v-alert v-if="error" dense type="error">{{ error }}</v-alert>
-        <v-autocomplete v-model="filename" :items="files" :label="$u1t('G-code на принтере')" outlined dense :loading="filesLoading" :disabled="busy" @change="resetPlan" />
-        <v-row dense><v-col v-for="(_, i) in mapping" :key="i" cols="6" sm="3"><v-select v-model="mapping[i]" :items="heads" :label="$u1t('Филамент T') + (i + 1)" outlined dense :disabled="busy" @change="resetPlan" /></v-col></v-row>
+        <div v-if="reviewModel" class="pc-review mb-3" style="overflow-wrap:anywhere">
+          <strong>{{ filename }}</strong>
+          <div v-if="reviewModel.kind==='flow' && reviewModel.rangeTenths && reviewModel.rangeTenths[1]>320" style="color:#ffcb78">Standard · 0.4 mm <strong>⚠ 35 &gt; 32 mm³/s</strong></div>
+          <div v-if="reviewModel.kind.endsWith('hf')" style="color:#ffcb78">High Flow · 0.4 mm <strong v-if="reviewModel.rangeTenths && reviewModel.rangeTenths[1]>550">⚠ 60 &gt; 55 mm³/s</strong></div>
+          <div v-if="reviewModel.rangeTenths">{{ reviewModel.rangeTenths[0]/10 }} → {{ reviewModel.rangeTenths[1]/10 }} mm³/s · +{{ reviewModel.rangeTenths[2]/10 }} / mm</div>
+          <div>{{ reviewModel.material }} · {{ $u1t("Головка") }} {{ reviewModel.tools.map(t=>t+1).join(', ') }} · 0.4 mm · PEI</div>
+          <p v-if="!state?.canStart">{{ state?.reason || stateLabel }}</p>
+        </div>
+        <v-autocomplete v-else v-model="filename" :items="files" :label="$u1t('G-code на принтере')" outlined dense :loading="filesLoading" :disabled="busy" @change="resetPlan" />
+        <v-row v-if="!reviewModel" dense><v-col v-for="(_, i) in mapping" :key="i" cols="6" sm="3"><v-select v-model="mapping[i]" :items="heads" :label="$u1t('Филамент T') + (i + 1)" outlined dense :disabled="busy" @change="resetPlan" /></v-col></v-row>
         <v-checkbox v-model="bedLevel" :label="$u1t('Штатное выравнивание стола перед печатью')" :disabled="busy" @change="resetPlan" />
         <v-checkbox v-model="flowCalibration" :label="$u1t('Штатная калибровка K перед печатью')" :disabled="busy" @change="resetPlan" />
-        <v-btn outlined :disabled="busy || !filename || !state?.canStart" :loading="action === 'prepare'" @click="prepare">{{ $u1t("Проверить файл и катушки") }}</v-btn>
+        <v-btn v-if="!reviewModel || !plan" outlined :disabled="busy || !filename || !state?.canStart" :loading="action === 'prepare'" @click="prepare">{{ $u1t("Проверить файл и катушки") }}</v-btn>
         <template v-if="plan">
           <v-card outlined class="pa-3 mt-3">
-            <strong>{{ plan.filename }}</strong>
+            <strong v-if="!reviewModel">{{ plan.filename }}</strong>
             <p v-for="row in plan.rows" :key="row.logical" class="mb-1 mt-2">T{{ row.logical + 1 }} {{ $u1t("→ головка") }} {{ row.head + 1 }} · {{ row.name }} · {{ row.material }} {{ row.hex }}<br>{{ $u1t("Нужно") }} {{ grams(row.required) }} {{ $u1t("г · осталось") }} {{ grams(row.remaining) }} {{ $u1t("г") }}</p>
           </v-card>
           <v-checkbox v-model="confirmed" :label="$u1t('Стол свободен, модель снята, зона движения проверена. Разрешаю штатный запуск с нагревом и движениями.')" :disabled="busy" />
@@ -101,6 +121,8 @@ import { u1t } from '@/plugins/i18n'
 
 import { mdiChevronDown, mdiChevronUp, mdiClockOutline, mdiCubeOutline, mdiHeatingCoil, mdiLayersTripleOutline, mdiSpeedometer, mdiThermometer } from '@mdi/js'
 import FilesMixin from '@/mixins/files'
+import FlowRace from './FlowRace.vue'
+import BoostPanel from './BoostPanel.vue'
 import U1MagnetPause from '@/components/U1MagnetPause.vue'
 import U1CoverFans from '@/components/U1CoverFans.vue'
 import { Component, Mixins, Prop } from 'vue-property-decorator'
@@ -110,10 +132,13 @@ import { SocketActions } from '@/api/socketActions'
 import { Waits } from '@/globals'
 interface State { ready: boolean; state: string; filename: string; progress: number; duration: number; currentJob: string | null; reason: string; canStart: boolean; canPause: boolean; canResume: boolean; canCancel: boolean; canAcknowledgeBed?: boolean; canAcknowledgeFault?: boolean; pauseFaultToken?: string | null }
 interface Plan { token: string; filename: string; rows: { logical: number; head: number; name: string; material: string; hex: string; required: number; remaining: number }[] }
-interface SplitSpeed { job: string | null; printAvailable: boolean; travelAvailable: boolean; print: number; travel: number }
+type HeatZone='nozzle'|'bed'
+type HeatInfo={target:number;min:number;max:number;head:number;locked:boolean}
+interface SplitSpeed { directControls?:boolean; heat?:{job?:string; nozzle?:HeatInfo; bed?:HeatInfo}; gain?:number; boost?:{head:number;limit:number}; job: string | null; printAvailable: boolean; travelAvailable: boolean; print: number; travel: number }
 
-@Component({ components: { U1MagnetPause, U1CoverFans } })
+@Component({ components: { FlowRace, BoostPanel, U1MagnetPause, U1CoverFans } })
 export default class U1PrintPlayer extends Mixins(FilesMixin) {
+  @Prop({type:String}) readonly raceStyle!:string
   @Prop({ type: String, default: '#bbf928' }) readonly accentColor!: string
   icons = {
     model: mdiCubeOutline, nozzle: mdiThermometer, bed: mdiHeatingCoil,
@@ -156,6 +181,18 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
 
   get remaining () {
     if (!this.telemetryAvailable || (!this.printing && !this.paused)) return '—'
+    if(this.phone){
+      const total=this.phoneEstimate?.key===this.estimateKey ? this.phoneEstimate.seconds : 0
+      if(!total)return '—'
+      // The U1 reports Orca M73 progress. Never extrapolate warm-up time from file bytes.
+      const left=Math.round(total*(1-this.phoneProgress))
+      if(left<=0)return '—'
+      const locale=this.$i18n.locale.split('-')[0]
+      const minutes=Math.round(left/60)
+      const hours=Math.floor(minutes/60), rest=minutes%60
+      if(locale==='ru')return left<60?'≈ '+left+' с':'≈ '+(hours?hours+' ч ':'')+(rest?rest+' мин':'')
+      return '≈ '+this.$filters.formatCounterSeconds(left)
+    }
     const seconds = Math.round((this.$typedGetters['printer/getTimeEstimates'].eta - Date.now()) / 1000)
     return seconds > 0 ? this.$filters.formatCounterSeconds(seconds) : '—'
   }
@@ -171,38 +208,116 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
   speedMode: 'print' | 'travel' = 'print'
   splitSpeed: SplitSpeed | null = null
 
-  get speedModeLabel () { return this.speedMode === 'travel' ? u1t('Перемещения') : String(this.$t('app.general.label.speed')) }
+  stockMode = false
+  get speedModeLabel () {
+    if (this.speedMode === 'travel') return this.stockMode ? String(this.$t('app.general.label.flow')) : u1t('Перемещения')
+    return String(this.$t('app.general.label.speed'))
+  }
 
   toggleSpeedMode () { this.speedMode = this.speedMode === 'print' ? 'travel' : 'print' }
 
   get speedPercent () {
+    if (this.stockMode) {
+      const move=this.$typedState.printer.printer.gcode_move
+      const factor=this.speedMode==='travel'?move?.extrude_factor:move?.speed_factor
+      return typeof factor==='number' && Number.isFinite(factor) ? Math.round(factor*100) : null
+    }
     const speed = this.splitSpeed
     return speed && (this.speedMode === 'print' ? speed.printAvailable : speed.travelAvailable)
       ? speed[this.speedMode] : null
   }
 
   get formattedSpeedPercent () {
+    if(this.speedMode==='print' && this.splitSpeed?.boost)return '🚀'
     return this.speedPercent === null ? '—' : new Intl.NumberFormat(this.$i18n.locale, {
       style: 'percent', maximumFractionDigits: 0
     }).format(this.speedPercent / 100)
   }
 
   canChangeSpeed (direction: -1 | 1) {
+    if(this.speedMode==='print' && this.splitSpeed?.boost)return false
     const speed = this.speedPercent
     return !this.busy && this.telemetryAvailable && this.printing && speed !== null &&
-      !!this.splitSpeed?.job && /^[a-f0-9]{24}$/.test(this.splitSpeed.job) &&
+      (this.stockMode ? (!!this.state?.currentJob && this.state.canPause && speed>=10 && speed<=200 &&
+        speed+10*direction>=10 && speed+10*direction<=200) : !!this.splitSpeed?.job && /^[a-f0-9]{24}$/.test(this.splitSpeed.job)) &&
       this.$typedState.printer.printer.print_stats?.state === 'printing' &&
       (direction === 1 ? speed < 200 : speed > 10)
   }
 
+  heatZones=['nozzle','bed'] as const
+  get heatCopy () {
+    const texts={
+      en:{lock:'Lock target',hint:'Current print only. Switching tools releases the nozzle. Heater off always wins.',fail:'Target not confirmed. Check the print and active head.'},
+      ru:{lock:'Фиксация',hint:'До конца печати. При смене головки фиксация сопла снимается. Выключение нагрева всегда в приоритете.',fail:'Принтер не подтвердил значение. Проверьте печать и головку.'},
+      de:{lock:'Fixieren',hint:'Nur für diesen Druck. Werkzeugwechsel löst die Düsensperre. Abschalten hat Vorrang.',fail:'Temperatur nicht bestätigt. Druck und Kopf prüfen.'}
+    }
+    return texts[this.$i18n.locale.split('-')[0] as keyof typeof texts]||texts.en
+  }
+  heatName (zone:HeatZone) {return zone==='bed'?u1t('Температура стола, °C'):u1t('Температура сопла, °C')}
+  canHeat (zone:HeatZone, delta:number) {
+    const heat=this.splitSpeed?.heat, v=heat?.[zone]
+    return !!v && !this.busy && this.telemetryAvailable && this.printing &&
+      /^[a-f0-9]{24}$/.test(heat?.job||'') && v.target+delta>=v.min && v.target+delta<=v.max
+  }
+  async directAdjust (payload: Record<string,unknown>) {
+    const {data} = await http.post<{result:{state:string;speed?:SplitSpeed}}>(
+      '/printer/control/print_companion',payload,{timeout:4500})
+    if (data.result?.state!=='success' || !data.result.speed) {
+      throw new Error(u1t('Дождитесь завершения штатной операции принтера.'))
+    }
+    return data.result.speed
+  }
+  async setHeat (zone:HeatZone, op:'up'|'down'|'lock'|'unlock', event?:Event) {
+    const heat=this.splitSpeed?.heat, v=heat?.[zone]
+    if(event?.target)(event.target as HTMLInputElement).checked=!!v?.locked
+    const delta=op==='up'?1:op==='down'?-1:0
+    if(!heat || !v || !this.canHeat(zone,delta))return
+    this.action='heat'
+    this.error=''
+    try {
+      const command='PC_PRINT_HEAT JOB='+heat.job+' ZONE='+zone+' HEAD='+v.head+' FROM='+v.target+' LOCKED='+Number(v.locked)+' ACTION='+op
+      let status:SplitSpeed|null
+      if(this.splitSpeed?.directControls) {
+        status=await this.directAdjust({mode:'heat',job:heat.job,zone,head:v.head,from:v.target,locked:Number(v.locked),action:op})
+      } else {
+        await SocketActions.printerGcodeScript(command,{wait:Waits.onSetSpeed})
+        status=await this.loadSplitSpeed()
+      }
+      const next=status?.heat?.[zone]
+      this.splitSpeed=status
+      if(!next || status?.heat?.job!==heat.job || next.head!==v.head || next.target!==v.target+delta ||
+         next.locked!==(delta?v.locked:op==='lock'))this.error=this.heatCopy.fail
+    } catch {this.error=this.heatCopy.fail} finally {this.action=''}
+  }
+
   async changeSpeed (direction: -1 | 1) {
     if (!this.canChangeSpeed(direction)) return
+    if (this.stockMode) {
+      this.action='speed'
+      this.error=''
+      try {
+        await u1DataRequest('print_player_action', {
+          action: this.speedMode==='travel'?'stock_flow':'stock_speed', currentJob:this.state?.currentJob,
+          previous:this.speedPercent, delta:direction*10
+        })
+      } catch (error) {
+        this.error=u1t((error as Error).message)
+      } finally {
+        this.action=''
+        void this.load()
+      }
+      return
+    }
     const job = this.splitSpeed?.job
     if (!job || !/^[a-f0-9]{24}$/.test(job)) return
     const mode = this.speedMode === 'travel' ? 'travel' : 'print'
     this.action = 'speed'; this.error = ''
     try {
-      await SocketActions.printerGcodeScript(`U1_ADJUST_PRINT_SPEED MODE=${mode} DELTA=${direction * 10} JOB=${job}`, { wait: Waits.onSetSpeed })
+      if(this.splitSpeed?.directControls) {
+        this.splitSpeed=await this.directAdjust({mode,job,previous:this.speedPercent,delta:direction*10})
+      } else {
+        await SocketActions.printerGcodeScript(`PC_ADJUST_PRINT_SPEED MODE=${mode} DELTA=${direction * 10} JOB=${job}`, { wait: Waits.onSetSpeed })
+      }
     } catch (error) {
       this.error = u1t((error as Error).message)
     } finally {
@@ -218,6 +333,17 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
   connectionError = ''
   notice = ''
   timer: number | null = null
+  reviewModel: {kind:string;material:string;tools:number[];rangeTenths?:number[]} | null = null
+  async reviewCalibration (request: {filename:string; ready:{kind:string;material:string;tools:number[]}}) {
+    if (this.busy || this.startOpen) return
+    this.resetPlan()
+    this.filename=request.filename
+    this.mapping=[0,1,2,3]
+    this.reviewModel=request.ready
+    this.error=''
+    this.startOpen=true
+    if (this.state?.canStart) await this.prepare()
+  }
   startOpen = false
   confirmOpen = false
   pendingAction: 'resume' | 'cancel' | 'ack_bed' | 'ack_fault' = 'resume'
@@ -236,44 +362,86 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
   get busy () { return this.action !== '' }
   get printing () { return this.state?.state === 'printing' }
   get paused () { return this.state?.state === 'paused' }
-  get percent () { return Math.round((this.state?.progress || 0) * 100) }
+  get phone () { return this.$vuetify.breakpoint.width<=600 }
+  get phoneProgress () {
+    const raw=this.state?.progress || 0
+    const live=this.$typedState.printer.printer
+    const p=live.display_status?.progress
+    if (this.telemetryAvailable && (this.printing||this.paused) && live.print_stats?.filename===this.state?.filename &&
+        typeof p==='number' && p>0 && p<=1 && (p<1 || raw>.95)) return p
+    return Math.max(0,Math.min(1,raw))
+  }
+  get raceState () {return this.phone && this.state ? {...this.state,progress:this.phoneProgress} : this.state}
+  get percent () {return this.phone ? Math.round(this.phoneProgress*1000)/10 : Math.round((this.state?.progress || 0)*100)}
+  phoneEstimate:{key:string;seconds:number;retry:number}|null=null
+  get estimateKey () {return JSON.stringify([this.state?.filename,this.state?.currentJob])}
+  async readPhoneEstimate () {
+    const key=this.estimateKey, filename=this.state?.filename
+    if (!this.phone || !filename || (!this.printing && !this.paused)) return
+    if (this.phoneEstimate?.key===key && Date.now()<this.phoneEstimate.retry) return
+    const cached=this.$typedState.printer.printer.print_stats?.filename===filename &&
+      this.$typedGetters['printer/getPrinterFile']?.estimated_time
+    let seconds=Number(cached)||0
+    this.phoneEstimate={key,seconds,retry:Date.now()+30000}
+    if (!seconds) {
+      try {
+        const response=await http.get<{result:{estimated_time?:number}}>('/server/files/metadata?filename='+encodeURIComponent(filename))
+        seconds=Number(response.data.result?.estimated_time)||0
+      } catch {return}
+    }
+    if(this.estimateKey===key && seconds>0 && Number.isFinite(seconds))this.phoneEstimate={key,seconds,retry:Infinity}
+  }
   get stateLabel () { if (this.connectionError || !this.state?.ready) return u1t("Нет готового соединения с принтером"); return ({ standby: u1t("Готов к печати"), complete: u1t("Печать завершена"), cancelled: u1t("Печать отменена"), printing: u1t("Печать"), paused: u1t("Пауза"), error: u1t("Ошибка") } as Record<string, string>)[this.state.state] || this.state.state }
   get elapsed () { const s = Math.max(0, Math.floor(this.state?.duration || 0)); return Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') }
   grams (value: number) { return value.toLocaleString(this.$i18n.locale, { maximumFractionDigits: 1 }) }
   resetPlan () { this.plan = null; this.confirmed = false }
   async loadSplitSpeed () {
     try {
-      const response = await http.get<{ result: { status: { u1_filament_profiles?: { split_speed?: SplitSpeed } } } }>('/printer/objects/query?u1_filament_profiles=split_speed')
-      return response.data.result.status.u1_filament_profiles?.split_speed ?? null
-    } catch { return null }
+      const response = await http.get<{ result: { status: { u1_filament_profiles?: { state?:string; split_speed?: SplitSpeed } } } }>('/printer/objects/query?u1_filament_profiles=state,split_speed')
+      const info=response.data.result.status.u1_filament_profiles
+      this.stockMode=document.documentElement.dataset.companion==='bespok3d' && info?.state==='unsupported' && !info?.split_speed
+      return info?.split_speed ?? null
+    } catch { this.stockMode=false; return null }
   }
 
+  refreshPending = false
   async load () {
-    if (this.loading || this.busy) return
+    if (this.busy) return
+    if (this.loading) { this.refreshPending=true; return }
     this.loading = true
     try {
       const [state, splitSpeed] = await Promise.all([
         u1DataRequest<State>('print_player_state', {}, 12000),
         this.loadSplitSpeed()
       ])
+      if(this.busy || this.refreshPending) return
       this.state = state
+      void this.readPhoneEstimate()
+      if(this.action==="heat") return
       this.splitSpeed = splitSpeed
       this.connectionError = ''
     } catch (error) {
       this.connectionError = (error as Error).message
       this.state = this.splitSpeed = null
-    } finally { this.loading = false }
+    } finally {
+      this.loading=false
+      if(this.refreshPending) {
+        this.refreshPending=false
+        if(this.timer!==null && !document.hidden) void this.load()
+      }
+    }
   }
   play () { if (this.paused) this.confirm(this.state?.canAcknowledgeFault ? 'ack_fault' : this.state?.canAcknowledgeBed ? 'ack_bed' : 'resume'); else this.openStart() }
   confirm (action: 'resume' | 'cancel' | 'ack_bed' | 'ack_fault') { this.error = ''; this.pendingAction = action; this.faultResolved = false; this.pendingFaultToken = this.state?.pauseFaultToken || null; this.pendingJob = this.state?.currentJob || null; this.confirmOpen = true }
   async chooseFavorite (filename: string) { await this.openStart(); this.filename = filename; this.resetPlan() }
   async openStart () {
+    this.reviewModel=null
     this.startOpen = true; this.error = ''; this.resetPlan(); this.filesLoading = true
     try { const result = await http.get<{result: {path: string}[]}>('/server/files/list?root=gcodes'); this.files = result.data.result.filter(f => f.path.toLowerCase().endsWith('.gcode')).map(f => f.path); if (!this.filename && this.state?.filename && this.files.includes(this.state.filename)) this.filename = this.state.filename } catch (error) { this.error = (error as Error).message } finally { this.filesLoading = false }
   }
   async prepare () {
     this.action = 'prepare'; this.error = ''; this.resetPlan()
-    try { this.plan = await u1DataRequest<Plan>('print_player_prepare', { filename: this.filename, mapping: this.mapping, bedLevel: this.bedLevel, flowCalibration: this.flowCalibration }) } catch (error) { this.error = (error as Error).message } finally { this.action = '' }
+    try { this.plan = await u1DataRequest<Plan>('print_player_prepare', { ...(this.reviewModel ? {ready:this.reviewModel} : {}), filename: this.filename, mapping: this.mapping, bedLevel: this.bedLevel, flowCalibration: this.flowCalibration }) } catch (error) { this.error = (error as Error).message } finally { this.action = '' }
   }
   async start () {
     if (!this.plan || !this.confirmed || this.busy) return
@@ -287,8 +455,17 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
     this.action = action; this.error = ''
     try { const result = await u1DataRequest<{message: string}>('print_player_action', { action, currentJob, confirmed: action !== 'pause', ...(action === 'ack_fault' ? { faultToken:this.pendingFaultToken } : {}) }); this.notice = result.message; this.confirmOpen = false } catch (error) { this.error = (error as Error).message } finally { this.action = ''; this.load() }
   }
-  mounted () { this.load(); this.timer = window.setInterval(() => this.load(), 3000) }
-  beforeDestroy () { if (this.timer !== null) window.clearInterval(this.timer) }
+  visibleRefresh () { if (!document.hidden && !this.loading) void this.load() }
+  mounted () {
+    this.visibleRefresh()
+    document.addEventListener('visibilitychange',this.visibleRefresh)
+    this.timer=window.setInterval(this.visibleRefresh,1500)
+  }
+  beforeDestroy () {
+    document.removeEventListener('visibilitychange',this.visibleRefresh)
+    if(this.timer!==null) window.clearInterval(this.timer)
+    this.timer=null
+  }
 }
 </script>
 <style scoped>
@@ -353,5 +530,23 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
   .player-preview { display: none }
   .player-telemetry { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .speed-mode.v-btn { min-height: 36px }
+}
+.player-telemetry .pc-heat {align-content:center;row-gap:5px}
+.pc-heat .heat-steps,.pc-heat label {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0;font-size:12px}
+.pc-heat .heat-steps button {color:var(--companion-accent,#ffd75a);border:1px solid #546e88;border-radius:6px;min-width:26px;height:28px;font-size:18px}
+.pc-heat label {justify-content:flex-start;overflow-wrap:anywhere;line-height:1.15;font-size:11px;cursor:pointer}
+.pc-heat input {appearance:auto;accent-color:var(--companion-accent,#ffd75a);width:14px;height:14px;flex-shrink:0}
+.pc-heat button:disabled,.pc-heat label:has(input:disabled){opacity:.5;cursor:default}
+@container(max-width:550px){.player-telemetry{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+
+<style scoped>
+@media(max-width:600px){
+  .player-progress{margin:0 0 4px}
+  .player-body .race{margin:2px 0}
+  .player-body .race >>> .score{font-size:12px}
+  .player-telemetry .pc-heat{padding:5px}
+  .player-progress strong{white-space:nowrap}
+  .player-telemetry>div:nth-child(4) strong{font-size:clamp(11px,3vw,13px);line-height:1.3;word-break:normal;overflow-wrap:normal}
 }
 </style>

@@ -26,17 +26,15 @@ export const getAllLocales = (): Intl.LocalesArgument => {
  * Loads the starting locale for the user.
  */
 export const getStartingLocale = () => {
-  const navigatorLocale = getNavigatorLocales()[0]
-  const countryCode = navigatorLocale.split(/-|_/)[0]
-
-  if (
-    countryCode &&
-    SupportedLocales.some(locale => locale.code === countryCode)
-  ) {
-    return countryCode
-  } else {
-    return import.meta.env.VUE_APP_I18N_LOCALE || 'en'
+  for (const language of getNavigatorLocales()) {
+    const tag = language.replace(/_/g, '-').toLowerCase()
+    const exact = SupportedLocales.find(l => l.code.toLowerCase() === tag)
+    if (exact) return exact.code
+    const primary = tag.split('-')[0]
+    if (primary === 'zh') return /-(hant|hk|tw|mo)(-|$)/.test(tag) ? 'zh-HK' : 'zh-CN'
+    if (SupportedLocales.some(l => l.code === primary)) return primary
   }
+  return import.meta.env.VUE_APP_I18N_LOCALE || 'en'
 }
 
 const startingLocale = getStartingLocale()

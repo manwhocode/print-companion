@@ -3,7 +3,7 @@ from importlib import import_module
 
 GROUPS = {
     'pc_core_api': (
-        'companion_info models_state models_save models_delete models_stats '
+        'companion_info diagnostics_state models_state models_save models_delete models_stats '
     ).split(),
     'pc_speedtest_api': (
         'internet_speed '

@@ -50,10 +50,16 @@ The three flags report integration support. Job eligibility still depends on the
 From the Companion root use Python 3.11 with GNU patch in PATH.
 
 ```sh
-python tests/u1_base_runtime.py ../companion-builds/0.2.0-pre.11 ../u1-base
+python tests/u1_base_runtime.py ../companion-builds/0.2.0-pre.12 ../u1-base
 ```
 
 This loads the built Companion modules directly from .b3 archives. The base harness applies the proposed diffs to firmware sources and runs the SD loop, parser, coordinate transforms up to the motion sink, print stats and pause logic. The test substitutes inert hardware. Checks cover optional dependencies, overrides, power-loss offsets, temperature drift, M220, M221, tool changes, nested moves and cleanup. The speed example uses synthetic inputs and says nothing about a particular spool's safe maximum or total print duration.
+
+## Local validation of the integration
+
+The pre.12 Companion client passed 15 isolated cases against the base hooks. The four-tool case uses four distinct spool limits and checks the first layer, tool switches, internal and external moves, atomic rejection of invalid profiles and cleanup. A second case checks that a cold tool loses its own override while other tools continue using their selected profiles. These policy choices belong in the client.
+
+On one U1 with firmware 2.1.2.159 the development packages loaded on Staging. Read-only queries confirmed the hooks. The printer also ran 14 isolated Python checks with simulated heaters and a motion sink. These checks do not qualify real motion, extrusion or power-loss recovery. No new firmware is claimed.
 
 ## Before publishing
 

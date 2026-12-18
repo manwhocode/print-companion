@@ -295,6 +295,8 @@ def _apply_control(controller, fields):
         required = {'mode','job','zone','head','from','locked','action'}
     elif mode in ('arm','boost'):
         required = {'mode','job','head','limit','temp'}
+    elif mode == 'heads':
+        required = {'mode','job','heads'}
     elif mode == 'normal':
         required = {'mode','job'}
     else:
@@ -307,7 +309,9 @@ def _apply_control(controller, fields):
     with mutex:
         if controller.vsd.cmd_from_sd or controller.job != args.get('job'):
             raise ValueError('Job changed')
-        if mode=='heat':
+        if mode=='heads':
+            controller.arm_heads(fields)
+        elif mode=='heat':
             if args.get('zone') not in ('bed','nozzle') or args.get('action') not in ('up','down','lock','unlock'):
                 raise ValueError('Invalid heat adjustment')
             controller.change_heat(args)

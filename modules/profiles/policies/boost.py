@@ -6,6 +6,71 @@ class BoostPolicy:
                 and math.isclose(self.move.speed_factor*60,1,abs_tol=self.EPSILON)):
             return self.job
 
+    def arm_heads(self, fields):
+        # Direct endpoint only. Validate the entire selection under the G-code mutex.
+        rows = fields['heads']
+        if (self.boost or self.boost_job() != fields['job'] or self.factors['print'] != 100
+                or type(rows) is not list or not 1 <= len(rows) <= 4):
+            raise ValueError('Check multi-head job')
+        plan = {}
+        task = self.task.get_status()
+        for row in rows:
+            if type(row) is not dict or set(row) != {'head','temp','limit','mode','material','hex'}:
+                raise ValueError('Invalid head fields')
+            head, rate, temp = row['head'], row['limit'], row['temp']
+            if type(head) is not int or head not in range(4) or head in plan or head not in self.flow_limits:
+                raise ValueError('Check head mapping')
+            mode = self.boost_types.get(head, self.boost_type)
+            file_rate = self.flow_limits[head] * (math.pi * .875**2)
+            cap = {'standard':32, 'high_flow':55}.get(mode, 0)
+            if (row['mode'] != mode or type(rate) not in (int,float) or not 1 <= rate <= cap
+                    or type(temp) is not int or not 150 <= temp <= 300 or not 0 < file_rate < rate
+                    or not math.isfinite(rate / file_rate) or not self.matches_task(task, row)):
+                raise ValueError('Check nozzle, spool and flow')
+            plan[head] = dict(row, scale=rate/file_rate, pending=True)
+        self.boost = {'heads':plan, 'pending':True}
+        self.checked_head = None
+        self.boost_reason = ''
+
+    @staticmethod
+    def matches_task(task, row):
+        head = row['head']
+        return (task['filament_exist'][head] and task['filament_type'][head] == row['material']
+                and task['filament_color_rgba'][head][:6].upper() == row['hex'])
+
+    def group_profile(self, head, extruder):
+        plan = self.boost['heads']
+        row = plan.get(head)
+        if not row:
+            self.checked_head = None
+            return
+        try:
+            if self.checked_head != head:
+                if not self.matches_task(self.task.get_status(), row):
+                    raise ValueError('Spool changed')
+                self.checked_head = head
+            heater = extruder.get_heater()
+            if heater.target_temp == row['temp'] and abs(heater.smoothed_temp-row['temp']) <= 5:
+                return row
+            self.boost_reason = 'temperature'
+        except Exception:
+            self.boost_reason = 'material'
+        # No automatic rearm on a mismatch, even on a later tool change.
+        del plan[head]
+        self.checked_head = None
+        self.rejected_head = head
+        if not plan:
+            self.boost = None
+
+    def boost_status(self):
+        if not self.boost or 'heads' not in self.boost:
+            return dict(self.boost) if self.boost else None
+        active = self.HEADS.get(self.toolhead.get_extruder().get_name())
+        rows = [{key:row[key] for key in ('head','limit','temp','scale','pending')}
+                for row in self.boost['heads'].values()]
+        focus = next((r for r in rows if r['head']==active), rows[0])
+        return dict(focus, heads=rows, activeHead=active, pending=self.boost['pending'])
+
     def boost_ready(self, extruder):
         try:
             heater=extruder.get_heater()
@@ -26,7 +91,7 @@ class BoostPolicy:
         cap={'standard':32,'high_flow':55}.get(self.boost_types.get(head,self.boost_type),0)
         arming=mode=='arm'
         # A second click can be queued behind the same warm-up macro.
-        if (self.boost and head in self.flow_limits and self.boost['head']==head
+        if (self.boost and head in self.flow_limits and self.boost.get('head')==head
                 and self.boost['temp']==temp and 1<=rate<=cap
                 and math.isclose(self.boost['limit'],rate)):
             return
@@ -41,6 +106,7 @@ class BoostPolicy:
         file_rate = self.flow_limits[head] * (math.pi * .875**2)
         if not math.isfinite(file_rate) or file_rate <= 0 or not math.isfinite(rate/file_rate):
             raise gcmd.error('Invalid G-code volume limit')
+        self.boost_reason = ''
         self.boost={'head':head,'limit':rate,'scale':rate/file_rate,'temp':temp,'pending':self.layers<2}
         if not arming and not self.boost_ready(extruder):
             self.boost=None

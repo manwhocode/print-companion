@@ -74,6 +74,10 @@
           <v-expansion-panel-header>{{ modulesTitle }}</v-expansion-panel-header>
           <v-expansion-panel-content><u1-modules v-if="opened && section === 10" /></v-expansion-panel-content>
         </v-expansion-panel>
+        <v-expansion-panel>
+          <v-expansion-panel-header class="diagnostics-title">{{ diagnosticTitle }}</v-expansion-panel-header>
+          <v-expansion-panel-content><u1-diagnostics v-if="opened && section === 11" /></v-expansion-panel-content>
+        </v-expansion-panel>
         </v-expansion-panels></v-card-text>
       <v-card-actions class="settings-actions">
         <v-btn v-if="section === 6" color="primary" :loading="busy" :disabled="busy || !state?.canWrite || !validPreload || !acknowledged || (!changed && !state.pendingRestart)" @click="apply">{{ changed ? $u1t("Сохранить и применить") : $u1t("Применить сохранённое") }}</v-btn>
@@ -85,6 +89,7 @@
 </template>
 
 <script lang="ts">
+import { plus } from '@/utils/companionPlus'
 import { modules, moduleLabels } from '@/utils/u1Modules'
 import { u1DataRequest, printerApi } from '@/utils/u1PrinterApi'
 import { u1t } from '@/plugins/i18n'
@@ -111,6 +116,7 @@ interface FeederState {
   backup?: string
 }
 @Component({ components: {
+  U1Diagnostics: () => import('@/components/U1Diagnostics.vue'),
   U1Modules: () => import('@/components/U1Modules.vue'),
   InternetSpeed,
   QuietMotion: () => import('@/components/QuietMotion.vue'),
@@ -123,6 +129,7 @@ interface FeederState {
 export default class U1ProgramSettings extends Vue {
   wrenchIcon = mdiWrenchOutline
   moduleOn = modules.on
+  get diagnosticTitle () { return plus(this.$i18n.locale).diag }
   get modulesTitle () { return moduleLabels(this.$i18n.locale).title }
   get sectionNames () { return [u1t("Подключение и ярлык"), u1t("Данные и резервные копии"), u1t("Ночной режим"), 'Alexa', u1t("Податчики"), u1t("Управление через GPT"), u1t("Внешний доступ")] }
   selectSection (index: number | null | undefined) {

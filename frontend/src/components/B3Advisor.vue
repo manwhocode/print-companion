@@ -21,6 +21,7 @@ export default class B3Advisor extends Vue {
   mounted () { this.load() }
   async load () {
     if (location.protocol !== 'https:' || !window.isSecureContext) { this.mode='http'; return }
+    if (document.documentElement.dataset.companion) { this.mode='single'; return }
     this.mode='loading'
     try {
       const r=await fetch('/print-companion/secure-chat.json',{cache:'no-store',redirect:'error'})

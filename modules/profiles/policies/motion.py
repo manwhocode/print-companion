@@ -39,6 +39,15 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
         self.bind()
 
     def reset(self):
+        if getattr(self,'job',None):
+            self.last_boost = (dict(file=os.path.basename(str(getattr(self.file,'name','')))[:180],
+                                    saved=round(self.boost_saved,2), moves=self.boost_moves,
+                                    heads=sorted(self.boost_heads)) if self.boost_moves else None)
+        self.boost_saved = 0.0
+        self.boost_moves = 0
+        self.boost_heads = set()
+        self.checked_head = self.rejected_head = None
+        self.boost_reason = ''
         self.file = self.job = self.pending = None
         self.model = self.wiping = False
         self.role = ''
@@ -140,7 +149,10 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
                 'boostTypes':{str(k):v for k,v in self.boost_types.items()},
                 'caps':{str(k):round(v*math.pi*.875**2,3) for k,v in self.flow_limits.items()},
                 'heat':self.heat_status(),'boostJob':boost_job,'beforeSecond':self.layers<2,
-                'boost':dict(self.boost) if self.boost and boost_job else None, **self.factors}
+                'boost':self.boost_status() if boost_job else None,
+                'groupAvailable':True, 'boostReason':self.boost_reason, 'rejectedHead':self.rejected_head,
+                'boostSaved':round(self.boost_saved,2), 'lastBoost':getattr(self,'last_boost',None),
+                **self.factors}
 
     def adjust(self, gcmd):
         if not self.motion_enabled:
@@ -167,6 +179,7 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
         if adjusting and self.move.speed_factor != 1 / 60 and not math.isclose(
                 self.move.speed_factor * 60, 1, abs_tol=self.EPSILON):
             self.factors.update(print=100, travel=100)
+            if self.boost: self.boost_reason = 'speed'
             self.boost = None
             adjusting = False
 
@@ -185,6 +198,7 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
                 self.model, self.role = False, ''
                 return line
             if self.TOOL_CHANGE.match(code):
+                self.checked_head = None
                 self.locks.pop('nozzle', None)
                 self.role = ''
                 return line
@@ -243,14 +257,27 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
             rate = self.flow_limits.get(head)
             if rate is None:
                 return speed
-            if self.boost and self.layers >= 2 and self.boost['head'] == head:
-                if not self.boost_ready(extruder):
-                    self.boost = None
-                    return speed
-                if self.role in self.BOOST_ROLES:
-                    self.boost['pending'] = False
-                    actual = boost_velocity(speed, distance, de, self.boost['scale'],
-                                            self.boost['limit'], ceiling)
+            if self.boost and self.layers >= 2:
+                if 'heads' in self.boost:
+                    row = self.group_profile(head, extruder)
+                else:
+                    row = self.boost if self.boost['head'] == head else None
+                    if row and not self.boost_ready(extruder):
+                        self.boost = None
+                        self.boost_reason = 'temperature'
+                        self.rejected_head = head
+                        return speed
+                if row and self.role in self.BOOST_ROLES:
+                    row['pending'] = self.boost['pending'] = False
+                    actual = boost_velocity(speed, distance, de, row['scale'], row['limit'], ceiling)
+                    if actual != speed and actual > 0 and speed > 0:
+                        if not getattr(self,'boost_moves',0):
+                            self.boost_heads = set()
+                            self.boost_saved = 0.
+                            self.boost_moves = 0
+                        self.boost_moves += 1
+                        self.boost_heads.add(head)
+                        self.boost_saved += distance/speed-distance/actual
                     return self.track_gain(distance, speed, actual)
             if multiplier == 100:
                 return speed

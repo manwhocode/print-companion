@@ -100,7 +100,7 @@ export class PrinterStream {
       } else if (key === 'purifier') {
         changed.add('fans')
       } else if (key === 'u1_filament_profiles') {
-        if (!hasAny(['state','split_speed'], patch)) continue
+        if (!hasAny(['state','split_speed','capabilities'], patch)) continue
         changed.add('profile')
       } else if (key === 'print_task_config') {
         if (!hasAny(feed, patch)) continue

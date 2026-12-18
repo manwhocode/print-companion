@@ -63,7 +63,7 @@ interface Context {
 @Component
 export default class BoostPanel extends Vue {
   @Prop() readonly state!:{state:string;filename:string}|null
-  @Prop() readonly speed!:{job?:string;boostJob?:string;beforeSecond?:boolean;printAvailable:boolean;print:number;caps?:Record<string,number>;boostType?:string;boostTypes?:Record<string,string>;boost?:{head:number;limit:number;scale?:number;pending?:boolean}}|null
+  @Prop() readonly speed!:{motionAvailable?:boolean;job?:string;boostJob?:string;beforeSecond?:boolean;printAvailable:boolean;print:number;caps?:Record<string,number>;boostType?:string;boostTypes?:Record<string,string>;boost?:{head:number;limit:number;scale?:number;pending?:boolean}}|null
   get t () {return text[this.$i18n.locale.split('-')[0] as keyof typeof text]||text.en}
   rocket=mdiRocketLaunchOutline
   opened=false
@@ -77,7 +77,7 @@ export default class BoostPanel extends Vue {
   temp:number|string=''
   ctx:Context|null=null
   get missingMotion () {
-    return document.documentElement.dataset.companion === 'bespok3d' && !this.speed
+    return document.documentElement.dataset.companion === 'bespok3d' && (!this.speed || this.speed.motionAvailable === false)
   }
   get active () {return this.speed?.boost}
   get job () {return this.speed?.boostJob || this.speed?.job}

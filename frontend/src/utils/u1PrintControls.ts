@@ -4,14 +4,15 @@ import { u1DataRequest } from './u1DataClient'
 
 export type HeatZone='nozzle'|'bed'
 type HeatInfo={target:number;min:number;max:number;head:number;locked:boolean}
-export interface SplitSpeed { directControls?:boolean; heat?:{job?:string; nozzle?:HeatInfo; bed?:HeatInfo}; gain?:number; boost?:{head:number;limit:number}; job: string | null; printAvailable: boolean; travelAvailable: boolean; print: number; travel: number }
+export interface SplitSpeed { motionAvailable?:boolean; directControls?:boolean; heat?:{job?:string; nozzle?:HeatInfo; bed?:HeatInfo}; gain?:number; boost?:{head:number;limit:number}; job: string | null; printAvailable: boolean; travelAvailable: boolean; print: number; travel: number }
 
 export type HeatAction = 'up' | 'down' | 'lock' | 'unlock'
-export type ProfileStatus = { state?: string; split_speed?: SplitSpeed }
+export type ProfileCapabilities = { pressureAdvance: boolean; temperatures: boolean; motion: boolean }
+export type ProfileStatus = { state?: string; split_speed?: SplitSpeed; capabilities?: ProfileCapabilities }
 
 export function stockControls (profile?: ProfileStatus) {
   return document.documentElement.dataset.companion === 'bespok3d' &&
-    profile?.state === 'unsupported' && !profile?.split_speed
+    (profile?.split_speed?.motionAvailable === false || (profile?.state === 'unsupported' && !profile?.split_speed))
 }
 
 async function directAdjust (payload: Record<string, unknown>) {

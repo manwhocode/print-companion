@@ -376,8 +376,10 @@ class TelegramControl:
                 continue
             self.handle(update, config)
 
-    def run(self):
+    def run(self, ready=None):
         while True:
+            if ready is not None:
+                ready.wait()
             try:
                 if self.enabled('telegram'): self.poll()
             except Exception: pass

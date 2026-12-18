@@ -370,6 +370,7 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
   }
 
   updateProfile (info?: ProfileStatus) {
+    if (info?.capabilities) modules.state.capabilities = info.capabilities
     this.stockMode = stockControls(info)
     this.splitSpeed = info?.split_speed ?? null
   }

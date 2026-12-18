@@ -1,4 +1,5 @@
 """Independent optional services. Keep pre-split credential paths across upgrades."""
+from importlib.util import find_spec
 import json
 import logging
 from pathlib import Path
@@ -8,6 +9,7 @@ from pc_notifications import Notifications
 from pc_services import SERVICES, require_stoppable
 from pc_storage import atomic
 
+INTEGRATIONS = {'camera':'u1_camera', 'assistant':'advisor', 'telegram':'u1_camera_telegram', 'voice':'voice'}
 KEYS = ('camera', 'telegram', 'voice', 'assistant', 'notifications', *SERVICES)
 
 
@@ -25,6 +27,9 @@ class Features:
         self.installed = {'notifications'}
         self.disabled = frozenset()
         self.failed = set()
+        self.deferred = set()
+        self.telegram_ready = threading.Event()
+        self.photos_ready = threading.Event()
         if store is not None:
             self.installed.update(store.installed_services)
             self.failed.update(store.failed_services)
@@ -75,8 +80,16 @@ class Features:
             if changed:
                 if self.store is not None:
                     require_stoppable(self.store, {key: changes[key] for key in changed})
+                # Initialize only after the whole change passed validation. Workers
+                # remain gated by the previous switches until the save succeeds.
+                for name in INTEGRATIONS:
+                    if name in self.deferred and name in changed and changes[name]:
+                        self.activate(name)
+                        if name in self.failed:
+                            raise ValueError('Module unavailable: '+name)
                 atomic(self.path, json.dumps(sorted(updated)).encode())
                 self.disabled = frozenset(updated)
+                self.wake_workers()
                 if self.bot and changed & {'camera', 'telegram'}:
                     try:
                         self.bot.modules_changed('telegram' if 'telegram' in changed else 'camera')
@@ -89,19 +102,20 @@ class Features:
     def start(self):
         if self.store is not None and not self.enabled('schedule') and self.store.scheduler.active:
             self.store.scheduler.update(state='needs_review', message='Scheduler unavailable. Review the print before arming again.')
-        for name in ('camera', 'assistant', 'telegram', 'voice'):
+        for name, module in INTEGRATIONS.items():
             try:
-                self.installed.add(name)
-                getattr(self, 'start_' + name)()
-            except ModuleNotFoundError as exc:
-                self.installed.discard(name)
-                if exc.name != {'camera':'u1_camera', 'assistant':'advisor',
-                                'telegram':'u1_camera_telegram', 'voice':'voice'}[name]:
-                    self.failed.add(name)
-                    logging.warning('%s dependency unavailable', name)
-            except Exception:
+                if find_spec(module) is None:
+                    continue
+            except (ImportError, ValueError, OSError):
                 self.failed.add(name)
-                logging.warning('%s unavailable. Other services continue.', name)
+                logging.warning('Cannot locate %s. Other services continue.', name)
+                continue
+            self.installed.add(name)
+            if name in self.disabled:
+                self.deferred.add(name)
+            else:
+                self.activate(name)
+        self.wake_workers()
         try:
             import media
             self.folder.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -109,6 +123,24 @@ class Features:
         except Exception:
             logging.warning('Private pairing socket unavailable')
         return self
+
+    def activate(self, name):
+        self.deferred.discard(name)
+        try:
+            getattr(self, 'start_' + name)()
+        except Exception:
+            self.failed.add(name)
+            logging.warning('%s unavailable. Other services continue.', name)
+
+    def wake_workers(self):
+        if self.enabled('telegram'):
+            self.telegram_ready.set()
+        else:
+            self.telegram_ready.clear()
+        if all(self.enabled(key) for key in ('telegram','notifications','camera')):
+            self.photos_ready.set()
+        else:
+            self.photos_ready.clear()
 
     def start_camera(self):
         import u1_camera
@@ -118,6 +150,8 @@ class Features:
         if not self.server:
             raise RuntimeError('Preview port unavailable')
         self.gallery = gallery
+        if self.bot is not None:
+            self.bot.gallery = gallery
 
     def start_assistant(self):
         import advisor, proposals  # Validate the optional package without opening a session.
@@ -143,14 +177,14 @@ class Features:
         self.notifications.on('print.errors', self.alerts.observe)
         self.notifications.on('photo.ready', self.enqueue)
         background('b3-print-alerts', self.alerts.run)
-        background('u1-photo-telegram', self.telegram.run)
+        background('u1-photo-telegram', lambda: self.telegram.run(self.photos_ready))
         try:
             from u1_telegram_control import TelegramControl
             import telegram_ui
             self.bot = TelegramControl(self.telegram, self.gallery, enabled=self.enabled)
             self.control_available = True
-            background('u1-telegram-control', self.bot.run)
-            background('b3-companion-link', lambda: telegram_ui.restore_chat_menu(self.bot))
+            background('u1-telegram-control', lambda: self.bot.run(self.telegram_ready))
+            background('b3-companion-link', lambda: telegram_ui.restore_chat_menu(self.bot, self.telegram_ready))
         except Exception:
             logging.warning('Telegram control unavailable. Notifications remain independent.')
 

@@ -1,17 +1,30 @@
 """Integration proposal v1. No stock method reassignment or command replacement."""
+def supports(owner, *methods):
+    return all(callable(getattr(owner, method, None)) for method in methods)
+
+
+def print_events(printer):
+    # Local contract for testing. Activate only complete, versioned lifecycle support.
+    events = printer.lookup_object('pc_print_events', None)
+    if getattr(events, 'api_version', None) != 1:
+        return None
+    if not supports(events, 'register_before_resume', 'register_line_filter', 'register_end'):
+        return None
+    return events
+
+
 class SplitPrintSpeed(SpeedPolicy):
     @classmethod
     def attach(cls, printer, task, toolhead):
-        port = printer.lookup_object('pc_print_events', None)
-        if port is None or getattr(port, 'api_version', 0) != 1:
+        events = print_events(printer)
+        if events is None:
             return None
-        return cls(printer, task, toolhead)
+        return cls(printer, task, toolhead, motion_enabled=supports(events, 'register_motion_filter'))
 
     def bind(self):
-        # The filter receives a physical move after flow correction. It returns
-        # only a speed, so neither the modal F register nor E can be modified.
-        self.port = self.heat_printer.lookup_object('pc_print_events')
-        self.port.register_motion_filter('print-companion-profiles', self.motion)
+        if self.motion_enabled:
+            events = print_events(self.heat_printer)
+            events.register_motion_filter('print-companion-profiles', self.motion)
 
     def motion(self, line, origin, target, speed):
         pending, self.pending = self.pending, None
@@ -25,10 +38,13 @@ class U1FilamentProfiles(ProfileController):
 
     def bind(self):
         self.held = False
-        if self.split_speed is None:
-            self.status.update(state='unsupported', message='Waiting for u1-base print and motion filters')
+        port = print_events(self.printer)
+        if port is None:
+            self.status.update(state='unsupported', message='Waiting for u1-base print lifecycle and line filter')
             return
-        port = self.split_speed.port
+        self.temperature_supported = True
+        self.pressure_supported = supports(self.task, 'suppress_pressure_advance_reset',
+                                           'resume_pressure_advance_reset')
         port.register_before_resume(self.OWNER, self.before_resume)
         port.register_line_filter(self.OWNER, self.filter_line)
         port.register_end(self.OWNER, self.release)
@@ -40,9 +56,9 @@ class U1FilamentProfiles(ProfileController):
             if self.vsd.file_position == 0:
                 self.release()
             self.prepare_file()
-            if self.plan and self.plan.enabled and not self.held:
+            if self.pressure_supported and self.plan and self.plan.enabled and not self.held:
                 task = self.task.get_status()
-                if not task.get('flow_calibrate') and self.plan.k_values(task, self.actual_k()):
+                if self.plan.saved_k(task):
                     self.task.suppress_pressure_advance_reset(self.OWNER)
                     self.held = True
         except Exception:
@@ -57,12 +73,14 @@ class U1FilamentProfiles(ProfileController):
             raise
 
     def release(self, *args):
-        if self.held:
-            self.task.resume_pressure_advance_reset(self.OWNER)
-            self.held = False
-        if self.split_speed:
-            self.split_speed.reset()
-        self.plan = None
+        try:
+            if self.held:
+                self.task.resume_pressure_advance_reset(self.OWNER)
+                self.held = False
+        finally:
+            if self.split_speed:
+                self.split_speed.reset()
+            self.plan = None
 
 
 def load_config(config):

@@ -1,6 +1,7 @@
 """Run in a fresh interpreter, with only the chosen managed packages on sys.path."""
 from pathlib import Path
 import sys
+import json
 import tempfile
 from unittest.mock import patch, Mock
 
@@ -58,3 +59,37 @@ with tempfile.TemporaryDirectory() as tmp, patch('threading.Thread.start'), \
     from u1_dryer_service import Dryer
     dryer = Dryer(lambda *_: {'status':{'u1_dryer':{'state':'idle'}}}, Path(tmp)/'dryer')
     assert dryer.state()['state'] == 'idle'
+
+    if not omitted:
+        with tempfile.TemporaryDirectory() as cold_dir, patch('threading.Thread.start') as starts:
+            keys = ('camera','telegram','assistant','notifications','voice')
+            switches = Path(cold_dir)/'modules.json'
+            switches.write_text(json.dumps(keys), encoding='utf8')
+            store2 = DataStore(Mock(), cold_dir)
+            u1_camera.serve.reset_mock()
+            cold = store2.features = Features(cold_dir, store2).start()
+            assert starts.call_count == 0 and cold.gallery is cold.bot is cold.announcements is None
+            def change(changes):
+                cold.apply_switch({'before':cold.state(),'changes':changes})
+            with patch('pc_features.atomic', side_effect=OSError('read-only')):
+                try:
+                    change({'telegram':True})
+                except OSError:
+                    pass
+                else:
+                    raise AssertionError('Expected settings save failure')
+            assert not cold.telegram_ready.is_set() and cold.state()['telegram'] == 'off'
+            initial_starts = starts.call_count
+            change({'telegram':True})
+            assert starts.call_count == initial_starts
+            assert cold.bot.gallery is None and cold.telegram_ready.is_set() and not cold.photos_ready.is_set()
+            change(dict.fromkeys(keys,True))
+            assert cold.gallery and cold.bot.gallery is cold.gallery and cold.photos_ready.is_set()
+            assert cold.announcements is not None and not cold.deferred and not cold.failed
+            count = starts.call_count
+            change(dict.fromkeys(keys,False))
+            assert not cold.telegram_ready.is_set() and not cold.photos_ready.is_set()
+            change(dict.fromkeys(keys,True))
+            assert cold.telegram_ready.is_set() and cold.photos_ready.is_set()
+            assert count > 0 and starts.call_count == count and u1_camera.serve.call_count == 1
+            assert json.loads(switches.read_text('utf8')) == []

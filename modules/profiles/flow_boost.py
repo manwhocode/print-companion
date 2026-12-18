@@ -88,6 +88,8 @@ def handle(store,operation,payload):
         name='extruder'+(str(head) if head else '')
         live=store.api('/printer/objects/query?print_stats&configfile=settings&print_task_config&u1_filament_profiles=split_speed&'+name+'=target,temperature,nozzle_volume_type,nozzle_diameter')['status']
         speed=live['u1_filament_profiles']['split_speed']
+        if not speed or speed.get('motionAvailable') is False:
+            raise ValueError('Motion control unavailable')
         task=live['print_task_config']
         if payload.get('once') is True and (live[name].get('nozzle_volume_type')!=mode or live[name].get('nozzle_diameter')!=.4):
             raise ValueError('Verify the physical nozzle for this print')

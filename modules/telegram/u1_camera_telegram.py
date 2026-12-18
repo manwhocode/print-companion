@@ -232,8 +232,10 @@ class TelegramPhotos:
                 if current['revision'] == value['revision']:
                     current.update(status=status, updatedAt=time.time()); write(self.config_path, current)
 
-    def run(self):
+    def run(self, ready=None):
         while True:
+            if ready is not None:
+                ready.wait()
             try: self.tick()
             except Exception: pass
             time.sleep(3)

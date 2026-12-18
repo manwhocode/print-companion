@@ -1,4 +1,5 @@
 import Vue from 'vue'
+import type { ProfileCapabilities } from './u1PrintControls'
 import { serviceRequest } from './u1DataClient'
 import { printerStream } from './u1Live'
 
@@ -15,7 +16,7 @@ export const presets: Record<string,ModuleName[]> = {
   Full: [...integrations]
 }
 
-const state = Vue.observable({ current: null as ModuleState | null, failed: false, blocked: false })
+const state = Vue.observable({ current: null as ModuleState | null, capabilities: null as ProfileCapabilities | null, failed: false, blocked: false })
 let sequence = 0
 
 async function update (payload: object) {
@@ -47,6 +48,7 @@ printerStream.subscribe(changes => {
   if (changes.has('reset')) {
     sequence++
     state.current = null
+    state.capabilities = null
     state.failed = false
     state.blocked = false
   }
@@ -55,6 +57,7 @@ printerStream.subscribe(changes => {
 const labels = {
   en: {
     blocked:'A selected module is busy. Finish its task and save again. No switches changed.',
+    printFeatures:'Automatic print controls', pressureAdvance:'Saved K', temperatures:'Temperature profiles', motion:'Max Boost', available:'Supported', unsupported:'Unavailable',
     services:'Integrations', equipment:'Printer modules', guard:'Finish active tasks before turning a module off. Presets only change integrations.',
     schedule:'Schedule and pause timer', recovery:'Print recovery', calibration:'Printer calibrations', models:'Calibration models', maintenance:'Maintenance',
     drying:'Filament drying', night:'Night mode', magnets:'Magnet pauses', feeders:'Feeders and quiet motion', speedtest:'Internet speed test',
@@ -65,6 +68,7 @@ const labels = {
   },
   ru: {
     blocked:'Один из модулей занят. Завершите его задачу и повторите сохранение. Настройки не изменились.',
+    printFeatures:'Автоматическое управление печатью', pressureAdvance:'Сохранённый K', temperatures:'Температурные профили', motion:'Максимальный буст', available:'Поддерживается', unsupported:'Недоступно',
     services:'Интеграции', equipment:'Модули принтера', guard:'Завершите активные задания перед отключением модуля. Готовые наборы меняют только интеграции.',
     schedule:'Расписание и таймер паузы', recovery:'Восстановление печати', calibration:'Калибровки принтера', models:'Модели калибровок', maintenance:'Обслуживание',
     drying:'Сушка филамента', night:'Ночной режим', magnets:'Паузы для магнитов', feeders:'Податчики и тихое движение', speedtest:'Скорость интернета',
@@ -75,6 +79,7 @@ const labels = {
   },
   de: {
     blocked:'Ein Modul ist noch aktiv. Beende die Aufgabe und speichere erneut. Die Einstellungen blieben unverändert.',
+    printFeatures:'Automatische Drucksteuerung', pressureAdvance:'Gespeicherter K-Wert', temperatures:'Temperaturprofile', motion:'Max Boost', available:'Unterstützt', unsupported:'Nicht verfügbar',
     services:'Integrationen', equipment:'Druckermodule', guard:'Beende laufende Aufgaben vor dem Ausschalten. Voreinstellungen ändern nur die Integrationen.',
     schedule:'Zeitplan und Pausentimer', recovery:'Druckwiederherstellung', calibration:'Druckerkalibrierung', models:'Kalibriermodelle', maintenance:'Wartung',
     drying:'Filamenttrocknung', night:'Nachtmodus', magnets:'Magnetpausen', feeders:'Zuführung und leiser Betrieb', speedtest:'Internetgeschwindigkeit',

@@ -16,6 +16,19 @@ This local proposal has no assigned owner, upstream issue or compatibility guara
 
 Use the existing print-task-config owner for `suppress_pressure_advance_reset` and `resume_pressure_advance_reset`. Preserve the native calibration choice. Manual global speed and flow use M220 and M221. A global multiplier cannot preserve first layers, bridges, outer walls and travel like selective boost does.
 
+## Independent capabilities in the local prototype
+
+The integration tests exercise partial support so maintainers can review the callbacks in stages.
+
+| Available callbacks | Behaviour |
+| --- | --- |
+| Missing initial start/resume, line filtering or end notification | No profile hooks. Keep manual M220 and M221. |
+| Complete lifecycle and line filtering | Allow temperature profiles. Preserve tower steps and heater-off commands. |
+| Lifecycle and both reset operations | Also allow stored K. Native calibration takes priority. Release suppression on error and on every terminal path. |
+| Lifecycle and motion filtering | Allow selective speed control on compatible files even when K suppression is unavailable. |
+
+The three flags report integration support. Job eligibility still depends on the active printer state, matching material and the file. The proposed port name and signatures are local to the test harness and development adapter.
+
 ## Acceptance
 
 With zero subscribers, stock behaviour must be identical. Define duplicate-owner rejection, callback order, exceptions, cleanup, conflicts and restart behaviour. Test two independent consumers, invalid files, double resume, pause on a layer, canceled and completed jobs, failed cameras, stale samples, tool swaps and unsubscribe. Validate command signatures on supported U1 firmware before enabling any new registrations. Request a separate klipper-dynamic-config service for feeder and motion settings. Only ship .dcfg files once the provider exists and removal is tested.

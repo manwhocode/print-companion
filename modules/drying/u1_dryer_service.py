@@ -11,8 +11,13 @@ class Dryer:
   except FileNotFoundError:return True
   except (ValueError,OSError):return False
  def state(self):
-  from u1_alexa import state as alexa_state
-  a=alexa_state();config=a.get('config',{})
+  a={}
+  if getattr(self,'speech_available',lambda:True)():
+   try:
+    from u1_alexa import state as alexa_state
+    a=alexa_state()
+   except (ImportError,OSError,ValueError):pass
+  config=a.get('config',{})
   available=a.get('phase')=='connected' and config.get('enabled') is True and bool(set(config.get('targets',[])) & set(config.get('confirmed',[])))
   return {**self.api('/printer/objects/query?u1_dryer')['status']['u1_dryer'],'alexaNotifications':self.notifications(),'alexaAvailable':available}
  def configure_notifications(self,payload):

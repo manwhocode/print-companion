@@ -7,6 +7,9 @@ import unittest
 from unittest.mock import Mock, patch
 
 import media
+from pc_features import Features
+from telegram_alerts import Alerts
+from u1_camera_telegram import TelegramPhotos
 import u1_camera
 from u1_telegram_control import TelegramControl
 from u1_telegram_menu import dispatch
@@ -20,17 +23,20 @@ class MediaTests(unittest.TestCase):
         self.addCleanup(cache.cleanup)
         self.gallery = u1_camera.CameraGallery(Mock(), Path(cache.name) / "camera")
         self.gallery.camera.snapshot.return_value = b"\xff\xd8sample\xff\xd9"
-        self.sender = self.gallery.telegram
+        self.services = Features(self.gallery.folder.parent)
+        self.services.installed.update(('camera', 'telegram', 'voice', 'assistant'))
+        self.services.gallery = self.gallery
+        self.sender = self.services.telegram = TelegramPhotos(self.gallery.folder, Mock(), autostart=False)
         self.sender.call = Mock()
         self.sender.save(dict(botToken=TOKEN, chatId="7", errorsEnabled=True))
-        self.alerts = media.Alerts(self.gallery)
+        self.alerts = Alerts(self.services)
         self.row = dict(source="u1", jobId="13", time=time.time(), code="0001-0531-0000-0007",
                         message="Offline demo", filename="demo.gcode")
         self.server = None
 
     def send(self, action, method="GET", body=None, **extra):
         if not self.server:
-            self.server = u1_camera.serve(self.gallery, port=0)
+            self.server = u1_camera.serve(self.gallery, port=0, services=self.services)
             self.addCleanup(self.server.server_close)
             self.addCleanup(self.server.shutdown)
         conn = http.client.HTTPConnection(*self.server.server_address, timeout=3)

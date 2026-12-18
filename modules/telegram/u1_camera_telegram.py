@@ -25,6 +25,7 @@ class TelegramPhotos:
         self.folder = Path(folder)
         self.moon = moon
         self.lock = threading.RLock()
+        self.available = lambda: True
         self.config_path = self.folder / 'telegram-private.json'
         self.queue_path = self.folder / 'telegram-outbox.json'
         try:
@@ -185,7 +186,12 @@ class TelegramPhotos:
     def test(self, row, caption='Print Companion · Telegram'):
         value = self.config()
         if not value.get('botToken') or not value.get('chatId'): raise ValueError('Connect Telegram first')
-        try: self.send({**value, 'caption': caption}, row); status = 'sent'
+        try:
+            if row is None:
+                self.call(value['botToken'], 'sendMessage', {'chat_id': value['chatId'], 'text': caption})
+            else:
+                self.send({**value, 'caption': caption}, row)
+            status = 'sent'
         except Exception: status = 'failed'
         with self.lock:
             current = self.config()
@@ -195,6 +201,7 @@ class TelegramPhotos:
         return {'ok': True}
 
     def tick(self):
+        if not self.available(): return
         with self.lock:
             value = self.config(); queue = self.queue()
             if not value.get('enabled') or not any(row['state'] == 'waiting' for row in queue): return
@@ -207,7 +214,7 @@ class TelegramPhotos:
             completed = not expired and related[0].get('status') == 'completed'
             with self.lock:
                 current = self.config()
-                if current['revision'] != value['revision'] or not current.get('enabled'): return
+                if not self.available() or current['revision'] != value['revision'] or not current.get('enabled'): return
                 latest = self.queue()
                 saved = next((item for item in latest if item['id'] == row['id']), None)
                 if saved is None or saved['state'] != 'waiting': continue

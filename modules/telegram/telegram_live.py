@@ -8,12 +8,10 @@ import subprocess
 import threading
 import time
 from urllib.parse import parse_qsl
+from pc_node import NODE
 
 ORIGIN = "https://u1-companion-live.print-companion-u1.workers.dev"
 HOME = Path(__file__).resolve().parent
-NODE = HOME.parent / "alexa" / "node"
-if HOME.parent.parent.name == 'print-companion-telegram':
-    NODE = HOME.parents[2] / 'print-companion-voice/files/alexa/node'
 COPY = {
     "ru": ("Онлайн-камера", "Открыть камеру", "Откройте в течение 5 минут. Просмотр до 30 минут через зашифрованное соединение.", "Завершить просмотр", "Трансляция закрыта.", "Нет связи с видеосервером. Попробуйте /live позже."),
     "de": ("Live-Kamera", "Kamera öffnen", "Innerhalb von 5 Minuten öffnen. Bis zu 30 Minuten verschlüsselte Übertragung.", "Übertragung beenden", "Übertragung beendet.", "Kameraserver nicht erreichbar. Später /live versuchen."),
@@ -43,7 +41,7 @@ def verify(raw, cfg, now):
 
 def active(bot, cfg, proc):
     current = bot.sender.config()
-    return (getattr(bot, '_viewer', None) is proc and current.get('controlEnabled') is True
+    return (bot.active(current) and bot.supports('live') and getattr(bot, '_viewer', None) is proc and current.get('controlEnabled') is True
             and all(current.get(k) == cfg[k] for k in ('revision','botToken','chatId','controlSince')))
 
 
@@ -167,6 +165,7 @@ def command(bot, cfg, action, handle=None):
         if action == 'stoplive':
             bot.say(cfg, COPY[lang][4])
             return
+        if not bot.supports('live'): return
         secret = secrets.token_hex(32)
         try:
             proc = subprocess.Popen([str(NODE), '--max-old-space-size=32', str(HOME/'live.cjs')],

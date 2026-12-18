@@ -15,23 +15,11 @@ def run():
     import fcntl
     with open('/userdata/bespok3d/var/lib/print-companion-accounting/accounting.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        try:
-            from u1_camera import start_preview
-            alerts = start_preview()
-        except Exception:
-            logging.warning('Media unavailable; accounting stays online')
-            alerts = None
-        try:
-            import voice
-            voice.start()
-        except Exception:
-            logging.warning('Voice unavailable; accounting stays online')
-        try:
-            import announcements
-            announcements.start()
-        except Exception:
-            logging.warning('Announcements unavailable; accounting stays online')
+        from pc_features import Features
         store = DataStore(api, calibration_execute=lambda script: api('/printer/gcode/script', {'script': script}, timeout=1800), print_start=native_start)
+        store.features = Features(store.folder).start()
+        store.dryer.speech_available = lambda: store.features.enabled('voice') and store.features.enabled('notifications')
+        alerts = store.features.notifications
         error_monitor = ErrorMonitor(api, get_item)
         error_stream = None
         import direct_api

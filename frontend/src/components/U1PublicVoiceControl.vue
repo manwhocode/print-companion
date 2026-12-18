@@ -65,7 +65,7 @@
         {{ state?.pending ? $u1t('Отмена') : $u1t('Отключить навык Alexa') }}
       </v-btn>
     </div>
-    <u1-alexa />
+    <u1-alexa v-if="announcementsOn" />
     </template>
   </div>
 </template>
@@ -74,6 +74,7 @@
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
 import { voiceRequest } from '@/utils/voiceRequest'
+import { modules } from '@/utils/u1Modules'
 import U1Alexa from '@/components/U1Alexa.vue'
 
 interface PublicVoiceState {
@@ -89,6 +90,7 @@ interface PublicVoiceState {
 
 @Component({ components: { U1Alexa } })
 export default class U1PublicVoiceControl extends Vue {
+  get announcementsOn () { return modules.on('notifications') }
   state: PublicVoiceState | null = null
   broker = ''
   busy = false

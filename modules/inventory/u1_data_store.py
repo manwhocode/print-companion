@@ -636,6 +636,8 @@ class DataStore:
         operation = request.get('operation')
         payload = request.get('payload', {})
         if 'b3VoiceLink' in request:
+            if hasattr(self, 'features') and not self.features.enabled('voice'):
+                raise PermissionError('Alexa disabled')
             from voice import validate_link
             validate_link(request['b3VoiceLink'])
         from pc_routes import dispatch

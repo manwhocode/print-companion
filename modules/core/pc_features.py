@@ -1,0 +1,168 @@
+"""Independent optional services. Keep pre-split credential paths across upgrades."""
+import json
+import logging
+from pathlib import Path
+import threading
+
+from pc_notifications import Notifications
+from pc_storage import atomic
+
+KEYS = ('camera', 'telegram', 'voice', 'assistant', 'notifications')
+
+
+def background(name, target):
+    threading.Thread(target=target, name=name, daemon=True).start()
+
+
+class Features:
+    def __init__(self, data):
+        data = Path(data)
+        self.folder = data / 'camera'  # Existing bot keys, outbox and private SSH socket.
+        self.path = data / 'modules.json'
+        self.lock = threading.Lock()
+        self.installed = {'notifications'}
+        self.disabled = frozenset()
+        self.failed = set()
+        self.gallery = self.bot = self.telegram = self.announcements = None
+        self.control_available = False
+        self.notifications = Notifications(lambda: self.enabled('notifications'))
+        try:
+            values = json.loads(self.path.read_text('utf8'))
+            if not isinstance(values, list) or not set(values) <= set(KEYS):
+                raise ValueError()
+            self.disabled = frozenset(values)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, TypeError):
+            logging.warning('Cannot read module switches. Optional services paused.')
+            self.disabled = frozenset(KEYS)
+
+    def enabled(self, name):
+        return name in self.installed and name not in self.disabled and name not in self.failed
+
+    def state(self):
+        return {key: ('failed' if key in self.failed else 'missing' if key not in self.installed
+                      else 'on' if self.enabled(key) else 'off') for key in KEYS}
+
+    def change_switch(self, payload):
+        changes = payload.get('changes')
+        if set(payload) != {'changes', 'before'} or not isinstance(changes, dict) or not changes:
+            raise ValueError('Invalid module switch')
+        with self.lock:
+            if payload['before'] != self.state():
+                raise ValueError('Module state changed')
+            updated = set(self.disabled)
+            for key, enabled in changes.items():
+                if key not in self.installed or key in self.failed or type(enabled) is not bool:
+                    raise ValueError('Invalid module switch')
+                if enabled:
+                    updated.discard(key)
+                else:
+                    updated.add(key)
+            changed = updated ^ self.disabled
+            if changed:
+                atomic(self.path, json.dumps(sorted(updated)).encode())
+                self.disabled = frozenset(updated)
+                if self.bot and changed & {'camera', 'telegram'}:
+                    try:
+                        self.bot.modules_changed('telegram' if 'telegram' in changed else 'camera')
+                    except Exception:
+                        logging.warning('Cannot refresh Telegram controls. Module switches still enforced.')
+                if self.announcements and changed & {'voice', 'notifications'}:
+                    self.announcements.refresh()
+            return self.state()
+
+    def start(self):
+        for name in ('camera', 'assistant', 'telegram', 'voice'):
+            try:
+                self.installed.add(name)
+                getattr(self, 'start_' + name)()
+            except ModuleNotFoundError as exc:
+                self.installed.discard(name)
+                if exc.name != {'camera':'u1_camera', 'assistant':'advisor',
+                                'telegram':'u1_camera_telegram', 'voice':'voice'}[name]:
+                    self.failed.add(name)
+                    logging.warning('%s dependency unavailable', name)
+            except Exception:
+                self.failed.add(name)
+                logging.warning('%s unavailable. Other services continue.', name)
+        try:
+            import media
+            self.folder.mkdir(parents=True, mode=0o700, exist_ok=True)
+            self.local = media.setup_socket(self)
+        except Exception:
+            logging.warning('Private pairing socket unavailable')
+        return self
+
+    def start_camera(self):
+        import u1_camera
+        gallery = u1_camera.CameraGallery(u1_camera.StockCamera(), self.folder,
+                                          notifications=self.notifications)
+        self.server = u1_camera.serve(gallery, services=self)
+        if not self.server:
+            raise RuntimeError('Preview port unavailable')
+        self.gallery = gallery
+
+    def start_assistant(self):
+        import advisor, proposals  # Validate the optional package without opening a session.
+
+    def start_voice(self):
+        import voice
+        voice.start(lambda: self.enabled('voice'))
+        try:
+            import announcements
+            self.announcements = announcements
+            announcements.start(lambda: self.enabled('voice') and self.enabled('notifications'))
+        except Exception:
+            logging.warning('Alexa announcements unavailable. Commands remain independent.')
+
+    def start_telegram(self):
+        from u1_camera_telegram import TelegramPhotos
+        from pc_moon_client import api
+        from telegram_alerts import Alerts
+        self.folder.mkdir(parents=True, mode=0o700, exist_ok=True)
+        self.telegram = TelegramPhotos(self.folder, api, autostart=False)
+        self.telegram.available = lambda: self.enabled('telegram') and self.enabled('notifications') and self.enabled('camera')
+        self.alerts = Alerts(self)
+        self.notifications.on('print.errors', self.alerts.observe)
+        self.notifications.on('photo.ready', self.enqueue)
+        background('b3-print-alerts', self.alerts.run)
+        background('u1-photo-telegram', self.telegram.run)
+        try:
+            from u1_telegram_control import TelegramControl
+            import telegram_ui
+            self.bot = TelegramControl(self.telegram, self.gallery, enabled=self.enabled)
+            self.control_available = True
+            background('u1-telegram-control', self.bot.run)
+            background('b3-companion-link', lambda: telegram_ui.restore_chat_menu(self.bot))
+        except Exception:
+            logging.warning('Telegram control unavailable. Notifications remain independent.')
+
+    def enqueue(self, row):
+        if self.enabled('telegram') and self.enabled('camera'):
+            self.telegram.enqueue(row)
+
+    def change(self, action, payload):
+        if not self.enabled('telegram') or self.telegram is None:
+            raise ValueError('Telegram unavailable')
+        camera = self.enabled('camera') and self.gallery is not None
+        if action == 'telegram_state':
+            return {**self.telegram.state(), 'controlAvailable': self.control_available,
+                    'cameraAvailable': camera}
+        if action == 'telegram_settings':
+            if payload.get('controlEnabled') is True and not self.control_available:
+                raise ValueError('Telegram control unavailable')
+            if not camera and payload.get('enabled') and not self.telegram.config().get('enabled'):
+                raise ValueError('Camera unavailable')
+            result = self.telegram.save(payload)
+            if result['enabled'] and camera:
+                self.gallery.change('settings', {'finishPhoto': True})
+            return result
+        if action == 'telegram_pair':
+            return self.telegram.pair()
+        if action == 'telegram_connect':
+            return self.telegram.connect()
+        if action == 'telegram_test':
+            row = self.gallery.capture_lit() if camera else None
+            return self.telegram.test(row, str(payload.get('caption', 'Print Companion · Telegram'))[:200])
+        raise ValueError('Unknown Telegram action')

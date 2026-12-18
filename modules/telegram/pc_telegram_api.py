@@ -1,4 +1,6 @@
 def dispatch(self, ident, operation, payload):
+    if hasattr(self, 'features') and not self.features.enabled('telegram'):
+        raise ValueError('Telegram disabled')
     if operation=='telegram_link_status':
         from telegram_ui import link_status
         return link_status()

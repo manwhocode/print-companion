@@ -5,7 +5,7 @@ Python 3.11+, Node 24, npm and the Bespok3d builder at commit `6a3c75ed4c743dbb0
 ```sh
 cd frontend
 npm ci
-node node_modules/vitest/vitest.mjs run src/utils/u1UpdateClient.spec.ts src/utils/u1Polling.spec.ts src/utils/u1Panel.spec.ts src/utils/u1Live.spec.ts
+node node_modules/vitest/vitest.mjs run src/utils/u1UpdateClient.spec.ts src/utils/u1Polling.spec.ts src/utils/u1Panel.spec.ts src/utils/u1Live.spec.ts src/utils/u1Modules.spec.ts
 npm run build
 cd ..
 python3 -B tools/check_channel.py
@@ -36,3 +36,9 @@ The player uses `print_player_state` with `{panel:true}` to read display and pro
 Maintain shared changes on main. Merge them to bespok3d via tools/sync-editions.ps1. Do not copy built files between checkouts. Both branches build both packages for checks. The default edition and the public update channel are chosen separately. Tag the CLI as standalone-vVERSION and each plugin as plugin-NAME-vVERSION. The development workflow does not publish artifacts to a catalog or touch a printer. Rebuild and sign on Linux only after approval and device qualification. Never sign a development package in place.
 
 See [review follow-up](u1-base-proposal.md), [module status](STATUS.ru.md), [license](../LICENSE) and [notices](../NOTICE.md).
+
+## Integration checks
+
+The managed camera, Telegram, voice and assistant packages require the core. The core holds the verified Node executable shared by live video and announcements. Keep its file mode 755 in both installers. The optional module tests run each combination in a fresh interpreter, with external network, real clients and printer commands disabled. Browser tests check preset changes, the common session and the HTTP read-only boundary.
+
+On HTTP-only installations the existing private SSH helper accepts an additional command. From the installed files directory, run python3 -I -B pair.py modules and pick one installed service. The helper uses the same validated state change as the HTTPS settings panel. Changing switches leaves pairing records intact. Automatic notifications pause separately from bot and voice control.

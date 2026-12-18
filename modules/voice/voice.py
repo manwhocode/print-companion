@@ -13,6 +13,7 @@ from u1_voice_control import ROOT, Voice, config
 
 PUBLIC = ROOT / "public"
 LOCK = threading.Lock()
+_enabled = lambda: True
 ACTIONS = {"voice_public_" + op for op in ("state", "start", "check", "approve", "disconnect")}
 
 
@@ -28,6 +29,8 @@ def configure(action, payload, root=PUBLIC):
 
 
 def linked_key(root=PUBLIC):
+    if not _enabled():
+        return None
     cfg = config(root)
     if (cfg.get("enabled") is True and not cfg.get("revoking") and cfg.get("broker") == PUBLIC_BROKER
             and cfg.get("skillId") == PUBLIC_SKILL and re.fullmatch("[0-9a-f]{64}", cfg.get("userHash", ""))
@@ -143,5 +146,7 @@ async def run():
         await asyncio.sleep(delay)
 
 
-def start():
+def start(enabled=lambda: True):
+    global _enabled
+    _enabled = enabled
     threading.Thread(target=lambda: asyncio.run(run()), name="b3-alexa", daemon=True).start()

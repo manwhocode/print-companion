@@ -67,9 +67,9 @@
           <template #data="{ active }"><u1-data-backup v-if="active" inline @imported="reloadUserData" /></template>
         </u1-program-settings>
 
-        <v-btn outlined class="main-gpt-button px-0" title="GPT" :aria-label="$u1t('Открыть чат GPT')"
+        <v-btn v-if="moduleOn('assistant')" outlined class="main-gpt-button px-0" title="GPT" :aria-label="$u1t('Открыть чат GPT')"
                aria-haspopup="dialog" :aria-expanded="gptOpen" @click="openGpt">GPT</v-btn>
-        <u1-printer-camera /></div><small class="b3-channel">{{ edition }}</small></div>
+        <u1-printer-camera v-if="moduleOn('camera')" /></div><small class="b3-channel">{{ edition }}</small></div>
       </div>
       <u1-calibration ref="calibrations" hide-launcher @saved="reloadUserData" /><u1-maintenance ref="maintenance" @runtime="runtimeSeconds = $event" @reset-calibrations="calibrationSection = null">
         <template #calibrations>
@@ -96,7 +96,7 @@
         </template>
       </u1-maintenance>
       </v-card>
-    <v-dialog v-model="gptOpen" max-width="880" scrollable content-class="u1-dialog u1-unified-dialog"><v-card><u1-dialog-close @close="gptOpen = false" /><v-card-title>GPT</v-card-title><v-card-text><b3-advisor v-if="gptOpen" /></v-card-text></v-card></v-dialog>
+    <v-dialog v-if="moduleOn('assistant')" v-model="gptOpen" max-width="880" scrollable content-class="u1-dialog u1-unified-dialog"><v-card><u1-dialog-close @close="gptOpen = false" /><v-card-title>GPT</v-card-title><v-card-text><b3-advisor v-if="gptOpen" /></v-card-text></v-card></v-dialog>
     <div v-show="showsUsage" class="overview-grid">
       <u1-print-player ref="printPlayer" :race-style="raceStyle" :accent-color="accentColor" @timer="openPauseTimer">
         <div class="maintenance-tools"><u1-scheduler /><u1-timed-pause ref="pauseTimer" /><u1-recovery /></div>
@@ -329,6 +329,7 @@ import { helpCopy } from '@/utils/calHelp'
 import U1Calibration from '@/components/U1Calibration.vue'
 import CalibrationHeads from '@/components/CalibrationHeads.vue'
 import { mdiBugOutline, mdiLightbulbOutline } from '@mdi/js'
+import { modules } from '@/utils/u1Modules'
 import U1ProgramSettings from '@/components/U1ProgramSettings.vue'
 import U1Dryer from '@/components/U1Dryer.vue'
 import U1Maintenance from '@/components/U1Maintenance.vue'
@@ -551,8 +552,10 @@ export default class U1Filaments extends Vue {
   bugIcon = mdiBugOutline
   ideaIcon = mdiLightbulbOutline
   feedbackTitle (kind: 'bug' | 'idea') { return this.$u1t(kind === 'bug' ? 'Сообщить об ошибке' : 'Предложить идею') }
+  moduleOn = modules.on
   gptOpen = false
   async openGpt () {
+    if (!modules.on('assistant')) return
     if (location.protocol === 'http:') {
       try {
         const res = await fetch('/print-companion/secure-chat.json', { cache:'no-store', redirect:'error' })
@@ -699,8 +702,9 @@ export default class U1Filaments extends Vue {
   get qrPayload () { const head = this.heads[this.qrSlot ?? 0]; return 'u1filament:' + JSON.stringify({ material: head.material, hex: head.hex, ...(head.manufacturer ? { manufacturer: head.manufacturer } : {}) }) }
   async openQr (slot: number) { this.qrSlot = slot; this.labelPng = ''; this.photoStatus = ''; await this.$nextTick(); await this.downloadQr() }
   async mounted () {
+    void modules.refresh()
     const setup = this.$route.query.pcSetup
-    const sections: Record<string,number> = { connection:0, telegram:4, alexa:5, gpt:7 }
+    const sections: Record<string,number> = { connection:0, telegram:4, alexa:5, gpt:8, modules:10 }
     if (location.protocol === 'https:' && window.isSecureContext && typeof setup === 'string' &&
         Object.prototype.hasOwnProperty.call(sections, setup)) {
       const settings = this.$refs.programSettings as U1ProgramSettings
@@ -721,6 +725,7 @@ export default class U1Filaments extends Vue {
         this.livePressureAdvance = [null,null,null,null]
         return
       }
+      if (changes.has('connected')) void modules.refresh()
       if (changes.has('pressure') || changes.has('heads') || changes.has('connected')) this.updateLiveHeads()
     })
     document.addEventListener('visibilitychange', this.updateLiveHeads)

@@ -45,7 +45,7 @@ def ui(files,edition):
     save(page,html.replace('<html ',f'<html data-companion="{edition}" '))
     save(dst/'addon-status.json',dict(version=VERSION,installMode=edition))
 
-def voice_runtime(dst):
+def extract_runtime(dst, node_only):
     archive=ROOT/'vendor/alexa-runtime.zip'
     if sha(archive.read_bytes())!=archive.with_suffix('.sha256').read_text('ascii').strip():
         raise ValueError('Alexa runtime hash mismatch')
@@ -55,7 +55,8 @@ def voice_runtime(dst):
                 any(c in n for c in ('\\',':')) or '..' in n.split('/') or
                 n.endswith(('.exe','.pyc')) or '.mypy_cache' in n.split('/')):
                 raise ValueError(n)
-            z.extract(n,dst)
+            if (n == 'node') == node_only:
+                z.extract(n,dst)
 
 def payload(files,k,edition):
     files.mkdir(parents=True,exist_ok=True)
@@ -68,6 +69,8 @@ def payload(files,k,edition):
         render(p,out/p.name,edition)
     if k=='core':
         ui(files,edition)
+        extract_runtime(files/'runtime', True)
+        (files/'runtime'/'node').chmod(0o755)
         render(ROOT/'integration/core/location.conf.tmpl',files/'location.conf.tmpl',edition)
         shutil.copytree(ASSETS/'files/licenses',files/'licenses')
         save(files/'runtime.json',dict(version=VERSION,edition=edition,modules=[
@@ -80,9 +83,8 @@ def payload(files,k,edition):
         dst=files/name
         shutil.copytree(ASSETS/'files'/name,dst,ignore=shutil.ignore_patterns('.mypy_cache','__pycache__','*.pyc','node','node_modules'))
         if k=='voice':
-            voice_runtime(dst)
+            extract_runtime(dst, False)
             render(ASSETS/'files/alexa/bridge.cjs',dst/'bridge.cjs',edition)
-            (dst/'node').chmod(0o755)
     if k in HOOKS:
         cfg=HOOKS[k]+'.cfg'
         save(files/'klipper'/cfg,(ROOT/'integration'/cfg).read_text('utf8'))
@@ -94,8 +96,8 @@ def manifest(k):
     name=plugin(k)
     title,description=MODULES[k]
     place=[]; restart=[]; permissions=[]
-    deps={'home':['print-companion'],'profiles':['u1-base-print-task-config'],
-          'camera':[plugin('telegram')], 'telegram':[plugin('voice')],
+    deps={**{key:['print-companion'] for key in ('home','camera','telegram','voice','assistant')},
+          'profiles':['u1-base-print-task-config'],
           'core':[plugin(key) for key in MODULES if key not in OPTIONAL|{'core','home'}]}.get(k,[])
     install={}
     if k in ('home','core'):
@@ -178,7 +180,7 @@ def validate_package(z,source):
             n=row['path']=row['path'].replace('\\','/')
             if n.startswith('/') or '..' in n.split('/') or not n.startswith(('files/','doc/')):
                 raise ValueError(n)
-            if n=='files/alexa/node': row['mode']='755'
+            if n=='files/runtime/node': row['mode']='755'
             if sha(f.read(n))!=row['sha256'] or sha((source/m['name']/n).read_bytes())!=row['sha256']:
                 raise ValueError(n)
         if set(f.namelist())!={v['path'] for v in m['files']}|{'manifest.json'}:raise ValueError(z)

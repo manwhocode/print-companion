@@ -19,7 +19,6 @@ import zipfile
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
-from u1_camera_telegram import TelegramPhotos
 
 EXPORT_LIMIT = 128 * 1024 * 1024
 PHOTO_LIMIT = 4 * 1024 * 1024
@@ -109,7 +108,7 @@ def atomic(path, value):
 
 
 class CameraGallery:
-    def __init__(self, camera, folder='/userdata/bespok3d/var/lib/print-companion-accounting/filament-ui-data/camera'):
+    def __init__(self, camera, folder='/userdata/bespok3d/var/lib/print-companion-accounting/filament-ui-data/camera', notifications=None):
         self.camera = camera
         self.folder = Path(folder)
         self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -121,8 +120,7 @@ class CameraGallery:
         key = self.folder / 'hook.key'
         if not key.exists(): atomic(key, secrets.token_hex(24))
         self.hook_key = json.loads(key.read_text())
-        self.telegram = TelegramPhotos(self.folder, moon, autostart=False)
-        self.control_available = False
+        self.notifications = notifications
 
     def settings(self):
         try: return json.loads((self.folder / 'settings.json').read_text())
@@ -143,7 +141,7 @@ class CameraGallery:
 
     def state(self):
         light = moon('/printer/objects/query?led%20cavity_led')['status']['led cavity_led']['color_data'][0][3]
-        return {'token': self.token, 'light': light > 0, 'photos': self.entries(), 'telegram': {**self.telegram.state(), 'controlAvailable': self.control_available}, **self.settings()}
+        return {'token': self.token, 'light': light > 0, 'photos': self.entries(), **self.settings()}
 
     def capture(self, source='manual', filename='', after=0, before=0):
         with self.lock:
@@ -170,8 +168,8 @@ class CameraGallery:
                 raise
             if source == 'finish':
                 atomic(self.folder / 'settings.json', {**self.settings(), 'lastError': False})
-                try: self.telegram.enqueue(row)
-                except Exception: logging.warning('Telegram photo queue unavailable; photo remains saved')
+                if self.notifications:
+                    self.notifications.publish('photo.ready', row)
             return row
 
     def capture_lit(self, source='manual', expected='', before=0):
@@ -196,17 +194,6 @@ class CameraGallery:
                     moon('/printer/gcode/script', {'script': 'SET_LED LED=cavity_led WHITE=%.6f' % previous})
 
     def change(self, action, payload):
-        if action == 'telegram_settings':
-            if payload.get('controlEnabled') is True and not self.control_available: raise ValueError('Telegram control unavailable')
-            result = self.telegram.save(payload)
-            if result['enabled']:
-                with self.lock: atomic(self.folder / 'settings.json', {**self.settings(), 'finishPhoto': True})
-            return result
-        if action == 'telegram_pair': return self.telegram.pair()
-        if action == 'telegram_connect': return self.telegram.connect()
-        if action == 'telegram_test':
-            row = self.capture_lit()
-            return self.telegram.test(row, str(payload.get('caption', 'Print Companion · Telegram'))[:200])
         if action == 'capture':
             return self.capture_lit()
         if action == 'light':
@@ -217,8 +204,6 @@ class CameraGallery:
         with self.lock:
             if action == 'settings' and type(payload.get('finishPhoto')) is bool:
                 atomic(self.folder / 'settings.json', {**self.settings(), 'finishPhoto': payload['finishPhoto']})
-                if not payload['finishPhoto']:
-                    self.telegram.save({'enabled': False})
             elif action == 'delete':
                 paths = self.selected(payload)
                 for path in paths:
@@ -245,7 +230,7 @@ class CameraGallery:
         return paths
 
 
-def serve(gallery, port=18786):
+def serve(gallery, port=18786, services=None):
     camera = gallery.camera
     clients = threading.BoundedSemaphore(4)
     exports = threading.BoundedSemaphore(1)
@@ -258,7 +243,14 @@ def serve(gallery, port=18786):
         def log_message(self, *_):
             pass
 
+        def online(self):
+            if services is not None and not services.enabled('camera'):
+                self.json(503, {'error': 'camera_unavailable'})
+                return False
+            return True
+
         def do_GET(self):
+            if not self.online(): return
             url = urlsplit(self.path)
             params = parse_qs(url.query)
             action = params.get('action', [''])[0]
@@ -274,9 +266,9 @@ def serve(gallery, port=18786):
                 return
             try:
                 if action == 'telegram_state':
-                    self.json(200, {'token': gallery.token, 'telegram': {**gallery.telegram.state(), 'controlAvailable': gallery.control_available}}); return
+                    self.json(200, {'token': gallery.token, 'telegram': services.change('telegram_state', {})}); return
                 if action == 'state':
-                    self.json(200, {k:v for k,v in gallery.state().items() if k != 'telegram'}); return
+                    self.json(200, gallery.state()); return
                 if action == 'photo':
                     frame = gallery.photo(params.get('id', [''])[0]).read_bytes()
                 else:
@@ -303,6 +295,7 @@ def serve(gallery, port=18786):
             self.end_headers(); self.wfile.write(data)
 
         def do_POST(self):
+            if not self.online(): return
             if not clients.acquire(blocking=False):
                 self.json(503, {'error': 'camera_busy'}); return
             try: self.post_action()
@@ -349,7 +342,9 @@ def serve(gallery, port=18786):
                             for path in paths: zipped.write(path, 'U1-' + path.name)
                     finally: exports.release()
                     return
-                elif action.startswith(('telegram_', 'voice_', 'advisor_')): result = media.settings(gallery, action, payload, self.headers)
+                elif services and action.startswith(('telegram_', 'voice_', 'advisor_')):
+                    # Compatibility for older tabs. New clients use the common RPC.
+                    result = media.settings(services, action, payload, self.headers)
                 else: result = gallery.change(action, payload)
                 self.json(200, result)
             except (BrokenPipeError, ConnectionResetError): pass
@@ -369,27 +364,3 @@ def serve(gallery, port=18786):
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, name='u1-camera-preview', daemon=True).start()
     return server
-
-
-def start_preview():
-    gallery = CameraGallery(StockCamera())
-    server = serve(gallery)
-    if not server:
-        return None
-    try:
-        media.setup_socket(gallery)
-    except Exception:
-        logging.warning('Local Telegram setup socket unavailable')
-    alerts = media.Alerts(gallery)
-    threading.Thread(target=alerts.run, name='b3-print-alerts', daemon=True).start()
-    threading.Thread(target=gallery.telegram.run, name='u1-photo-telegram', daemon=True).start()
-    try:
-        from u1_telegram_control import TelegramControl
-        control = TelegramControl(gallery.telegram, gallery)
-        threading.Thread(target=control.run, name='u1-telegram-control', daemon=True).start()
-        gallery.control_available = True
-        import telegram_ui
-        threading.Thread(target=telegram_ui.restore_chat_menu,args=(control,),name='b3-companion-link',daemon=True).start()
-    except Exception:
-        logging.warning('Telegram control unavailable; camera and accounting remain enabled')
-    return alerts

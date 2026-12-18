@@ -95,10 +95,10 @@ class Handler(BaseHTTPRequestHandler):
         mode = h.get('X-Companion-Action')
         gate = self.server.access
         broker = self.server.broker
-        if mode == 'call' and not gate.valid(origin, h.get('X-Companion-Session')):
+        if mode in ('call','integration','modules') and not gate.valid(origin, h.get('X-Companion-Session')):
             return self.respond(401, {'renew':True})
         size = int(h.get('Content-Length','0'))
-        if not 0 < size <= (MAX_BODY if mode == 'call' else 256):
+        if not 0 < size <= (MAX_BODY if mode == 'call' else 128*1024 if mode == 'integration' else 1024 if mode == 'modules' else 256):
             return self.respond(413, {'ok':False})
         self.connection.settimeout(12)
         raw = self.rfile.read(size)
@@ -114,6 +114,22 @@ class Handler(BaseHTTPRequestHandler):
             if not KEY.fullmatch(challenge):
                 raise PermissionError()
             return self.respond(200, {'token':gate.open(broker.store, origin, challenge)})
+        if mode == 'modules':
+            features = broker.store.features
+            if data and scheme != 'https':
+                raise PermissionError()
+            value = features.change_switch(data) if data else features.state()
+            return self.respond(200, {'ok':True, 'value':value})
+        if mode == 'integration':
+            # No relay into the database or untrusted action aliases. Never expose
+            # local-only operations, credentials or provider exception strings.
+            if scheme != 'https' or set(data) != {'action', 'payload'}:
+                raise PermissionError()
+            from media import settings
+            import hashlib
+            owner = hashlib.sha256(h['X-Companion-Session'].encode()).hexdigest()
+            value = settings(broker.store.features, data['action'], data['payload'], web_token=owner)
+            return self.respond(200, {'ok':True, 'value':value})
         if mode != 'call' or set(data) != {'id','operation','payload','timeoutMs'}:
             raise ValueError()
         ident, op, ms = data['id'], data['operation'], data['timeoutMs']

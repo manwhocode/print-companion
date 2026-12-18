@@ -59,6 +59,7 @@
 </div>
 </template>
 <script lang="ts">
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 
@@ -89,7 +90,7 @@ export default class U1MagnetPause extends Vue {
   pendingAck: { token?: string; job?: string; action: string } | null = null
   work = ''
   loading = false
-  timer: number | null = null
+  stopPolling: (() => void) | null = null
   get busy () { return this.work !== '' }
   get active () { return ['printing', 'paused'].includes(this.state?.printState || '') }
   get modeReason () {
@@ -141,8 +142,8 @@ export default class U1MagnetPause extends Vue {
     this.work = action; this.error = ''; this.pendingAck = { action, job: this.manualJob, token: this.state?.token }
     try { this.state = await u1DataRequest<State>('magnet_action', { action, job: this.manualJob, token: this.state?.token, confirmed: true }, 180000); this.manualOpen = false } catch (error) { this.error = (error as Error).message } finally { this.work = ''; this.load() }
   }
-  mounted () { this.load(); this.timer = window.setInterval(() => this.load(), 5000) }
-  beforeDestroy () { if (this.timer !== null) window.clearInterval(this.timer) }
+  mounted () { this.stopPolling = pollWhileVisible(() => this.load(), 5000) }
+  beforeDestroy () { this.stopPolling?.() }
 }
 </script>
 <style scoped>

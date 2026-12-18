@@ -466,10 +466,15 @@ class DataStore:
             error.close()
             return copy.deepcopy(default)
 
+    # Only the single writer may reuse a snapshot, within one service tick.
+    write_serial = 0
+
     def put(self, namespace, key, value):
+        self.write_serial += 1
         self.api('/server/database/item', {'namespace': namespace, 'key': key, 'value': value})
 
     def delete(self, namespace, key):
+        self.write_serial += 1
         try:
             self.api('/server/database/item?' + urllib.parse.urlencode({'namespace': namespace, 'key': key}), method='DELETE')
         except urllib.error.HTTPError as error:
@@ -570,8 +575,8 @@ class DataStore:
             if actual.get(key, missing) not in (journal['before'].get(key, missing), journal['after'].get(key, missing)):
                 raise ValueError('Обнаружена внешняя запись во время восстановления. Сохранён журнал для проверки.')
 
-    def sync_mirror(self):
-        data = state_from_raw(self.raw())
+    def sync_mirror(self, items=None):
+        data = state_from_raw(self.raw() if items is None else items)
         fingerprint = digest(data)
         if fingerprint != self.last_digest:
             self.write_file(self.current, document(data))
@@ -633,232 +638,8 @@ class DataStore:
         if 'b3VoiceLink' in request:
             from voice import validate_link
             validate_link(request['b3VoiceLink'])
-        if operation in ('internet_speed',):
-            from pc_speedtest_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if operation in ('telegram_link_status',):
-            from pc_telegram_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if operation in ('flow_state', 'flow_save', 'flow_boost'):
-            from pc_profiles_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if operation in ('tower_packs', 'ready_model_find', 'ironing_save', 'ready_model'):
-            from pc_models_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if operation in ('telegram_control',):
-            from pc_telegram_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if operation in ('camera_session',):
-            from pc_camera_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if operation == 'companion_info':
-            from u1_companion_info import info
-            return info(force=payload.get('refresh') is True)
-        if operation in ('models_state','models_save','models_delete','models_stats'):
-            from u1_companion_info import models
-            return models(self,operation,payload)
-        if operation in ('logs_export', 'logs_prepare_clear', 'logs_clear'):
-            from u1_log_lists import export as export_logs, prepare as prepare_logs, clear as clear_logs
-            if operation == 'logs_export': return export_logs(self, payload)
-            if operation == 'logs_prepare_clear': return prepare_logs(self, payload)
-            return clear_logs(self, ident, payload)
-        if operation in ('dryer_notifications', 'dryer_state', 'dryer_profiles', 'dryer_profile_save'):
-            from pc_drying_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if operation in ('filament_unload_state', 'filament_unload_prepare', 'filament_unload_start'):
-            from pc_calibration_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        quiet_action = None
-        if operation in ('quiet_state','quiet_apply','quiet_restart_check'):
-            quiet_action=operation[6:]
-            operation='feeder_'+quiet_action
-        if self.filament_unload.active and operation in (
-                'dryer_action', 'night_configure', 'timed_pause_arm', 'schedule_arm', 'print_player_start',
-                'recovery_resume', 'bed_calibration_start', 'vibration_calibration_start', 'calibration_run_start',
-                'feeder_apply', 'feeder_restart_check', 'import'):
-            raise ValueError('Дождитесь завершения выгрузки филамента.')
-        if operation == 'dryer_action': return self.dryer.action(self,payload)
-        machine_calibration = operation in (
-            'bed_calibration_prepare', 'bed_calibration_start',
-            'vibration_calibration_prepare', 'vibration_calibration_start',
-        )
-        if machine_calibration or operation in ('calibration_run_start','feeder_apply','feeder_restart_check','import'):
-            state_file = self.folder / 'drying' / 'state.json'
-            if state_file.exists() and json.loads(state_file.read_text()).get('state') in ('heating','running','paused'):raise ValueError('Сначала отмените сушку.')
-        if operation == 'night_configure' and payload.get('mode') != 'off':
-            state_file = self.folder / 'drying' / 'state.json'
-            if state_file.exists() and json.loads(state_file.read_text()).get('state') in ('heating','running','paused'):raise ValueError('Ночной режим недоступен во время сушки.')
-        if operation in ('night_state', 'night_configure'):
-            from pc_night_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if operation == 'print_player_state': return self.timed_pause.player_state()
-        if operation in ('magnet_state', 'magnet_prepare', 'magnet_arm', 'magnet_action'):
-            from pc_magnets_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if operation in ('recovery_state', 'recovery_prepare', 'recovery_resume'):
-            from pc_recovery_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if operation in ('print_player_action', 'print_player_prepare', 'print_player_start', 'timed_pause_state', 'timed_pause_prepare', 'timed_pause_arm', 'timed_pause_cancel'):
-            from pc_schedule_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if self.timed_pause.active and (machine_calibration or operation in ('schedule_prepare','schedule_arm','calibration_run_start','feeder_apply','feeder_restart_check','import')):
-            raise ValueError('Сначала отмените таймер продолжения печати.')
-        if operation in ('schedule_state', 'schedule_prepare', 'schedule_arm', 'schedule_cancel'):
-            from pc_schedule_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if self.scheduler.active and (machine_calibration or operation in ('calibration_run_start','feeder_apply','feeder_restart_check','import')):
-            raise ValueError('Сначала отмените отложенный запуск.')
-        if operation == 'maintenance_state':
-            return self.maintenance.state(self)
-        if operation in ('bed_calibration_prepare', 'bed_calibration_start', 'vibration_calibration_prepare', 'vibration_calibration_start'):
-            from pc_calibration_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if operation == 'maintenance_change':
-            if self.calibration_jobs.active:
-                raise ValueError('Дождитесь завершения очереди калибровки.')
-            return self.maintenance.change(self, ident, payload)
-        if operation in ('calibration_run_state', 'calibration_run_prepare', 'calibration_run_start', 'calibration_run_stop'):
-            from pc_calibration_api import dispatch
-            return dispatch(self, ident, operation, payload)
-        if self.calibration_jobs.active and operation in ('feeder_prepare', 'feeder_apply', 'feeder_restart_check', 'import'):
-            raise ValueError('Дождитесь завершения очереди калибровки.')
-        if operation in ('feeder_state', 'feeder_prepare', 'feeder_apply', 'feeder_restart_check'):
-            if self.feeder_settings is None:
-                from u1_feeder_settings import FeederSettings
-                self.feeder_settings = FeederSettings(self.api, self.folder / 'feeder-settings')
-            if quiet_action:
-                from quiet_motion import handle as quiet_handle
-                return quiet_handle(self.feeder_settings,quiet_action,payload)
-            if operation == 'feeder_state':
-                return self.feeder_settings.state()
-            if operation == 'feeder_prepare':
-                return self.feeder_settings.prepare(payload)
-            if operation == 'feeder_apply':
-                return self.feeder_settings.apply(payload)
-            return self.feeder_settings.restart_check(payload)
-        current_raw = self.raw()
-        current = state_from_raw(current_raw)
-        if operation == 'export':
-            name = self.snapshot(current, 'export')
-            scope=payload.get('scope','full')
-            return {'document': document(current,scope), 'filename': name if scope=='full' else scope+'-'+name, 'summary': summary(selected_data(current,scope))}
-        if operation == 'backups':
-            backups = sorted((path for path in self.folder.glob('*.json') if path.name not in ('current.json', 'transaction.json') and '-preview-' not in path.name), reverse=True)
-            return {'backups': [path.name for path in backups[:100]], 'current': self.current.exists()}
-        if operation == 'load_backup':
-            name = payload.get('name')
-            if name != 'current.json' and not re.fullmatch(r'\d{8}T\d{6}-(?:before-change|export)-[0-9a-f]{8}\.json', str(name)):
-                raise ValueError('Некорректное имя резервной копии.')
-            value = json.loads((self.folder / name).read_text())
-            return {'document': document(parse_document(value))}
-        if operation == 'preview':
-            source_document=payload.get('document')
-            imported = parse_document(source_document)
-            scope=payload.get('scope','full')
-            if scope not in SCOPES:raise ValueError('Выберите раздел импорта.')
-            if scope=='full' and source_document.get('format')==SELECTION_FORMAT:scope=source_document['scope']
-            mode = payload.get('mode')
-            if mode not in ('replace', 'merge'):
-                raise ValueError('Выберите восстановление или объединение.')
-            target, conflicts = (partial_target(current,imported,scope,mode) if scope!='full' else (merge_data(current, imported) if mode == 'merge' else (imported, 0)))
-            if MAINTENANCE in current_raw:
-                target['maintenance'] = merge_maintenance(current_raw[MAINTENANCE], target['maintenance']) if 'maintenance' in target else copy.deepcopy(current_raw[MAINTENANCE])
-            preview_id = str(uuid.uuid4())
-            preview = {'version': VERSION, 'createdAt': time.time(), 'sourceHash': digest(current), 'mode': mode, 'scope':scope, 'data': target}
-            self.write_file(self.folder / (preview_id + '-preview-data.json'), preview)
-            return {'previewId': preview_id, 'mode': mode, 'scope':scope, 'before': summary(current), 'after': summary(target), 'conflicts': conflicts}
-        if operation == 'import':
-            self.require_idle()
-            preview_id = payload.get('previewId', '')
-            if not UUID.fullmatch(preview_id):
-                raise ValueError('Неверный предварительный просмотр.')
-            preview = json.loads((self.folder / (preview_id + '-preview-data.json')).read_text())
-            if time.time() - preview['createdAt'] > 1800 or digest(current) != preview['sourceHash']:
-                raise ValueError('Данные изменились. Повторите предварительный просмотр.')
-            if current_raw.get(KEYS['usage'], {}).get('tracked'):
-                raise ValueError('Дождитесь завершения обработки расхода текущей печати.')
-            target = validate_data(preview['data'])
-            if preview.get('scope','full')!='full':
-                after=copy.deepcopy(current_raw)
-                for section in ('library','inventory'):
-                    if canonical(target[section])!=canonical(current[section]):
-                        target[section]['revision']=str(uuid.uuid4());after[KEYS[section]]=target[section]
-                self.require_idle()
-                return self.commit(after,ident,{'summary':summary(target),'scope':preview['scope']},digest(current))
-            target['library']['revision'] = str(uuid.uuid4())
-            target['inventory']['revision'] = str(uuid.uuid4())
-            after = {KEYS[key]: target[key] for key in KEYS}
-            if 'maintenance' in target or MAINTENANCE in current_raw:
-                after[MAINTENANCE] = merge_maintenance(current_raw.get(MAINTENANCE), target['maintenance']) if 'maintenance' in target else copy.deepcopy(current_raw[MAINTENANCE])
-            after[KEYS['usage']] = {**target['usage'], 'tracked': None, 'active': None, 'checkedAt': time.time()}
-            after.update({'u1_spool_review_' + key: value for key, value in target['reviews'].items()})
-            self.require_idle()
-            return self.commit(after, ident, {'summary': summary(target)}, digest(current))
-        if operation == 'calibration_mode':
-            self.require_idle(calibration=True)
-            if self.calibration_jobs.active:
-                raise ValueError('Выполняется калибровка.')
-            if type(payload.get('individual')) is not bool:
-                raise ValueError('Неверный режим калибровки.')
-            if payload.get('revision') != current['inventory']['revision']:
-                raise ValueError('Данные изменились. Откройте калибровку заново.')
-            payload = {'value': {**current['inventory'], 'individualCalibration': payload['individual']}}
-            operation = 'inventory'
-        if operation in ('library', 'inventory'):
-            incoming = copy.deepcopy(payload.get('value'))
-            if not isinstance(incoming, dict) or incoming.get('revision') != current[operation]['revision']:
-                raise ValueError('Данные изменились на другом устройстве. Обновите список.')
-            incoming['revision'] = str(uuid.uuid4())
-            current[operation] = incoming
-            validate_data(current)
-            after = copy.deepcopy(current_raw)
-            after[KEYS[operation]] = incoming
-            return self.commit(after, ident, {'value': incoming}, digest(state_from_raw(current_raw)))
-        if operation == 'calibration':
-            self.require_idle(calibration=True)
-            if payload.get('libraryRevision') != current['library']['revision'] or payload.get('inventoryRevision') != current['inventory']['revision']:
-                raise ValueError('Данные изменились. Откройте калибровку заново.')
-            individual = payload.get('individual')
-            if type(individual) is not bool or payload.get('kind') not in ('spool', 'color'):
-                raise ValueError('Неверный режим калибровки.')
-            kind = payload['kind']
-            if kind == 'spool':
-                spool = next((item for item in current['inventory']['spools'] if item['id'] == payload.get('id')), None)
-                if spool is None:
-                    raise ValueError('Катушка не найдена.')
-                record = spool if individual else next((item for item in current['library']['entries'] if item['id'] == spool['colorId']), None)
-            else:
-                record = next((item for item in current['library']['entries'] if item['id'] == payload.get('id')), None)
-            if record is None:
-                raise ValueError('Общий филамент отсутствует в библиотеке. Восстановите его или выберите другую основу катушки.')
-            value = copy.deepcopy(payload.get('value'))
-            if value is None:
-                record.pop('calibration', None)
-            else:
-                calibration(value)
-                record['calibration'] = value
-            current['inventory']['individualCalibration'] = individual
-            current['inventory']['revision'] = str(uuid.uuid4())
-            if kind == 'color' or not individual:
-                current['library']['revision'] = str(uuid.uuid4())
-            validate_data(current)
-            after = copy.deepcopy(current_raw)
-            after[KEYS['library']] = current['library']
-            after[KEYS['inventory']] = current['inventory']
-            self.require_idle(calibration=True)
-            return self.commit(after, ident, {'source': 'spool' if kind == 'spool' and individual else 'color'}, digest(state_from_raw(current_raw)))
-        if operation == 'review':
-            job_id = payload.get('id')
-            record = next((item for item in current['usage']['records'] if item['id'] == job_id), None)
-            decision = payload.get('value')
-            if not isinstance(decision, dict) or not record or record['state'] != 'review' or decision.get('time') != record['time'] or len(decision.get('grams', [])) != len(record['rows']):
-                raise ValueError('Запись расхода изменилась. Обновите журнал.')
-            current['reviews'][job_id] = decision
-            validate_data(current)
-            after = copy.deepcopy(current_raw)
-            after['u1_spool_review_' + job_id] = decision
-            return self.commit(after, ident, expected=digest(state_from_raw(current_raw)))
-        raise ValueError('Неизвестная операция с данными.')
+        from pc_routes import dispatch
+        return dispatch(self, ident, operation, payload)
 
     def process_requests(self):
         pending = self.get(REQUESTS, default={})

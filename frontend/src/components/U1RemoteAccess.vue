@@ -14,6 +14,7 @@
 <p v-else>{{ $u1t('Ссылка появится после подключения.') }}</p>
 </section></template>
 <script lang="ts">
+import { pollWhileVisible } from '@/utils/u1Polling'
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
 import { copyU1Text } from '@/utils/u1Clipboard'
@@ -23,13 +24,13 @@ import { u1t } from '@/plugins/i18n'
 interface RemoteState { phase:string; url:string; hasCode:boolean; enabled:boolean }
 @Component
 export default class U1RemoteAccess extends Vue {
- code = ''; showCode = false; rotateConfirm = false; copied = false; state:RemoteState|null = null; busy = false; message = ''; timer:ReturnType<typeof setInterval>|null = null; loading = false
+ code = ''; showCode = false; rotateConfirm = false; copied = false; state:RemoteState|null = null; busy = false; message = ''; stopPolling: (() => void) | null = null; loading = false
  get local () { return !isTemporaryRemoteOrigin() }
  get active () { return !!this.state && ['starting','running'].includes(this.state.phase) }
  get link () { return this.state?.phase === 'running' && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(this.state.url) ? this.state.url + '/u1-remote/open' : '' }
  get status () { return u1t(this.state?.phase === 'running' ? 'Подключено' : this.state?.phase === 'starting' ? 'Подключение…' : this.state?.phase === 'error' ? 'Ошибка' : 'Выключен') }
- mounted () { void this.load(); this.timer = setInterval(() => { if (!this.busy) void this.load() },5000) }
- beforeDestroy () { if (this.timer) clearInterval(this.timer) }
+ mounted () { this.stopPolling = pollWhileVisible(() => this.load(), 5000, { enabled: () => !this.busy }) }
+ beforeDestroy () { this.stopPolling?.() }
  async load () { if (this.loading) return; this.loading = true; try { this.state = await aiRequest<RemoteState>('remote/state'); if (this.local && !this.code && this.state.hasCode) this.code = (await aiRequest<{code:string}>('remote/code')).code } catch { this.message = u1t('Сервис внешнего доступа не отвечает.') } finally { this.loading = false } }
  async run (action:string) { if (this.busy) return; this.busy = true; this.message = ''; this.copied = false; try { this.state = await aiRequest<RemoteState>('remote/command',{action,confirmed:true}); if (action === 'rotate') this.code = (await aiRequest<{code:string}>('remote/code')).code } catch { this.message = u1t('Не удалось выполнить действие. Обновите статус перед повтором.') } finally { this.busy = false; this.rotateConfirm = false; this.showCode = false } }
  rotate () { if (this.code) this.rotateConfirm = true; else void this.run('rotate') }

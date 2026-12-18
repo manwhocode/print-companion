@@ -27,6 +27,10 @@ def stock_adjust(store, payload):
     return {'percent':target}
 
 def dispatch(self, ident, operation, payload):
+    if operation == 'print_player_state':
+        if payload.get('panel') is True:
+            return self.timed_pause.player_state(panel=True)
+        return self.timed_pause.player_state()
     if operation=='print_player_action' and payload.get('action') in ('stock_speed','stock_flow'):
         return stock_adjust(self,payload)
     if operation == 'print_player_action': return self.timed_pause.player_action(ident,payload)

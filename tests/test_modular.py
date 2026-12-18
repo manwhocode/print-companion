@@ -192,4 +192,74 @@ class Packaging(unittest.TestCase):
             with self.assertRaises(OSError):gallery.capture_lit()
         self.assertEqual(calls,['SET_LED LED=cavity_led WHITE=1','SET_LED LED=cavity_led WHITE=0.300000'])
 
+class SharedRuntime(unittest.TestCase):
+    def test_handler_registry(self):
+        import pc_routes
+        self.assertEqual(len(pc_routes.WEB), 74)
+        self.assertNotIn('telegram_control', direct_api.WEB)
+        self.assertIn('telegram_control', pc_routes.ROUTES)
+        for module in pc_routes.GROUPS:
+            self.assertTrue(callable(importlib.import_module(module).dispatch), module)
+            self.assertTrue((CLI/'files/backend'/(module+'.py')).is_file(), module)
+        with self.assertRaises(ValueError):
+            pc_routes.dispatch(Obj(), 'test', 'unknown', {})
+        with self.assertRaises(ValueError):
+            pc_routes.dispatch(Obj(filament_unload=Obj(active=True)), 'test', 'print_player_start', {})
+
+    def test_combined_panel_does_not_change_action_checks(self):
+        from pc_routes import dispatch
+        from u1_scheduler import TimedPause
+        status = {'webhooks':{'state':'ready'}, 'print_stats':{'state':'standby'},
+                  'u1_filament_profiles':{'state':'ok', 'split_speed':{'print':100}, 'other':'private'}}
+        api = Mock(return_value={'status':status})
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Obj(timed_pause=TimedPause(api, tmp))
+            panel = dispatch(store, 'test', 'print_player_state', {'panel':True})
+            api.assert_called_once_with(TimedPause.QUERY+'&u1_filament_profiles=state,split_speed')
+            self.assertEqual(panel.pop('profile'), {'state':'ok','split_speed':{'print':100}})
+            self.assertEqual(panel, dispatch(store, 'test', 'print_player_state', {}))
+            api.assert_called_with(TimedPause.QUERY)
+            status.pop('u1_filament_profiles')
+            self.assertTrue(store.timed_pause.player_state(panel=True)['ready'])
+
+    def test_accounting_batches_reviews_without_double_debit(self):
+        import pc_usage
+        usage = dict(totals={}, records=[dict(id=str(n), state='review', time=n,
+                     rows=[{'spoolId':'A'}]) for n in range(100)])
+        items = {'u1_spool_review_'+str(n):{'time':n, 'grams':[1.25]} for n in range(100)}
+        items['u1_spool_review_0']['time'] = -1
+        items[pc_usage.USAGE] = usage
+        store = Mock()
+        store.raw.return_value = items
+        with patch.object(pc_usage,'get_item',side_effect=AssertionError('unexpected database request')):
+            snapshot = pc_usage.observe(store, Mock(), None, None)
+            pc_usage.tick(usage, snapshot)
+        self.assertEqual(usage['totals'], {'A':123.75})
+        self.assertEqual(usage['records'][0]['state'], 'review')
+        store.raw.assert_called_once()
+        store.commit_usage.assert_called_once_with(usage)
+
+    def test_waiting_commands_respect_recovery_and_timeout(self):
+        from concurrent.futures import Future
+        rpc = direct_api.Dispatcher()
+        rpc.store = Mock()
+        rpc.store.journal.exists.return_value = True
+        future = Future()
+        rpc.queue.put(('test',{},0,future))
+        self.assertFalse(rpc.serve_pending())
+        self.assertFalse(future.done())
+        rpc.store.journal.exists.return_value = False
+        self.assertTrue(rpc.serve_pending())
+        with self.assertRaises(TimeoutError):
+            future.result(timeout=0)
+        rpc.store.handle.assert_not_called()
+        self.assertFalse(rpc.serve_pending())
+
+    def test_entry_page_does_not_preload_tower_geometry(self):
+        for package in (CORE, CLI/'files'):
+            ui = package/'ui'
+            self.assertNotIn('temperature-tower-', (ui/'index.html').read_text('utf8'))
+            for name in ('temperature-tower', 'CalibrationLab', 'PrintChecks'):
+                self.assertEqual(len(list((ui/'assets').glob(name+'-*.js'))), 1)
+
 if __name__=='__main__':unittest.main()

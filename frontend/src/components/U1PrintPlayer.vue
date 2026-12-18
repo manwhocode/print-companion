@@ -115,6 +115,7 @@
 </v-card>
 </template>
 <script lang="ts">
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 
@@ -128,14 +129,9 @@ import U1CoverFans from '@/components/U1CoverFans.vue'
 import { Component, Mixins, Prop } from 'vue-property-decorator'
 import { u1DataRequest } from '@/utils/u1DataClient'
 import { httpClientActions as http } from '@/api/httpClientActions'
-import { SocketActions } from '@/api/socketActions'
-import { Waits } from '@/globals'
-interface State { ready: boolean; state: string; filename: string; progress: number; duration: number; currentJob: string | null; reason: string; canStart: boolean; canPause: boolean; canResume: boolean; canCancel: boolean; canAcknowledgeBed?: boolean; canAcknowledgeFault?: boolean; pauseFaultToken?: string | null }
+import { adjustHeat, adjustSpeed, stockControls, type HeatAction, type HeatZone, type ProfileStatus, type SplitSpeed } from '@/utils/u1PrintControls'
+interface State { profile?: ProfileStatus; ready: boolean; state: string; filename: string; progress: number; duration: number; currentJob: string | null; reason: string; canStart: boolean; canPause: boolean; canResume: boolean; canCancel: boolean; canAcknowledgeBed?: boolean; canAcknowledgeFault?: boolean; pauseFaultToken?: string | null }
 interface Plan { token: string; filename: string; rows: { logical: number; head: number; name: string; material: string; hex: string; required: number; remaining: number }[] }
-type HeatZone='nozzle'|'bed'
-type HeatInfo={target:number;min:number;max:number;head:number;locked:boolean}
-interface SplitSpeed { directControls?:boolean; heat?:{job?:string; nozzle?:HeatInfo; bed?:HeatInfo}; gain?:number; boost?:{head:number;limit:number}; job: string | null; printAvailable: boolean; travelAvailable: boolean; print: number; travel: number }
-
 @Component({ components: { FlowRace, BoostPanel, U1MagnetPause, U1CoverFans } })
 export default class U1PrintPlayer extends Mixins(FilesMixin) {
   @Prop({type:String}) readonly raceStyle!:string
@@ -259,69 +255,35 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
     return !!v && !this.busy && this.telemetryAvailable && this.printing &&
       /^[a-f0-9]{24}$/.test(heat?.job||'') && v.target+delta>=v.min && v.target+delta<=v.max
   }
-  async directAdjust (payload: Record<string,unknown>) {
-    const {data} = await http.post<{result:{state:string;speed?:SplitSpeed}}>(
-      '/printer/control/print_companion',payload,{timeout:4500})
-    if (data.result?.state!=='success' || !data.result.speed) {
-      throw new Error(u1t('Дождитесь завершения штатной операции принтера.'))
-    }
-    return data.result.speed
-  }
-  async setHeat (zone:HeatZone, op:'up'|'down'|'lock'|'unlock', event?:Event) {
-    const heat=this.splitSpeed?.heat, v=heat?.[zone]
+  async setHeat (zone:HeatZone, op:HeatAction, event?:Event) {
+    const v=this.splitSpeed?.heat?.[zone]
     if(event?.target)(event.target as HTMLInputElement).checked=!!v?.locked
     const delta=op==='up'?1:op==='down'?-1:0
-    if(!heat || !v || !this.canHeat(zone,delta))return
+    if(!this.splitSpeed || !v || !this.canHeat(zone,delta))return
     this.action='heat'
     this.error=''
     try {
-      const command='PC_PRINT_HEAT JOB='+heat.job+' ZONE='+zone+' HEAD='+v.head+' FROM='+v.target+' LOCKED='+Number(v.locked)+' ACTION='+op
-      let status:SplitSpeed|null
-      if(this.splitSpeed?.directControls) {
-        status=await this.directAdjust({mode:'heat',job:heat.job,zone,head:v.head,from:v.target,locked:Number(v.locked),action:op})
-      } else {
-        await SocketActions.printerGcodeScript(command,{wait:Waits.onSetSpeed})
-        status=await this.loadSplitSpeed()
-      }
-      const next=status?.heat?.[zone]
-      this.splitSpeed=status
-      if(!next || status?.heat?.job!==heat.job || next.head!==v.head || next.target!==v.target+delta ||
-         next.locked!==(delta?v.locked:op==='lock'))this.error=this.heatCopy.fail
-    } catch {this.error=this.heatCopy.fail} finally {this.action=''}
+      this.splitSpeed=await adjustHeat(this.splitSpeed, zone, op)
+    } catch {
+      this.error=this.heatCopy.fail
+    } finally {
+      this.action=''
+      void this.load()
+    }
   }
 
   async changeSpeed (direction: -1 | 1) {
     if (!this.canChangeSpeed(direction)) return
-    if (this.stockMode) {
-      this.action='speed'
-      this.error=''
-      try {
-        await u1DataRequest('print_player_action', {
-          action: this.speedMode==='travel'?'stock_flow':'stock_speed', currentJob:this.state?.currentJob,
-          previous:this.speedPercent, delta:direction*10
-        })
-      } catch (error) {
-        this.error=u1t((error as Error).message)
-      } finally {
-        this.action=''
-        void this.load()
-      }
-      return
-    }
-    const job = this.splitSpeed?.job
-    if (!job || !/^[a-f0-9]{24}$/.test(job)) return
-    const mode = this.speedMode === 'travel' ? 'travel' : 'print'
-    this.action = 'speed'; this.error = ''
+    this.action='speed'
+    this.error=''
     try {
-      if(this.splitSpeed?.directControls) {
-        this.splitSpeed=await this.directAdjust({mode,job,previous:this.speedPercent,delta:direction*10})
-      } else {
-        await SocketActions.printerGcodeScript(`PC_ADJUST_PRINT_SPEED MODE=${mode} DELTA=${direction * 10} JOB=${job}`, { wait: Waits.onSetSpeed })
-      }
+      const updated=await adjustSpeed(this.splitSpeed, this.stockMode, this.state?.currentJob,
+        this.speedMode, this.speedPercent, direction)
+      if (updated) this.splitSpeed=updated
     } catch (error) {
       this.error = u1t((error as Error).message)
     } finally {
-      this.action = ''
+      this.action=''
       void this.load()
     }
   }
@@ -332,7 +294,7 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
   error = ''
   connectionError = ''
   notice = ''
-  timer: number | null = null
+  stopPolling: (() => void) | null = null
   reviewModel: {kind:string;material:string;tools:number[];rangeTenths?:number[]} | null = null
   async reviewCalibration (request: {filename:string; ready:{kind:string;material:string;tools:number[]}}) {
     if (this.busy || this.startOpen) return
@@ -395,39 +357,30 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
   get elapsed () { const s = Math.max(0, Math.floor(this.state?.duration || 0)); return Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') }
   grams (value: number) { return value.toLocaleString(this.$i18n.locale, { maximumFractionDigits: 1 }) }
   resetPlan () { this.plan = null; this.confirmed = false }
-  async loadSplitSpeed () {
-    try {
-      const response = await http.get<{ result: { status: { u1_filament_profiles?: { state?:string; split_speed?: SplitSpeed } } } }>('/printer/objects/query?u1_filament_profiles=state,split_speed')
-      const info=response.data.result.status.u1_filament_profiles
-      this.stockMode=document.documentElement.dataset.companion==='bespok3d' && info?.state==='unsupported' && !info?.split_speed
-      return info?.split_speed ?? null
-    } catch { this.stockMode=false; return null }
-  }
-
   refreshPending = false
   async load () {
     if (this.busy) return
     if (this.loading) { this.refreshPending=true; return }
     this.loading = true
     try {
-      const [state, splitSpeed] = await Promise.all([
-        u1DataRequest<State>('print_player_state', {}, 12000),
-        this.loadSplitSpeed()
-      ])
+      const state = await u1DataRequest<State>('print_player_state', {panel:true}, 12000)
       if(this.busy || this.refreshPending) return
       this.state = state
       void this.readPhoneEstimate()
-      if(this.action==="heat") return
-      this.splitSpeed = splitSpeed
+      const info = state.profile
+      this.stockMode=stockControls(info)
+      this.splitSpeed = info?.split_speed ?? null
       this.connectionError = ''
     } catch (error) {
+      if (this.busy || this.refreshPending) return
       this.connectionError = (error as Error).message
+      this.stockMode = false
       this.state = this.splitSpeed = null
     } finally {
       this.loading=false
       if(this.refreshPending) {
         this.refreshPending=false
-        if(this.timer!==null && !document.hidden) void this.load()
+        if(this.stopPolling!==null && !document.hidden) void this.load()
       }
     }
   }
@@ -455,16 +408,14 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
     this.action = action; this.error = ''
     try { const result = await u1DataRequest<{message: string}>('print_player_action', { action, currentJob, confirmed: action !== 'pause', ...(action === 'ack_fault' ? { faultToken:this.pendingFaultToken } : {}) }); this.notice = result.message; this.confirmOpen = false } catch (error) { this.error = (error as Error).message } finally { this.action = ''; this.load() }
   }
-  visibleRefresh () { if (!document.hidden && !this.loading) void this.load() }
   mounted () {
-    this.visibleRefresh()
-    document.addEventListener('visibilitychange',this.visibleRefresh)
-    this.timer=window.setInterval(this.visibleRefresh,1500)
+    this.stopPolling = pollWhileVisible(() => this.load(), () => this.printing || this.paused ? 1500 : 3500, {
+      enabled: () => !this.loading && !this.busy
+    })
   }
   beforeDestroy () {
-    document.removeEventListener('visibilitychange',this.visibleRefresh)
-    if(this.timer!==null) window.clearInterval(this.timer)
-    this.timer=null
+    this.stopPolling?.()
+    this.stopPolling=null
   }
 }
 </script>

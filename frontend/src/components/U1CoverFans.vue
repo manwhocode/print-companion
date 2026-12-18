@@ -25,6 +25,7 @@
 </div>
 </template>
 <script lang="ts">
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
@@ -41,16 +42,16 @@ export default class U1CoverFans extends Vue {
   cover: Cover | null = null
   values = { exhaust: 0, inner: 0 }
   get rows (): {key: 'exhaust' | 'inner'; label:string}[] { return [{ key: 'exhaust', label: u1t("Вытяжка") }, { key: 'inner', label: u1t("Циркуляция") }] }
-generation = 0
-  timer: number | null = null
+  generation = 0
+  stopPolling: (() => void) | null = null
   mounted () {
-    this.timer = window.setInterval(() => {
-      if (this.opened && !document.hidden && !this.busy && !this.reading) void this.refresh()
-    },1500)
+    this.stopPolling = pollWhileVisible(() => this.refresh(), 1500, {
+      immediate: false, enabled: () => this.opened && !this.busy && !this.reading
+    })
   }
   beforeDestroy () {
     this.generation++
-    if (this.timer !== null) window.clearInterval(this.timer)
+    this.stopPolling?.()
   }
   reading = false
   async refresh () {
@@ -97,7 +98,8 @@ generation = 0
     } catch (e) {
       this.error=e instanceof Error && e.name==='Error' && e.message!=='Rejected' ? e.message :
         u1t("Не удалось подтвердить выполнение. Команда могла остаться в очереди U1; повторно автоматически не отправляется. ")
-      await this.refresh()
+      // The visible poll will reconcile the next reading. Never resend a failed command.
+      this.cover=null
     } finally { this.busy=false }
   }
 

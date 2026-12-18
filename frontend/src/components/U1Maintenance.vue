@@ -94,6 +94,7 @@
 </div>
 </template>
 <script lang="ts">
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 
@@ -160,7 +161,7 @@ export default class U1Maintenance extends Vue {
   error = ''
   saving = false
   loading = false
-  timer: number | null = null
+  stopPolling: (() => void) | null = null
   get historyHeaders () { return [{ text: u1t("Дата"), value: 'time' }, { text: u1t("Работы"), value: 'kind' }, { text: u1t("Общая наработка"), value: 'seconds' }, { text: '', value: 'actions', sortable: false, align: 'end', width: 48 }] }
   hours (value: number) { return (value / 3600).toLocaleString(this.$i18n.locale, { maximumFractionDigits: 2 }) }
   date (value?: number | null) { return value == null ? u1t("не указана") : new Date(value * 1000).toLocaleDateString(this.$i18n.locale) }
@@ -191,8 +192,8 @@ export default class U1Maintenance extends Vue {
   }
   async confirm () { if (this.confirmed && await this.change({ action: this.action, confirmed: true, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })) this.confirmOpen = false }
   toggleBed (enabled: boolean) { this.change({ action: 'bed_enabled', enabled }) }
-  mounted () { this.load(); this.timer = window.setInterval(() => this.load(), 15000); window.addEventListener('u1-before-print', this.notify) }
-  beforeDestroy () { if (this.timer !== null) window.clearInterval(this.timer); window.removeEventListener('u1-before-print', this.notify) }
+  mounted () { this.stopPolling = pollWhileVisible(() => this.load(), 15000); window.addEventListener('u1-before-print', this.notify) }
+  beforeDestroy () { this.stopPolling?.(); window.removeEventListener('u1-before-print', this.notify) }
 }
 </script>
 <style>

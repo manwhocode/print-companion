@@ -48,6 +48,7 @@
 </div>
 </template>
 <script lang="ts">
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
@@ -83,7 +84,7 @@ export default class U1Scheduler extends Vue {
   job: Job | null = null
   serverNow = 0
   lastNotice = ''
-  timer: number | null = null
+  stopPolling: (() => void) | null = null
   clock: number | null = null
   clearPlan () { this.plan = null; this.consent = false; this.bedClear = false }
   grams (value: number) { return value.toLocaleString(this.$i18n.locale, { maximumFractionDigits: 1 }) }
@@ -114,7 +115,7 @@ export default class U1Scheduler extends Vue {
       if (['blocked', 'needs_review'].includes(job.state) && this.lastNotice !== job.state + job.updatedAt) { this.lastNotice = job.state + job.updatedAt; this.$store.dispatch('notifications/pushNotification', { type: 'warning', title: u1t("U1: отложенный запуск требует проверки"), description: job.message, snackbar: true, merge: true }) }
     } catch (error) { if (this.opened) this.error = (error as Error).message } finally { this.loading = false }
   }
-  mounted () { this.load(); this.timer = window.setInterval(() => this.load(), 10000); this.clock = window.setInterval(() => { this.serverNow++ }, 1000) }
-  beforeDestroy () { if (this.timer !== null) window.clearInterval(this.timer); if (this.clock !== null) window.clearInterval(this.clock) }
+  mounted () { this.stopPolling = pollWhileVisible(() => this.load(), 10000); this.clock = window.setInterval(() => { this.serverNow++ }, 1000) }
+  beforeDestroy () { this.stopPolling?.(); if (this.clock !== null) window.clearInterval(this.clock) }
 }
 </script>

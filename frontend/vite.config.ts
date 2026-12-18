@@ -99,7 +99,7 @@ export default defineConfig({
     monacoEditorEsmPlugin({
       languageWorkers: ['editorWorkerService', 'json', 'css']
     }),
-    checker({
+    !process.env.VITEST && checker({
       vueTsc: {
         tsconfigPath: './tsconfig.app.json'
       }

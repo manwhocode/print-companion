@@ -9,95 +9,12 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from pc_dispatcher import Dispatcher, ID
+from pc_routes import WEB
+
 GRANTS = 'b3_pc_grants'
 MAX_BODY = 8 * 1024 * 1024
-ID = re.compile(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}')
 KEY = re.compile(r'[0-9a-f]{64}')
-WEB = frozenset("""
-    internet_speed telegram_link_status flow_state flow_save flow_boost tower_packs
-    ready_model_find ironing_save ready_model camera_session companion_info
-    models_state models_save models_delete models_stats logs_export logs_prepare_clear logs_clear
-    dryer_notifications dryer_state dryer_profiles dryer_profile_save dryer_action
-    filament_unload_state filament_unload_prepare filament_unload_start
-    quiet_state quiet_apply quiet_restart_check night_state night_configure
-    print_player_state print_player_action print_player_prepare print_player_start
-    magnet_state magnet_prepare magnet_arm magnet_action recovery_state recovery_prepare recovery_resume
-    timed_pause_state timed_pause_prepare timed_pause_arm timed_pause_cancel
-    schedule_state schedule_prepare schedule_arm schedule_cancel maintenance_state maintenance_change
-    bed_calibration_prepare bed_calibration_start vibration_calibration_prepare vibration_calibration_start
-    calibration_run_state calibration_run_prepare calibration_run_start calibration_run_stop
-    feeder_state feeder_prepare feeder_apply feeder_restart_check
-    export backups load_backup preview import calibration_mode library inventory calibration review
-""".split())
-
-
-class Dispatcher:
-    def __init__(self):
-        self.store = None
-        self.queue = queue.Queue(24)
-        self.lock = threading.Lock()
-        self.seen = {}
-
-    def call(self, ident, request, timeout):
-        maximum = 1800 if request.get('operation') == 'recovery_resume' else 600
-        if not self.store or not ID.fullmatch(ident) or not 0 < timeout <= maximum:
-            raise ValueError('Companion not ready or invalid request')
-        now = time.monotonic()
-        until = now + timeout
-        future = concurrent.futures.Future()
-        with self.lock:
-            self.seen = {k:v for k,v in self.seen.items() if v > now}
-            if ident in self.seen:
-                raise ValueError('Duplicate request. Check the current printer state.')
-            if len(self.seen) >= 4096:
-                raise ValueError('Too many requests')
-            self.seen[ident] = max(until, now + (90 if request['operation']=='print_player_state' else 600))
-        if request['operation'] == 'print_player_state':
-            # No mutations. Handler uses fresh status and history, never a cached authorization.
-            return self.execute(ident, request)
-        self.queue.put_nowait((ident, request, until, future))
-        try:
-            return future.result(timeout)
-        except concurrent.futures.TimeoutError:
-            future.cancel()
-            raise
-
-    def execute(self, ident, request):
-        s = self.store
-        if request['expiresAt'] <= time.time():
-            raise ValueError('Request expired')
-        # This display is built exclusively from the live printer and history.
-        # It neither reads nor authorizes changes to inventory during a commit.
-        if request['operation'] == 'print_player_state':
-            return s.handle(ident, request)
-        if s.journal.exists():
-            raise ValueError('Storage recovery pending')
-        control=s.get('b3_print_companion','u1_data_storage_v1',{})
-        if control.get('state')!='ready' or control.get('version')!=1:
-            raise ValueError('Storage recovery pending')
-        return s.handle(ident, request)
-
-    def serve_for(self, seconds):
-        # Wait on the queue instead of sleeping between service ticks.
-        end = time.monotonic() + seconds
-        while not self.store.journal.exists():
-            left = end - time.monotonic()
-            if left <= 0:
-                return
-            try:
-                ident, req, until, future = self.queue.get(timeout=left)
-            except queue.Empty:
-                return
-            try:
-                if not future.set_running_or_notify_cancel():
-                    continue
-                if time.monotonic() >= until:
-                    raise TimeoutError('Request expired')
-                future.set_result(self.execute(ident, req))
-            except Exception as exc:
-                future.set_exception(exc)
-            finally:
-                self.queue.task_done()
 
 
 dispatch = Dispatcher()

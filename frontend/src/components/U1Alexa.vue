@@ -50,6 +50,7 @@
 </section>
 </template>
 <script lang="ts">
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
@@ -77,7 +78,7 @@ export default class U1Alexa extends Vue {
   targets: string[] = []
   phrases: Record<string, string> = {}
   returnUrl = ''
-  timer: number | null = null
+  stopPolling: (() => void) | null = null
   disposed = false
   regions = ['amazon.de', 'amazon.com', 'amazon.co.uk', 'amazon.fr', 'amazon.it', 'amazon.es', 'amazon.co.jp', 'amazon.com.au', 'amazon.ca'].map(value => ({ value, text: value }))
   get labels (): Record<string,string> { return { bedCalibrationStarted: u1t("Калибровка стола началась"), bedCalibrationCompleted: u1t("Калибровка стола завершена"), bedCalibrationStopped: u1t("Калибровка стола остановлена или не завершена"), companionUpdate: u1t("Доступна новая версия"), started: u1t("Печать началась"), calibrationStarted: u1t("Калибровка K началась"), calibrationCompleted: u1t("Калибровка K завершена"), calibrationStopped: u1t("Калибровка K остановлена или не завершена"), finished: u1t("Печать завершена"), stopped: u1t("Печать остановлена"), paused: u1t("Печать на паузе"), resumed: u1t("Печать продолжена"), error: u1t("Ошибка принтера"), repeat: u1t("Напоминание об ошибке"), recovered: u1t("Ошибка устранена"), shortage: u1t("Филамент заканчивается"), maintenance: u1t("Напоминание об обслуживании"), bed: u1t("Напоминание о калибровке стола"), dryerDone: u1t("Сушка завершена"), dryerPaused: u1t("Сушка приостановлена"), scheduleFailed: u1t("Отложенный запуск не выполнен") } }
@@ -142,8 +143,8 @@ export default class U1Alexa extends Vue {
   async save () { await this.run(async () => { await this.command('save', this.config()); this.sync() }) }
   async test (id: string) { await this.run(async () => { await this.command('save', { ...this.config(), enabled: this.enabled && this.canEnable }); this.sync(); await this.command('test', { id }) }) }
   async heard (id: string) { await this.run(async () => { await this.command('heard', { id, confirmed: true }); this.toggle(id, true) }) }
-  mounted () { this.refresh(); this.timer = window.setInterval(() => { if (!this.busy) this.refresh() }, 5000) }
-  beforeDestroy () { this.disposed = true; if (this.timer !== null) window.clearInterval(this.timer) }
+  mounted () { this.stopPolling = pollWhileVisible(() => this.refresh(), 5000, { enabled: () => !this.busy }) }
+  beforeDestroy () { this.disposed = true; this.stopPolling?.() }
 }
 </script>
 <style scoped>

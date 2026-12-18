@@ -38,6 +38,7 @@
 </div>
 </template>
 <script lang="ts">
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
@@ -64,7 +65,7 @@ export default class U1Dryer extends Vue {
   state: State | null = null
   profiles: Profiles = { revision: '', entries: {} }
   colors: Color[] = []
-  timer: number | null = null
+  stopPolling: (() => void) | null = null
   materials = ['PLA', 'PETG', 'TPU', 'ABS', 'ASA', 'PA', 'PC', 'PVA']
   get active () { return !!this.state && ['heating', 'running', 'paused', 'interrupted'].includes(this.state.state) }
   get remaining () { return this.state ? Math.ceil(this.state.remaining / 60) + u1t(" мин") : '—' }
@@ -92,8 +93,8 @@ export default class U1Dryer extends Vue {
     this.loading = true
     try { this.state = await u1DataRequest<State>('dryer_state'); this.error = '' } catch (error) { this.error = (error as Error).message } finally { this.loading = false }
   }
-  mounted () { this.timer = window.setInterval(() => { if (this.opened) this.load() }, 5000) }
-  beforeDestroy () { if (this.timer !== null) window.clearInterval(this.timer) }
+  mounted () { this.stopPolling = pollWhileVisible(() => this.load(), 5000, { immediate: false, enabled: () => this.opened }) }
+  beforeDestroy () { this.stopPolling?.() }
 }
 </script>
 <style scoped>.dryer-actions { display:flex;flex-wrap:wrap;gap:8px }</style>

@@ -138,7 +138,7 @@ import { type Plan, type Material, towerRanges, nativeTower, limits, levels, pro
 import { calibrate } from '@/utils/calibrationSlice'
 import copy from '@/utils/calibrationCopy.json'
 
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 import FlowHistory from './FlowHistory.vue'
 import ReadyModel from './ReadyModel.vue'
 import guideText from '@/utils/calibrationGuide.json'

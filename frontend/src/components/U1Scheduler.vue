@@ -48,13 +48,12 @@
 </div>
 </template>
 <script lang="ts">
+import { u1DataRequest, printerApi } from '@/utils/u1PrinterApi'
 import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
-import { httpClientActions as http } from '@/api/httpClientActions'
 interface Plan {
   id: string; filename: string; startAt: number; finishAt: number; mapping: number[]; mode: string; preparationMinutes: number;
   options: { bed_level: number; flow_calibrate: number };
@@ -94,7 +93,7 @@ export default class U1Scheduler extends Vue {
   async open () {
     this.opened = true
     this.load()
-    try { const response = await http.get<{result: {path: string}[]}>('/server/files/list?root=gcodes'); this.files = response.data.result.filter(item => item.path.toLowerCase().endsWith('.gcode')).map(item => item.path) } catch { this.error = u1t("Не удалось получить список файлов.") }
+    try { this.files = await printerApi.files() } catch { this.error = u1t("Не удалось получить список файлов.") }
   }
   async edit () { if (this.job?.state === 'armed') { await this.cancel(); if (this.job?.state === 'armed') return } if (!this.job?.filename || !this.job.mapping || !this.job.options) return; this.filename = this.job.filename; this.mapping = [...this.job.mapping]; this.mode = 'at'; this.when = ''; this.bedLevel = !!this.job.options.bed_level; this.flowCalibration = !!this.job.options.flow_calibrate; this.clearPlan() }
   async action<T> (operation: string, payload: object) {

@@ -115,11 +115,9 @@
 </v-card>
 </template>
 <script lang="ts">
+import { u1DataRequest, printerApi, printerStream } from '@/utils/u1PrinterApi'
 import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
-
-
-
 import { mdiChevronDown, mdiChevronUp, mdiClockOutline, mdiCubeOutline, mdiHeatingCoil, mdiLayersTripleOutline, mdiSpeedometer, mdiThermometer } from '@mdi/js'
 import FilesMixin from '@/mixins/files'
 import FlowRace from './FlowRace.vue'
@@ -127,8 +125,7 @@ import BoostPanel from './BoostPanel.vue'
 import U1MagnetPause from '@/components/U1MagnetPause.vue'
 import U1CoverFans from '@/components/U1CoverFans.vue'
 import { Component, Mixins, Prop } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
-import { httpClientActions as http } from '@/api/httpClientActions'
+import { displayProgress } from '@/utils/u1Live'
 import { adjustHeat, adjustSpeed, stockControls, type HeatAction, type HeatZone, type ProfileStatus, type SplitSpeed } from '@/utils/u1PrintControls'
 interface State { profile?: ProfileStatus; ready: boolean; state: string; filename: string; progress: number; duration: number; currentJob: string | null; reason: string; canStart: boolean; canPause: boolean; canResume: boolean; canCancel: boolean; canAcknowledgeBed?: boolean; canAcknowledgeFault?: boolean; pauseFaultToken?: string | null }
 interface Plan { token: string; filename: string; rows: { logical: number; head: number; name: string; material: string; hex: string; required: number; remaining: number }[] }
@@ -347,8 +344,8 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
     this.phoneEstimate={key,seconds,retry:Date.now()+30000}
     if (!seconds) {
       try {
-        const response=await http.get<{result:{estimated_time?:number}}>('/server/files/metadata?filename='+encodeURIComponent(filename))
-        seconds=Number(response.data.result?.estimated_time)||0
+        const metadata=await printerApi.metadata(filename)
+        seconds=Number(metadata?.estimated_time)||0
       } catch {return}
     }
     if(this.estimateKey===key && seconds>0 && Number.isFinite(seconds))this.phoneEstimate={key,seconds,retry:Infinity}
@@ -357,19 +354,47 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
   get elapsed () { const s = Math.max(0, Math.floor(this.state?.duration || 0)); return Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') }
   grams (value: number) { return value.toLocaleString(this.$i18n.locale, { maximumFractionDigits: 1 }) }
   resetPlan () { this.plan = null; this.confirmed = false }
+  stopStream: (() => void) | null = null
+  reconcileTimer: number | null = null
   refreshPending = false
+  profileRevision = 0
+  progressRevision = 0
+
+  updateProgress () {
+    if (!this.state) return
+    const values = displayProgress(this.state, printerStream.status)
+    if (values) Object.assign(this.state, values)
+  }
+
+  updateProfile (info?: ProfileStatus) {
+    this.stockMode = stockControls(info)
+    this.splitSpeed = info?.split_speed ?? null
+  }
+
+  reconcile () {
+    if (this.loading) { this.refreshPending=true; return }
+    if (this.reconcileTimer !== null || document.hidden) return
+    this.reconcileTimer = window.setTimeout(() => {
+      this.reconcileTimer=null
+      if (!document.hidden && !this.busy) void this.load()
+    }, 100)
+  }
+
   async load () {
     if (this.busy) return
     if (this.loading) { this.refreshPending=true; return }
     this.loading = true
+    const revision = this.profileRevision
+    const progressRevision = this.progressRevision
+    const session = printerStream.session
     try {
       const state = await u1DataRequest<State>('print_player_state', {panel:true}, 12000)
-      if(this.busy || this.refreshPending) return
+      if(this.busy || this.refreshPending || session !== printerStream.session) return
       this.state = state
+      if (progressRevision !== this.progressRevision) this.updateProgress()
       void this.readPhoneEstimate()
-      const info = state.profile
-      this.stockMode=stockControls(info)
-      this.splitSpeed = info?.split_speed ?? null
+      this.updateProfile(revision === this.profileRevision ? state.profile :
+        printerStream.status.u1_filament_profiles ?? state.profile)
       this.connectionError = ''
     } catch (error) {
       if (this.busy || this.refreshPending) return
@@ -390,7 +415,7 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
   async openStart () {
     this.reviewModel=null
     this.startOpen = true; this.error = ''; this.resetPlan(); this.filesLoading = true
-    try { const result = await http.get<{result: {path: string}[]}>('/server/files/list?root=gcodes'); this.files = result.data.result.filter(f => f.path.toLowerCase().endsWith('.gcode')).map(f => f.path); if (!this.filename && this.state?.filename && this.files.includes(this.state.filename)) this.filename = this.state.filename } catch (error) { this.error = (error as Error).message } finally { this.filesLoading = false }
+    try { this.files = await printerApi.files(); if (!this.filename && this.state?.filename && this.files.includes(this.state.filename)) this.filename = this.state.filename } catch (error) { this.error = (error as Error).message } finally { this.filesLoading = false }
   }
   async prepare () {
     this.action = 'prepare'; this.error = ''; this.resetPlan()
@@ -409,11 +434,48 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
     try { const result = await u1DataRequest<{message: string}>('print_player_action', { action, currentJob, confirmed: action !== 'pause', ...(action === 'ack_fault' ? { faultToken:this.pendingFaultToken } : {}) }); this.notice = result.message; this.confirmOpen = false } catch (error) { this.error = (error as Error).message } finally { this.action = ''; this.load() }
   }
   mounted () {
-    this.stopPolling = pollWhileVisible(() => this.load(), () => this.printing || this.paused ? 1500 : 3500, {
-      enabled: () => !this.loading && !this.busy
+    this.stopStream = printerStream.subscribe(changes => {
+      if (changes.has('reset') || changes.has('connected') || changes.has('job')) {
+        // Privileges and job IDs come exclusively from a fresh Companion snapshot.
+        const stats = printerStream.status.print_stats
+        if (changes.has('reset') || changes.has('newJob') || !stats || this.state?.filename !== stats.filename ||
+            this.state?.state !== stats.state) {
+          this.state = null
+          this.stockMode = false
+          this.splitSpeed = null
+          this.confirmOpen = false
+          this.resetPlan()
+        }
+        if (changes.has('reset') || changes.has('connected') || !this.state) this.startPolling(false)
+        this.reconcile()
+        return
+      }
+      if (document.hidden) return
+      if (changes.has('progress')) {
+        this.progressRevision++
+        this.updateProgress()
+      }
+      if (changes.has('profile') && !this.busy && !this.reconcileTimer && !this.refreshPending) {
+        this.profileRevision++
+        if (this.state) this.updateProfile(printerStream.status.u1_filament_profiles)
+      }
     })
+    this.startPolling(true)
+  }
+  startPolling (immediate:boolean) {
+    this.stopPolling?.()
+    this.stopPolling = pollWhileVisible(() => this.load(), () => {
+      const active = this.printing || this.paused
+      const live = printerStream.status
+      if (this.state && live.print_stats?.state === this.state.state &&
+          (!active || (live.print_stats.filename === this.state.filename && live.virtual_sdcard &&
+            live.u1_filament_profiles))) return active ? 10000 : 20000
+      return active ? 1500 : 3500
+    }, { immediate, enabled: () => !this.loading && !this.busy })
   }
   beforeDestroy () {
+    this.stopStream?.()
+    if (this.reconcileTimer !== null) window.clearTimeout(this.reconcileTimer)
     this.stopPolling?.()
     this.stopPolling=null
   }

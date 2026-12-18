@@ -172,6 +172,7 @@
 </template>
 
 <script lang="ts">
+import { printerApi, readU1Item, u1DataRequest } from '@/utils/u1PrinterApi'
 import { ironingText, refreshIroning } from "@/utils/ironingResults"
 import { u1t } from '@/plugins/i18n'
 
@@ -181,7 +182,6 @@ import { Component, Prop, Watch } from 'vue-property-decorator'
 import axios from 'axios'
 import { v4 as uuid } from 'uuid'
 import { mdiQrcode } from '@mdi/js'
-import { httpClientActions as http } from '@/api/httpClientActions'
 import { groupFilaments, validatePreset, type FilamentPreset } from '@/utils/u1Filament'
 import { formatUnitPrice } from '@/utils/u1SpoolStats'
 import { tagAddress, tagUrl } from '@/utils/nfcFilament'
@@ -189,7 +189,6 @@ import { renderPlainQr } from '@/utils/plainQrLabel'
 import { printPng } from '@/utils/pngPrintSize'
 import QrScanner from '@/utils/reliableQrScanner'
 import clipboardCopy from '@/util/clipboard-copy'
-import { readU1Item, u1DataRequest } from '@/utils/u1DataClient'
 import { calibrationSummary } from '@/utils/u1Calibration'
 
 interface Color extends FilamentPreset { id: string; name: string; nozzleTemperature?: number; bedTemperature?: number; fullSpectrum?: boolean }
@@ -431,8 +430,8 @@ export default class U1SpoolInventory extends Vue {
       if (index === -1 || entered !== Number(this.originalGrams)) {
         let totals = this.totals
         if (index !== -1 && this.inventory.heads.includes(spool.id)) {
-          const status = await http.get<{result: {status: {print_stats: {state: string}}}}>('/printer/objects/query?print_stats')
-          if (['printing', 'paused'].includes(status.data.result.status.print_stats.state)) {
+          const status = await printerApi.job()
+          if (['printing', 'paused'].includes(status.print_stats.state)) {
             throw new Error(u1t("Измените вес привязанной катушки после окончания печати."))
           }
         }
@@ -487,8 +486,8 @@ export default class U1SpoolInventory extends Vue {
         const activeSpool = current.spools.find(item => item.id === spool.id)
         if (!activeSpool) throw new Error(u1t("Катушка уже отсутствует в списке."))
         if (current.heads.includes(spool.id)) {
-          const status = await http.get<{result: {status: {idle_timeout: {state: string}; print_stats: {state: string}}}}>('/printer/objects/query?print_stats&idle_timeout')
-          const { idle_timeout: idle, print_stats: stats } = status.data.result.status
+          const status = await printerApi.idle()
+          const { idle_timeout: idle, print_stats: stats } = status
           if (idle.state !== 'Idle' || !['standby', 'complete', 'cancelled'].includes(stats.state)) {
             throw new Error(u1t("Дождитесь окончания печати перед удалением привязанной катушки."))
           }

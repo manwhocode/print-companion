@@ -43,7 +43,7 @@ import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { readU1Item, u1DataRequest } from '@/utils/u1DataClient'
+import { readU1Item, u1DataRequest } from '@/utils/u1PrinterApi'
 interface Preset { mode?: 'bed' | 'chamber'; chamberTarget?: number; temperature: number; seconds: number; limit: number }
 interface Profiles { revision: string; entries: Record<string, Preset> }
 interface State { state: string; message: string; remaining: number; bedTemperature: number | null; chamberTemperature: number | null; alexaNotifications: boolean; alexaAvailable: boolean }

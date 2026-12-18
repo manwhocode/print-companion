@@ -19,7 +19,7 @@
 <script lang="ts">
 import Vue from 'vue'
 import { Component, Prop, Watch } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 import guide from '@/utils/calibrationGuide.json'
 import { helpCopy } from '@/utils/calHelp'
 @Component

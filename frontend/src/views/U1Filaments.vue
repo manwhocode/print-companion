@@ -304,6 +304,7 @@
 </template>
 
 <script lang="ts">
+import { printerApi, printerStream, u1DataRequest } from '@/utils/u1PrinterApi'
 import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
@@ -344,10 +345,8 @@ import { scanFilamentPhoto } from '@/utils/scanFilamentPhoto'
 import { renderPlainQr } from '@/utils/plainQrLabel'
 import { printPng } from '@/utils/pngPrintSize'
 import { snapSpeedPalette } from '@/utils/snapmakerCatalog'
-import { httpClientActions as http } from '@/api/httpClientActions'
 import { assertWritable, commands, materials, validatePreset, type FilamentPreset, type TaskConfig } from '@/utils/u1Filament'
 import { assignedHeadSpool, headReviewPreset, matchesHeadPreset, readHeadManufacturers, rememberHeadManufacturer, restoredHeadManufacturer } from '@/utils/u1HeadSpool'
-import { u1DataRequest } from '@/utils/u1DataClient'
 
 const themes = [
   { id: 'yellow', label: 'Жёлтый', color: '#ffd753' },
@@ -360,7 +359,6 @@ const themes = [
 ] as const
 const themeStorageKey = 'u1-companion-accent-v1'
 
-interface Status { print_stats: { state: string }; print_task_config: TaskConfig; extruder?: {pressure_advance?: number}; extruder1?: {pressure_advance?: number}; extruder2?: {pressure_advance?: number}; extruder3?: {pressure_advance?: number} }
 interface UnloadState {
   state: 'idle' | 'unloading' | 'completed' | 'error'
   heads: number[]
@@ -716,6 +714,16 @@ export default class U1Filaments extends Vue {
     try { savedTheme = localStorage.getItem(themeStorageKey) } catch { /* Use the default theme. */ }
     this.applyTheme(savedTheme)
     window.addEventListener('u1-open-gpt', this.openGpt)
+    this.stopHeads = printerStream.subscribe(changes => {
+      if (changes.has('reset')) {
+        this.pending = null
+        this.unloadPlan = null
+        this.livePressureAdvance = [null,null,null,null]
+        return
+      }
+      if (changes.has('pressure') || changes.has('heads') || changes.has('connected')) this.updateLiveHeads()
+    })
+    document.addEventListener('visibilitychange', this.updateLiveHeads)
     await this.refresh()
     if (this.unloadStopped) return
     this.stopUnloadPoll = pollWhileVisible(() => this.syncUnload(), 2500, {
@@ -744,6 +752,8 @@ export default class U1Filaments extends Vue {
   beforeDestroy () {
     window.removeEventListener('u1-open-gpt', this.openGpt)
     this.unloadStopped = true
+    this.stopHeads?.()
+    document.removeEventListener('visibilitychange', this.updateLiveHeads)
     this.stopUnloadPoll?.()
     this.closeQr()
   }
@@ -773,26 +783,55 @@ export default class U1Filaments extends Vue {
     await this.refresh()
   }
   error (e: unknown) { this.failed = true; this.message = e instanceof Error ? e.message : String(e) }
-  async status (): Promise<Status> {
-    const r = await http.get<{result: {status: Status}}>('/printer/objects/query?print_stats&print_task_config&extruder&extruder1&extruder2&extruder3')
-    return r.data.result.status
+  stopHeads: (() => void) | null = null
+  headsDirty = false
+  @Watch('busy')
+  @Watch('pending')
+  resumeLiveHeads () {
+    if (this.headsDirty && !this.busy && !this.pending) this.updateLiveHeads()
+  }
+  updateLiveHeads () {
+    if (this.unloadStopped) return
+    if (document.hidden || this.busy || this.pending) { this.headsDirty=true; return }
+    this.headsDirty=false
+    const live=printerStream.status
+    const t=live.print_task_config
+    if (t && [t.filament_type,t.filament_color_rgba,t.filament_edit,t.filament_exist]
+      .every(v=>Array.isArray(v) && v.length===4)) this.applyHeads(t, true)
+    const extruders=[live.extruder, live.extruder1, live.extruder2, live.extruder3]
+    extruders.forEach((v,i) => {
+      if (typeof v?.pressure_advance === 'number' && v.pressure_advance !== this.livePressureAdvance[i]) {
+        this.$set(this.livePressureAdvance, i, v.pressure_advance)
+      }
+    })
+  }
+  applyHeads (t:TaskConfig, preserveDrafts:boolean) {
+    const manufacturers = readHeadManufacturers(localStorage, this.manufacturerStorageKey)
+    if (!preserveDrafts) this.spoolChoices = [null, null, null, null]
+    this.heads = this.heads.map((head, i) => {
+      const hex = '#' + (t.filament_color_rgba?.[i] || 'FFFFFF').slice(0, 6).toUpperCase()
+      const material = t.filament_type?.[i] || ''
+      const loaded = t.filament_exist?.[i] === true
+      const editable = t.filament_edit?.[i] === true
+      const same = hex === head.liveHex && material === head.liveMaterial
+      if (preserveDrafts) {
+        if (same && loaded === head.loaded && editable === head.editable) return head
+        if (this.spoolChoices[i] || (head.liveHex && (head.hex !== head.liveHex || head.material !== head.liveMaterial))) {
+          return {...head, loaded, editable, liveHex:hex, liveMaterial:material}
+        }
+      }
+      const refreshed = {hex, material, manufacturer:same ? head.manufacturer || '' : '', loaded, editable, liveHex:hex, liveMaterial:material}
+      refreshed.manufacturer = restoredHeadManufacturer(refreshed, assignedHeadSpool(refreshed, i, this.spoolInventory), manufacturers[i])
+      return refreshed
+    })
+    if (!preserveDrafts) this.restoreHeadManufacturers()
   }
   async refresh () {
     this.busy = true
     try {
-      const st = await this.status()
+      const st = await printerApi.heads()
       this.livePressureAdvance = [st.extruder, st.extruder1, st.extruder2, st.extruder3].map(extruder => typeof extruder?.pressure_advance === 'number' ? extruder.pressure_advance : null)
-      const t = st.print_task_config
-      const manufacturers = readHeadManufacturers(localStorage, this.manufacturerStorageKey)
-      this.spoolChoices = [null, null, null, null]
-      this.heads = this.heads.map((head, i) => {
-        const hex = '#' + (t.filament_color_rgba?.[i] || 'FFFFFF').slice(0, 6).toUpperCase()
-        const material = t.filament_type?.[i] || ''
-        const refreshed = { hex, material, manufacturer: hex === head.liveHex && material === head.liveMaterial ? head.manufacturer || '' : '', loaded: t.filament_exist?.[i] === true, editable: t.filament_edit?.[i] === true, liveHex: hex, liveMaterial: material }
-        refreshed.manufacturer = restoredHeadManufacturer(refreshed, assignedHeadSpool(refreshed, i, this.spoolInventory), manufacturers[i])
-        return refreshed
-      })
-      this.restoreHeadManufacturers()
+      this.applyHeads(st.print_task_config, false)
     } catch (e) { this.error(e) } finally { this.busy = false }
   }
   async review (slot: number, tag?: NfcPreset, fromPicker = false) {
@@ -812,7 +851,7 @@ export default class U1Filaments extends Vue {
       }
       const preset = validatePreset(spool || input)
       const grams = spool ? await inventory.readRemainingGrams(spool).catch(() => undefined) : undefined
-      const st = await this.status()
+      const st = await printerApi.heads()
       if (check && this.spoolReview !== check) return
       assertWritable(slot, st.print_stats.state, st.print_task_config)
       this.pending = { slot, preset, spoolId: spool?.id, name: spool?.name || tag?.name, grams, before: `${st.print_task_config.filament_type[slot]} #${st.print_task_config.filament_color_rgba[slot].slice(0, 6)}` }
@@ -834,7 +873,7 @@ export default class U1Filaments extends Vue {
           throw new Error(u1t("Данные катушки изменились. Выберите её снова."))
         }
       }
-      const before = await this.status()
+      const before = await printerApi.heads()
       assertWritable(slot, before.print_stats.state, before.print_task_config)
       // Export a recovery record before every write. Storage failure aborts the operation.
       const history = JSON.parse(localStorage.getItem('u1-filament-backups') || '[]') as unknown[]
@@ -845,11 +884,11 @@ export default class U1Filaments extends Vue {
       // A color-only change must preserve the existing SnapSpeed/subtype metadata.
       if (before.print_task_config.filament_type[slot] === preset.material && before.print_task_config.filament_vendor[slot] !== 'NONE') scripts.shift()
       for (const script of scripts) {
-        const live = await this.status()
+        const live = await printerApi.heads()
         assertWritable(slot, live.print_stats.state, live.print_task_config)
-        await http.post('/printer/gcode/script', { script })
+        await printerApi.filamentScript(script)
       }
-      const after = (await this.status()).print_task_config
+      const after = (await printerApi.heads()).print_task_config
       if (after.filament_color_rgba[slot].toUpperCase() !== preset.hex.slice(1) + 'FF' || after.filament_type[slot] !== preset.material || after.filament_vendor[slot] === 'NONE') throw new Error(u1t("Принтер не подтвердил все данные. Возможна частичная запись — обновите состояние и проверьте экран U1."))
       this.heads[slot].manufacturer = preset.manufacturer || ''
       rememberHeadManufacturer(localStorage, this.manufacturerStorageKey, slot, preset)

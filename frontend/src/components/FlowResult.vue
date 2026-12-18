@@ -19,7 +19,7 @@
 <script lang="ts">
 import Vue from 'vue'
 import { Component, Prop, Watch } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 import text from '@/utils/flowText.json'
 @Component
 export default class FlowResult extends Vue {

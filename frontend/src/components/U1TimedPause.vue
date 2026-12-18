@@ -34,7 +34,7 @@ import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 interface Job { id?: string; state: string; message: string; now: number; eligible: boolean; reason: string; currentFilename?: string; resumeAt?: number }
 interface Plan { token: string; minutes: number; filename: string; alreadyPaused: boolean }
 @Component

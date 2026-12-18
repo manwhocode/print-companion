@@ -115,15 +115,12 @@
 </template>
 
 <script lang="ts">
+import { printerApi, readU1Item, u1DataRequest } from '@/utils/u1PrinterApi'
 import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
-
-
 import Vue from 'vue'
 import { Component, Prop } from 'vue-property-decorator'
 import axios from 'axios'
-import { httpClientActions as http } from '@/api/httpClientActions'
-import { readU1Item, u1DataRequest } from '@/utils/u1DataClient'
 import { visibleLogRows } from '@/utils/u1LogLists'
 import { formatCost, usageRows, cumulativeRows, filterUsage, type UsageDimension, type UsagePeriod, type UsageRecord } from '@/utils/u1SpoolStats'
 
@@ -298,8 +295,7 @@ export default class U1SpoolUsage extends Vue {
     this.loadingFiles = true
     this.checkError = ''
     try {
-      const response = await http.get<{result: {path: string}[]}>('/server/files/list?root=gcodes')
-      this.files = response.data.result.map(file => file.path).filter(path => /\.(gcode|gco|g)$/i.test(path))
+      this.files = await printerApi.files(true)
     } catch { this.checkError = u1t("Не удалось загрузить файлы с принтера.") }
     finally { this.loadingFiles = false }
   }
@@ -311,9 +307,8 @@ export default class U1SpoolUsage extends Vue {
     this.checkError = ''
     if (!filename) return
     try {
-      const response = await http.get<{result: Metadata}>('/server/files/metadata?filename=' + encodeURIComponent(filename))
+      const metadata = await printerApi.metadata<Metadata>(filename)
       if (filename !== this.filename) return
-      const metadata = response.data.result
       const weights = metadata.filament_weight || metadata.filament_weights
       if (!Array.isArray(weights) || !weights.some(grams => grams > 0)) {
         const total = metadata.filament_weight_total

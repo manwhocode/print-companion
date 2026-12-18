@@ -1,3 +1,4 @@
+import { printerStream } from '@/utils/u1Live'
 import type { ActionTree } from 'vuex'
 import type { KlippyApp, PrinterState } from './types'
 import type { RootState } from '../types'
@@ -45,6 +46,7 @@ export const actions = {
    * Reset our store
    */
   async reset ({ commit }) {
+    printerStream.reset()
     commit('setReset')
   },
 
@@ -181,7 +183,7 @@ export const actions = {
     SocketActions.printerObjectsSubscribe(subscriptions)
   },
 
-  async onPrinterObjectsSubscribe ({ commit, dispatch }, payload: { status: Klipper.PrinterState }) {
+  async onPrinterObjectsSubscribe ({ commit, dispatch, rootState }, payload: { status: Klipper.PrinterState }) {
     // Initial printer status
     const status = payload.status
 
@@ -212,6 +214,7 @@ export const actions = {
     // Accept notifications, and commit the first subscribe.
     commit('socket/setAcceptNotifications', true, { root: true })
     await dispatch('onNotifyStatusUpdate', status)
+    if (rootState.socket.acceptingNotifications) printerStream.start(status)
 
     SocketActions.serverGcodeStore()
     SocketActions.printerGcodeHelp()
@@ -251,6 +254,8 @@ export const actions = {
         // Commit the value.
         commit('setSocketNotify', { key, payload: val })
       }
+
+      printerStream.update(payload)
 
       // Add a temp chart entry
       const rootStateServerConfig = rootState.server.config

@@ -44,6 +44,7 @@
 </template>
 
 <script lang="ts">
+import { printerApi, printerStream, u1DataRequest } from '@/utils/u1PrinterApi'
 import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
@@ -51,9 +52,7 @@ import { helpCopy } from '@/utils/calHelp'
 import Vue from 'vue'
 import U1SettingsContent from './U1SettingsContent.vue'
 import { Component, Prop } from 'vue-property-decorator'
-import { httpClientActions as http } from '@/api/httpClientActions'
-import { u1DataRequest } from '@/utils/u1DataClient'
-import { assertCalibrationIdle, calibrationHeadReason, calibrationHeadLoaded, calibrationQuery, type CalibrationStatus } from '@/utils/u1CalibrationRun'
+import { assertCalibrationIdle, calibrationHeadReason, calibrationHeadLoaded, type CalibrationStatus } from '@/utils/u1CalibrationRun'
 interface Job { kind?: string; state: string; activeSlot?: number | null; stopRequested?: boolean; message?: string; results?: {slot: number; value: number; saved: string; warning: string}[] }
 
 @Component({components:{U1SettingsContent}})
@@ -103,22 +102,44 @@ export default class U1CalibrationRunner extends Vue {
     this.selected = checked && !this.reason(slot) && this.idle ? [...new Set([...this.selected, slot])] : this.selected.filter(head => head !== slot)
   }
   async readStatus () {
-    return (await http.get<{result: {status: CalibrationStatus}}>(calibrationQuery)).data.result.status
+    return printerApi.calibration()
   }
+  stopStream: (() => void) | null = null
+  sensorTimer: number | null = null
   async open () {
+    if (!this.stopStream) this.stopStream = printerStream.subscribe(changes => {
+      if (!this.opened) return
+      if (changes.has('reset')) {
+        this.ready = false
+        this.status = {}
+        this.acknowledged = false
+        return
+      }
+      if (!changes.has('connected') && !changes.has('job') && !changes.has('heads') && !changes.has('sensors')) return
+      if (changes.has('heads') || changes.has('connected')) this.acknowledged = false
+      if (document.hidden || this.sensorTimer !== null) return
+      this.sensorTimer=window.setTimeout(() => {
+        this.sensorTimer=null
+        if (!document.hidden && this.opened) void this.refresh(true)
+      }, 150)
+    })
     this.opened = true
     this.selected = []
     this.acknowledged = false
     this.message = ''
     this.failed = false
     this.refresh(false)
-    if (this.stopPolling === null && this.opened) this.stopPolling = pollWhileVisible(() => this.refresh(true), 2000, { immediate:false, enabled: () => this.opened })
+    if (this.stopPolling === null && this.opened) this.stopPolling = pollWhileVisible(() => this.refresh(true), () => this.running || !this.ready || !printerStream.fresh ? 2000 : 8000, { immediate:false, enabled: () => this.opened })
   }
   close () {
     this.opened = false
     this.refreshGeneration++
     this.refreshing = false
     this.polling = false
+    this.stopStream?.()
+    this.stopStream=null
+    if (this.sensorTimer !== null) window.clearTimeout(this.sensorTimer)
+    this.sensorTimer=null
     this.stopPolling?.()
     this.stopPolling = null
   }
@@ -126,12 +147,13 @@ export default class U1CalibrationRunner extends Vue {
   async refresh (silent = false) {
     if (this.polling || this.submitting) return
     const generation = ++this.refreshGeneration
+    let timeout: number | undefined
     this.polling = true
     this.refreshing = !silent
     try {
       const result = await Promise.race([
         Promise.all([u1DataRequest<Job>('calibration_run_state', {}, 12000), this.machineKind ? Promise.resolve<CalibrationStatus>({}) : this.readStatus()]),
-        new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error(u1t("Не удалось обновить состояние за 12 секунд. Нажмите «Обновить датчики»."))), 12000))
+        new Promise<never>((_, reject) => { timeout=window.setTimeout(() => reject(new Error(u1t("Не удалось обновить состояние за 12 секунд. Нажмите «Обновить датчики»."))), 12000) })
       ])
       if (!this.opened || generation !== this.refreshGeneration) return
       this.ready = true
@@ -141,7 +163,7 @@ export default class U1CalibrationRunner extends Vue {
       const selected = this.selected.filter(slot => !this.reason(slot))
       if (selected.length !== this.selected.length) this.acknowledged = false
       if (!this.running) this.selected = selected
-    } catch (error) { if (this.opened && generation === this.refreshGeneration) { this.ready = false; this.status = {}; this.acknowledged = false; this.failed = true; this.message = String(error) } } finally { if (generation === this.refreshGeneration) { this.refreshing = false; this.polling = false } }
+    } catch (error) { if (this.opened && generation === this.refreshGeneration) { this.ready = false; this.status = {}; this.acknowledged = false; this.failed = true; this.message = String(error) } } finally { window.clearTimeout(timeout); if (generation === this.refreshGeneration) { this.refreshing = false; this.polling = false } }
   }
   applyJob (job: Job) {
     const wasRunning = this.running
@@ -179,6 +201,7 @@ export default class U1CalibrationRunner extends Vue {
         return
       }
       const plan = await u1DataRequest<{token: string}>('calibration_run_prepare', { heads: [...this.selected], saveResults: this.saveResults })
+      if (!this.opened || !this.acknowledged || !plan.token) return
       this.applyJob(await u1DataRequest<Job>('calibration_run_start', { token: plan.token }))
       this.acknowledged = false
     } catch (error) {

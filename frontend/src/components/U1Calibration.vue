@@ -60,14 +60,13 @@
 </template>
 
 <script lang="ts">
+import { readU1Item, u1DataRequest, printerApi } from '@/utils/u1PrinterApi'
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { helpCopy } from '@/utils/calHelp'
 import U1SettingsContent from './U1SettingsContent.vue'
 import { Component, Prop } from 'vue-property-decorator'
-import { readU1Item, u1DataRequest } from '@/utils/u1DataClient'
-import { httpClientActions as http } from '@/api/httpClientActions'
 import { calibrationNumber, calibrationSummary, type FilamentCalibration } from '@/utils/u1Calibration'
 import type { Entry } from './U1FilamentLibrary.vue'
 import type { Spool } from './U1SpoolInventory.vue'
@@ -179,9 +178,7 @@ export default class U1Calibration extends Vue {
     this.reading = true
     this.failed = false
     try {
-      const object = slot === 0 ? 'extruder' : 'extruder' + slot
-      const result = await http.get<{result: {status: Record<string, {pressure_advance?: number}>}}>('/printer/objects/query?' + object)
-      const value = result.data.result.status[object]?.pressure_advance
+      const value = await printerApi.pressure(slot)
       if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(u1t("Принтер не вернул K."))
       this.pressureAdvance = String(value)
       this.message = u1t("Прочитан текущий K головки {p0}: {p1}. Проверьте, что он относится к выбранной катушке, затем сохраните.", { p0: slot + 1, p1: value })

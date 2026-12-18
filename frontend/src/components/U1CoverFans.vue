@@ -25,6 +25,7 @@
 </div>
 </template>
 <script lang="ts">
+import { printerStream } from '@/utils/u1PrinterApi'
 import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
@@ -44,13 +45,25 @@ export default class U1CoverFans extends Vue {
   get rows (): {key: 'exhaust' | 'inner'; label:string}[] { return [{ key: 'exhaust', label: u1t("Вытяжка") }, { key: 'inner', label: u1t("Циркуляция") }] }
   generation = 0
   stopPolling: (() => void) | null = null
+  stopStream: (() => void) | null = null
   mounted () {
-    this.stopPolling = pollWhileVisible(() => this.refresh(), 1500, {
+    this.stopStream = printerStream.subscribe(changes => {
+      if (changes.has('reset')) { this.generation++; this.cover=null; return }
+      if (!this.opened || this.busy || document.hidden || !changes.has('fans')) return
+      const status = printerStream.status
+      const current = status.purifier
+      if (status.webhooks?.state === 'ready' && current?.exhaust_fan && current.inner_fan) {
+        this.generation++
+        this.cover = current
+      }
+    })
+    this.stopPolling = pollWhileVisible(() => this.refresh(), () => this.cover && printerStream.status.purifier ? 12000 : 1500, {
       immediate: false, enabled: () => this.opened && !this.busy && !this.reading
     })
   }
   beforeDestroy () {
     this.generation++
+    this.stopStream?.()
     this.stopPolling?.()
   }
   reading = false
@@ -83,13 +96,13 @@ export default class U1CoverFans extends Vue {
   }
   async apply (fan:Fan, percent:number) {
     if (this.busy || !this.opened) return
-    this.generation++
+    const generation = ++this.generation
     this.busy=true
     this.error=''
     this.notice=''
     try {
       const status = await coverStatus()
-      if (!this.opened) return
+      if (!this.opened || this.generation !== generation) return
       this.cover=status.purifier
       await setCoverFan(status,fan,percent)
       this.values[fan]=percent

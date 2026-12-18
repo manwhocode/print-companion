@@ -73,11 +73,9 @@
 <script lang="ts">
 import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
-
-
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { readU1Item } from '@/utils/u1DataClient'
+import { readU1Item } from '@/utils/u1PrinterApi'
 import { visibleLogRows } from '@/utils/u1LogLists'
 import { errorRateRows, type UsageRecord } from '@/utils/u1SpoolStats'
 

@@ -59,15 +59,11 @@
 </div>
 </template>
 <script lang="ts">
+import { u1DataRequest, printerApi } from '@/utils/u1PrinterApi'
 import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
-
-
-
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
-import { httpClientActions as http } from '@/api/httpClientActions'
 interface State { available: boolean; state: string; message: string; runtimeJob: string; currentFilename: string; printState: string; currentLayer: number; parked: boolean; layers?: number[]; done?: number[]; token?: string }
 interface Plan { token: string; filename: string; layers: number[]; total: number; mode: string }
 @Component
@@ -122,7 +118,7 @@ export default class U1MagnetPause extends Vue {
     this.planOpen = true; this.error = ''; this.reset(); await this.load()
     this.switchMode(this.active ? 'current' : 'next')
     this.filesLoading = true
-    try { const result = await http.get<{result: {path: string}[]}>('/server/files/list?root=gcodes'); this.files = result.data.result.filter(f => /\.gcode$/i.test(f.path)).map(f => f.path) } catch (error) { this.error = (error as Error).message } finally { this.filesLoading = false }
+    try { this.files = await printerApi.files() } catch (error) { this.error = (error as Error).message } finally { this.filesLoading = false }
   }
   openManual () { this.error = ''; this.manualConfirmed = false; this.manualJob = this.state?.runtimeJob || ''; this.manualOpen = true }
   async prepare () {

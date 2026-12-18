@@ -30,7 +30,7 @@ import { u1t } from '@/plugins/i18n'
 import Vue from 'vue'
 import U1SettingsContent from './U1SettingsContent.vue'
 import { Component, Prop } from 'vue-property-decorator'
-import { httpClientActions as http } from '@/api/httpClientActions'
+import { printerApi } from '@/utils/u1PrinterApi'
 
 interface ProfileStatus { version: number; nativeCalibration?: boolean; state: string; message: string; heads: Record<string, { nozzleTemperature?: number; bedTemperature?: number; pressureAdvance?: number }> }
 
@@ -50,8 +50,7 @@ export default class U1PrintProfiles extends Vue {
     if (this.loading) return
     this.loading = true
     try {
-      const response = await http.get<{ result: { status: { u1_filament_profiles?: ProfileStatus } } }>('/printer/objects/query?u1_filament_profiles')
-      const status = response.data.result.status.u1_filament_profiles
+      const status = (await printerApi.profiles<ProfileStatus>()).u1_filament_profiles
       if (!status || status.version !== 1) throw new Error(u1t("Модуль профилей не подключён. Автоматическое применение не подтверждено."))
       this.status = status
       this.failed = status.state === 'error'

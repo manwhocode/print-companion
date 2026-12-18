@@ -1,0 +1,43 @@
+name: Verify Bespok3d Staging review
+on:
+  push:
+    branches: [qa/bespok3d-pre17]
+permissions:
+  contents: read
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: manwhocode/main-index
+          ref: d6829cceff7f3ea056d02615b212513dae2a606f
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: bash scripts/check.sh
+      - run: node scripts/assemble.mjs && test -s index.json
+      - run: node --test scripts/release-kind.test.mjs
+  base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: manwhocode/u1-base
+          ref: 933ffebf7e7058c90b42964eb44e06b4c8747af9
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - run: npm ci --ignore-scripts
+      - run: pip install 'reuse[charset-normalizer]'
+      - run: bash scripts/check.sh

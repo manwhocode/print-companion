@@ -243,7 +243,10 @@ class DispatchTests(unittest.TestCase):
                    'configfile': SimpleNamespace(get_status=lambda event: {'settings': {**{name: {'max_temp': 300} for name in ['extruder', 'extruder1', 'extruder2', 'extruder3']}, 'heater_bed': {'max_temp': 100}}})}
         for i in range(4):
             objects['extruder' if i == 0 else 'extruder%d' % i] = SimpleNamespace(get_status=lambda event, head=i: {'pressure_advance': outer.ks[head]})
-        printer = SimpleNamespace(lookup_object=lambda name: objects[name], command_error=ValueError, register_event_handler=lambda event, callback: None)
+        self.camera_events = []
+        printer = SimpleNamespace(lookup_object=lambda name: objects[name], command_error=ValueError,
+                                  send_event=lambda event, line: self.camera_events.append((event, line)),
+                                  register_event_handler=lambda event, callback: None)
         config = SimpleNamespace(get_printer=lambda: printer, get=lambda key, default: str(outer.mirror))
         module = U1FilamentProfiles(config)
         module.connect()
@@ -265,6 +268,7 @@ class DispatchTests(unittest.TestCase):
                 self.assertEqual(self.ks[0], .024)
             position += len(raw)
         self.assertEqual(self.original_lines, len(self.path.read_bytes().splitlines()))
+        self.assertIn(('print_companion:camera_line', 'PRINT_END'), self.camera_events)
         self.assertEqual(module.get_status()['state'], 'finished')
         self.assertEqual(len(self.scripts), 1)
 

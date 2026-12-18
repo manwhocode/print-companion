@@ -109,6 +109,11 @@ def settings(services, action, payload, headers=None, *, web_token=None):
         if payload["status"] is True:
             snapshot["readings"] = context(plans.moon.api)
         return snapshot
+    if action in ("advisor_bot_start","advisor_bot_state","advisor_bot_stop"):
+        if local or (action!="advisor_bot_stop" and not services.enabled("telegram")):
+            raise ValueError("Enable Telegram using HTTPS")
+        from pc_bot_chat import chat
+        return chat.settings(services.bot, action, payload)
     if action in ("advisor_ask","advisor_finish"):
         from advisor import ask
         from proposals import question, plans

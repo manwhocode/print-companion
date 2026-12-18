@@ -1,4 +1,4 @@
-"""Single question, optional suggestion. Child gets a temporary key via stdin, no account directory."""
+"""Bounded conversation, optional suggestion. Child gets a temporary key via stdin, no account directory."""
 import json
 import os
 from pathlib import Path
@@ -13,13 +13,23 @@ MIB = 1024 * 1024
 
 def validate(payload):
     if (not isinstance(payload, dict) or type(payload.get("control",False)) is not bool
-            or set(payload)-{"control"} != {"consent","model","question","key","status"}
+            or set(payload)-{"control","history"} != {"consent","model","question","key","status"}
             or payload["consent"] is not True or type(payload["status"]) is not bool
             or not all(isinstance(payload[k],str) for k in ("key","model","question"))
             or not re.fullmatch(r"[a-zA-Z0-9._:-]{1,120}", payload["model"])
             or not re.fullmatch(r"sk-[a-zA-Z0-9_-]{12,500}", payload["key"])
-            or not 1 <= len(payload["question"].strip()) <= 1500 or len(payload["question"]) > 1500):
+            or not 1 <= len(payload["question"].strip()) <= 1500 or len(payload["question"]) > 1500
+            or payload["key"] in payload["question"]):
         raise ValueError("Check GPT input and consent")
+
+
+    history=payload.get("history",[])
+    if (type(history) is not list or len(history)>6
+            or any(type(turn) is not dict or set(turn)!={"q","a"} or
+                   any(type(v) is not str or len(v)>6000 or payload["key"] in v for v in turn.values())
+                   for turn in history)
+            or len(json.dumps(payload,ensure_ascii=False).encode())>65536):
+        raise ValueError("Check GPT history")
 
 
 def context(read):
@@ -36,6 +46,9 @@ def context(read):
 def answer(payload, client, read):
     validate(payload)
     request = {"question":payload["question"]}
+    # Earlier model output can never propose or authorize a printer action.
+    if payload.get("history") and not payload.get("control"):
+        request["previous_messages"] = payload["history"]
     if payload["status"]:
         request["U1"] = context(read)
     body = {
@@ -93,7 +106,7 @@ def bounded_child():
         sys.path.append(str(Path(__file__).resolve().parents[3] / 'print-companion/files/backend'))
     from b3_openai import OpenAIClient
     from b3_moon import Moonraker
-    data = json.loads(sys.stdin.buffer.read(16000))
+    data = json.loads(sys.stdin.buffer.read(65537))
     print(json.dumps(answer(data,OpenAIClient,Moonraker().api)))
 
 

@@ -243,7 +243,8 @@ class Packaging(unittest.TestCase):
 class SharedRuntime(unittest.TestCase):
     def test_handler_registry(self):
         import pc_routes
-        self.assertEqual(len(pc_routes.WEB), 74)
+        self.assertEqual(len(pc_routes.WEB), 75)
+        self.assertIn('diagnostics_state', direct_api.WEB)
         self.assertNotIn('telegram_control', direct_api.WEB)
         self.assertIn('telegram_control', pc_routes.ROUTES)
         for module in pc_routes.GROUPS:

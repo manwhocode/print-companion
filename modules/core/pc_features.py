@@ -102,6 +102,10 @@ class Features:
                 atomic(self.path, json.dumps(sorted(updated)).encode())
                 self.disabled = frozenset(updated)
                 self.wake_workers()
+                if changed & {'assistant','telegram'}:
+                    import sys
+                    chat=getattr(sys.modules.get('pc_bot_chat'),'chat',None)
+                    if chat: chat.close()
                 if self.bot and changed & {'camera', 'telegram'}:
                     try:
                         self.bot.modules_changed('telegram' if 'telegram' in changed else 'camera')

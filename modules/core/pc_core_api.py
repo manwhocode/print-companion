@@ -1,4 +1,7 @@
 def dispatch(self, ident, operation, payload):
+    if operation == 'diagnostics_state':
+        from pc_diagnostics import snapshot
+        return snapshot(self)
     if operation == 'companion_info':
         from u1_companion_info import info
         return info(force=payload.get('refresh') is True)

@@ -33,6 +33,75 @@ def calculate(records, spool, payload):
     limit=math.floor((start+height*step)*(100-margin)/10+1e-8)/10
     return dict(mode=mode,temp=TEMPS[mode][m[2]],limit=limit,test=job['id'],height=height,margin=margin)
 
+def head_options(store, job, heads, items):
+    names=['extruder'+(str(h) if h else '') for h in range(4)]
+    live=store.api('/printer/objects/query?print_stats=filename,state&print_task_config'
+                   '&toolhead=extruder&u1_filament_profiles=split_speed&' +
+                   '&'.join(n+'=nozzle_volume_type,nozzle_diameter,target,temperature' for n in names))['status']
+    task=live['print_task_config']
+    speed=live['u1_filament_profiles']['split_speed'] or {}
+    tracked=store.get(NS,'u1_spool_usage_v1',{}).get('tracked') or {}
+    if (not job or speed.get('boostJob')!=job or not speed.get('directControls')
+            or not speed.get('groupAvailable') or speed.get('boost') or speed.get('print')!=100
+            or live['print_stats']['state']!='printing'):
+        return []
+    def check(h):
+        spool=heads[h]
+        cap=(speed.get('caps') or {}).get(str(h))
+        mode=(speed.get('boostTypes') or {}).get(str(h),speed.get('boostType'))
+        if not cap or mode not in RATED:
+            return dict(reason='file')
+        if not spool:
+            return dict(reason='assign')
+        nozzle=live.get(names[h]) or {}
+        if nozzle.get('nozzle_volume_type')!=mode or nozzle.get('nozzle_diameter')!=.4:
+            return dict(reason='nozzle')
+        profile=next((s for s in items if s['id']==spool['id'] and s['mode']==mode),None)
+        if not profile:
+            return dict(reason='need')
+        temp,limit=profile['temp'],profile['limit']
+        if not valid(limit,1,RATED[mode]) or type(temp) is not int or not 150<=temp<=300:
+            return dict(reason='badRange')
+        if limit<=cap:
+            return dict(reason='low')
+        if (tracked.get('changed') or live['print_stats']['filename']!=tracked.get('filename')
+                or {r.get('spoolId') for r in tracked.get('rows',[]) if r.get('head')==h}!={spool['id']}
+                or not task['filament_exist'][h] or task['filament_type'][h]!=spool['material']
+                or task['filament_color_rgba'][h][:6].upper()!=spool['hex'].lstrip('#').upper()):
+            return dict(reason='material')
+        if (not speed.get('beforeSecond') and live['toolhead']['extruder']==names[h]
+                and (nozzle['target']!=temp or abs(nozzle['temperature']-temp)>5)):
+            return dict(reason='temperature')
+        return dict(id=spool['id'],limit=limit,temp=temp,mode=mode,cap=cap)
+    return [dict(head=h,**check(h)) for h in range(4)]
+
+
+def enable_heads(store, payload, heads, items):
+    job, selected=payload['job'],payload['heads']
+    if type(selected) is not list or not 1<=len(selected)<=4:
+        raise ValueError('Select a head')
+    options=head_options(store,job,heads,items)
+    allowed={v['head']:v for v in options if 'reason' not in v}
+    rows=[]
+    for row in selected:
+        if type(row) is not dict or type(row.get('head')) is not int or allowed.pop(row['head'],None)!=row:
+            raise ValueError('Refresh and confirm the current spool limits')
+        s=heads[row['head']]
+        rows.append(dict(head=row['head'],limit=row['limit'],temp=row['temp'],mode=row['mode'],
+                         material=s['material'],hex=s['hex'].lstrip('#').upper()))
+    try:
+        reply=store.api('/printer/control/print_companion',dict(mode='heads',job=job,heads=rows))
+    except TimeoutError:
+        return {'ok':False,'waiting':True}
+    speed=reply.get('speed') or {}
+    applied=(speed.get('boost') or {}).get('heads') or []
+    signature=lambda x:(x['head'],x['limit'],x['temp'])
+    if (reply.get('state')!='success' or speed.get('boostJob')!=job
+            or list(map(signature,applied))!=list(map(signature,rows))):
+        raise ValueError('Boost was not confirmed by Klipper')
+    return {'ok':True}
+
+
 def handle(store,operation,payload):
     inv=store.get(NS,'u1_spool_inventory_v1')
     now=store.get(NS,KEY,{'revision':'','items':[]})
@@ -40,7 +109,10 @@ def handle(store,operation,payload):
     heads=[spools.get(i) for i in inv['heads']]
     items=[v for v in now['items'] if spools.get(v['id'])==identity(v)]
     if operation=='flow_state':
-        return dict(heads=heads,items=items,revision=now['revision'],inventory=inv['revision'])
+        result=dict(heads=heads,items=items,revision=now['revision'],inventory=inv['revision'])
+        if payload.get('job'):
+            result['options']=head_options(store,payload['job'],heads,items)
+        return result
     if operation=='flow_save':
         if payload['previous']!=now['revision'] or payload['inventory']!=inv['revision']:
             raise ValueError('Refresh and select the spool again')
@@ -59,6 +131,10 @@ def handle(store,operation,payload):
     if operation!='flow_boost' or not re.fullmatch('[a-f0-9]{24}',payload['job']):
         raise ValueError('Invalid job')
     job=payload['job']
+    if 'heads' in payload and payload.get('enabled') is True:
+        if payload.get('inventory')!=inv['revision'] or payload.get('revision')!=now['revision']:
+            raise ValueError('Spool settings changed')
+        return enable_heads(store,payload,heads,items)
     if payload.get('enabled') is False:
         script='PC_ADJUST_PRINT_SPEED MODE=normal JOB='+job
         speed=store.api('/printer/objects/query?u1_filament_profiles=split_speed')['status']['u1_filament_profiles']['split_speed']

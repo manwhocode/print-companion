@@ -48,6 +48,92 @@ from u1_filament_profiles import bind_events
 import u1_companion_info
 
 
+class NewFeatures(unittest.TestCase):
+    def test_group_revalidates_saved_spools_and_physical_nozzles(self):
+        import flow_boost as fb
+        spools=[dict(id=str(n), material='PLA', hex='#abcdef') for n in range(4)]
+        rows=[dict(head=h,spoolId=str(h)) for h in range(4)]
+        job='f'*24
+        tracked=dict(filename='job',rows=rows)
+        inv=dict(spools=spools,heads=list('0123'),revision='inventory')
+        now=dict(items=[dict(s,limit=40,temp=220,mode='high_flow') for s in spools],revision='limits')
+        state=dict(print_stats=dict(state='printing',filename='job'),
+                   print_task_config=dict(filament_exist=[True]*4,filament_type=['PLA']*4,
+                                          filament_color_rgba=['ABCDEF00']*4),
+                   toolhead=dict(extruder='extruder'),
+                   u1_filament_profiles=dict(split_speed=dict(boostJob=job,boostType='high_flow',
+                       groupAvailable=True,directControls=True,print=100,beforeSecond=True,
+                       caps={str(h):12 for h in range(4)})))
+        for key in ('extruder','extruder1','extruder2','extruder3'):
+            state[key]=dict(nozzle_volume_type='high_flow',nozzle_diameter=.4)
+        db={fb.KEY:now,'u1_spool_inventory_v1':inv,'u1_spool_usage_v1':dict(tracked=tracked)}
+        sent=[]
+        def api(path, body=None):
+            if body is None:
+                return dict(status=state)
+            self.assertEqual(path,'/printer/control/print_companion')
+            sent.append(body)
+            return dict(state='success',speed=dict(boostJob=job,boost=dict(heads=body['heads'])))
+        store=Obj(api=api,get=lambda ns,key,*_:db[key])
+        options=fb.handle(store,'flow_state',dict(job=job))['options']
+        cmd=dict(heads=options,job=job,enabled=True,inventory=inv['revision'],revision=now['revision'])
+        state['extruder1']['nozzle_volume_type']='standard'
+        with self.assertRaises(ValueError):
+            fb.handle(store,'flow_boost',cmd)
+        state['extruder1']['nozzle_volume_type']='high_flow'
+        tracked['rows'][3]['spoolId']='other'
+        with self.assertRaises(ValueError):
+            fb.handle(store,'flow_boost',cmd)
+        self.assertFalse(sent)
+        self.assertTrue(fb.handle(store,'flow_boost',dict(cmd,heads=options[:3]))['ok'])
+        self.assertEqual([x['head'] for x in sent[0]['heads']],[0,1,2])
+
+    def test_grant_rebound_revoked_and_expired(self):
+        import pc_bot_chat as pc
+        chat=pc.PrivateChat()
+        self.addCleanup(chat.close)
+        cfg=dict(chatId='42',revision='first',controlEnabled=True)
+        bot=Mock()
+        bot.sender.config.return_value=cfg
+        grant=dict(key='sk-'+'a'*28,model='test',status=False,consent=True)
+        with self.assertRaises(ValueError):
+            chat.settings(bot,'advisor_bot_start',dict(grant,consent=False))
+        self.assertIsNone(chat.session)
+        for event in ('revision','timeout','stop'):
+            chat.settings(bot,'advisor_bot_start',grant)
+            saved=chat.session
+            with patch.object(pc,'ask',return_value={'answer':'response'}) as ask:
+                chat.worker(bot,cfg,saved,'hi','err')
+                self.assertEqual(saved['history'],[dict(q='hi',a='response')])
+                self.assertNotIn('control',ask.call_args[0][0])
+            if event=='timeout':
+                saved['expires']=0
+            elif event=='revision':
+                cfg['revision']='changed'
+            else:
+                chat.handle(bot,cfg,'off')
+            self.assertEqual(chat.settings(bot,'advisor_bot_state',{})['seconds'],0)
+            self.assertEqual(saved,{})
+
+    def test_ask_context_is_never_an_action(self):
+        import advisor
+        previous=[dict(q='old',a='old reply')]
+        body=dict(question='new',key='sk-'+'b'*29,model='test',status=False,consent=True,history=previous)
+        client=Mock()
+        client.return_value.request.return_value={'status':'completed','output':[
+            {'type':'message','content':[{'type':'output_text','text':'hello'}]}]}
+        for control in (False,True):
+            with patch('contract.parse',return_value={'answer':'hello','action':'none'}):
+                advisor.answer(dict(body,control=control),client,None)
+            request=json.loads(client.return_value.request.call_args[0][1]['input'])
+            self.assertEqual('previous_messages' in request,not control)
+            self.assertNotIn(body['key'],str(request))
+        for invalid in (dict(history=previous*7),dict(history=[dict(q='x',a=body['key'])]),
+                        dict(question=body['key']),dict(consent=False)):
+            with self.assertRaises(ValueError):
+                advisor.validate(dict(body,**invalid))
+
+
 class Lifecycle(unittest.TestCase):
     def setUp(self):
         self.handlers = {}

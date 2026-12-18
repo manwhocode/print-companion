@@ -174,6 +174,8 @@ class TelegramControl:
         if config.get('controlEnabled') is True:
             telegram.append('/clear · '+telegram_ui.CLEAR[telegram_ui.language(config)][0])
             telegram.append('/companion · '+telegram_ui.COMPANION[telegram_ui.language(config)][0])
+            if self.enabled('assistant'):
+                telegram.extend(('/gpt · GPT','/gpt reset · GPT ↺','/gpt off · GPT ⏻'))
             if self.supports('live'):
                 live = telegram_live.COPY[telegram_ui.language(config)]
                 telegram.extend(('/live · '+live[0], '/stoplive · '+live[3]))
@@ -350,6 +352,10 @@ class TelegramControl:
                     self.menu(config)
                     return
                 parts = text[1:].split(None, 1); command = parts[0].split('@')[0].lower(); argument = parts[1] if len(parts) > 1 else None
+                if command == 'gpt' and self.enabled('assistant'):
+                    from pc_bot_chat import chat as private_chat
+                    private_chat.handle(self, config, argument)
+                    return
                 if command == 'print': self.menu(config); return
             self.dispatch(config, command, argument)
         except Exception:

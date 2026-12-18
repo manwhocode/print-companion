@@ -193,6 +193,48 @@ class CompanionOnBase(unittest.TestCase):
         self.task.resume_pressure_advance_reset.assert_called_once_with(adapter.OWNER)
         self.assertIsNone(adapter.plan)
 
+    def group(self, wrong_temp=False):
+        self.params['filament_exist'] = [True]*4
+        extruder = self.machine.parts['toolhead'].get_extruder()
+        def select(h):
+            extruder.get_name.return_value = 'extruder'+str(h)
+            self.temperature.smoothed_temp = 207 if wrong_temp and h == 1 else 220
+        lines = JOB.replace('diameter = 1.75','diameter = 1.75,1.75,1.75,1.75')
+        lines = lines.replace('speed = 12','speed = 12,10,14,10')
+        swaps = []
+        for h in range(1,4):
+            self.machine.gcode.register_command('T'+str(h), lambda g, h=h: select(h))
+            swaps.extend(['T'+str(h),';TYPE:Inner wall',f'G1 X{21+h} E0.{21+h}'])
+        lines = lines.replace('G1 X21 E0.21', 'G1 X21 E0.21\n'+'\n'.join(swaps))
+        speed = self.connect(lines).split_speed
+        rows = [dict(head=h,limit=v,temp=220,mode='high_flow',material='PLA',hex='000000')
+                for h,v in enumerate((42,30,28,15))]
+        def arm():
+            def request(plan):
+                return profiles._apply_control(speed, dict(mode='heads',job=speed.job,heads=plan))
+            for invalid in ([rows[0],rows[0]], [rows[0],dict(rows[1],limit=56)],
+                            [rows[0],dict(rows[1],hex='ffffff')]):
+                with self.assertRaises(ValueError):
+                    request(invalid)
+                self.assertIsNone(speed.boost)
+            result = request(rows)
+            self.assertTrue(result['boost']['pending'])
+            self.assertEqual(len(result['boost']['heads']),4)
+        self.machine.subscribe('print_stats:start',arm)
+        self.machine.card.do_resume()
+        self.machine.card.work_handler(0)
+        self.assertEqual(self.machine.stats.state,'complete')
+        self.assertIsNone(speed.boost)
+        self.assertEqual(speed.last_boost['heads'],[0,2,3] if wrong_temp else [0,1,2,3])
+        self.assertGreater(speed.last_boost['saved'],0)
+        return [round(v,5) for _,v in self.machine.moves]
+
+    def test_four_separate_spool_limits(self):
+        self.assertEqual(self.group()[:10],[20,20,70,60,40,30,20,20,20,30])
+
+    def test_cold_tool_keeps_its_stock_feed_only(self):
+        self.assertEqual(self.group(True)[:10],[20,20,70,20,40,30,20,20,20,30])
+
     def test_optional_modules(self):
         for removed, expected in [('virtual-sdcard', (False,False,False)),
                                   ('gcode-move', (True,False,True)),

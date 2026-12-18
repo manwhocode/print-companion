@@ -64,7 +64,6 @@ import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { helpCopy } from '@/utils/calHelp'
-import U1CalibrationRunner from './U1CalibrationRunner.vue'
 import U1SettingsContent from './U1SettingsContent.vue'
 import { Component, Prop } from 'vue-property-decorator'
 import { readU1Item, u1DataRequest } from '@/utils/u1DataClient'
@@ -76,7 +75,10 @@ import type { Spool } from './U1SpoolInventory.vue'
 interface Library { revision: string; entries: Entry[] }
 interface Inventory { revision: string; spools: Spool[]; heads: (string | null)[]; individualCalibration?: boolean }
 
-@Component({components:{U1SettingsContent,U1CalibrationRunner}})
+@Component({ components: {
+  U1SettingsContent,
+  U1CalibrationRunner: () => import('@/components/U1CalibrationRunner.vue')
+} })
 export default class U1Calibration extends Vue {
   @Prop({default:false,type:Boolean}) readonly inline!: boolean
   @Prop({default:false,type:Boolean}) readonly hideLauncher!: boolean

@@ -44,6 +44,7 @@
 </template>
 
 <script lang="ts">
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 import { helpCopy } from '@/utils/calHelp'
@@ -81,7 +82,7 @@ export default class U1CalibrationRunner extends Vue {
   message = ''
   failed = false
   results: {slot: number; value: number; saved: string; warning: string}[] = []
-  timer: number | null = null
+  stopPolling: (() => void) | null = null
   submitting = false
   refreshGeneration = 0
   get idleReason () { try { assertCalibrationIdle(this.status); return '' } catch (error) { return error instanceof Error ? error.message : String(error) } }
@@ -111,15 +112,15 @@ export default class U1CalibrationRunner extends Vue {
     this.message = ''
     this.failed = false
     this.refresh(false)
-    if (this.timer === null) this.timer = window.setInterval(() => { if (this.opened) this.refresh(true) }, 2000)
+    if (this.stopPolling === null && this.opened) this.stopPolling = pollWhileVisible(() => this.refresh(true), 2000, { immediate:false, enabled: () => this.opened })
   }
   close () {
     this.opened = false
     this.refreshGeneration++
     this.refreshing = false
     this.polling = false
-    if (this.timer !== null) window.clearInterval(this.timer)
-    this.timer = null
+    this.stopPolling?.()
+    this.stopPolling = null
   }
   beforeDestroy () { this.close() }
   async refresh (silent = false) {

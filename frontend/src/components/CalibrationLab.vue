@@ -119,7 +119,7 @@
       <summary>{{ guide.manual }}</summary>
       <p>{{ l.how }}</p>
       <div class="lab-actions">
-        <button type="button" class="lab-project" @click="download">{{ l.project }}</button>
+        <button type="button" class="lab-project" :disabled="busy" @click="download">{{ l.project }}</button>
         <button type="button" class="lab-load" :disabled="busy" @click="choose">{{ l.load }}</button>
         <input ref="slice" type="file" accept=".gcode" hidden @change="finish" />
       </div>
@@ -337,9 +337,19 @@ export default class CalibrationLab extends Vue {
     a.remove()
     window.setTimeout(()=>URL.revokeObjectURL(a.href),60000)
   }
-  download () {
-    try { localStorage.setItem(this.key,JSON.stringify(this.plan)) } catch { /* Private browsing */ }
-    this.save(project({...this.plan,highFlow:this.highFlow}),'-slice.3mf')
+  async download () {
+    if (this.busy) return
+    this.busy=true
+    this.error=false
+    const snapshot=JSON.stringify(this.plan)
+    const highFlow=this.highFlow
+    try {
+      const plan=JSON.parse(snapshot) as Plan
+      const geometry=nativeTower(plan) ? (await import('@/utils/temperatureTower.json')).default : undefined
+      if (snapshot!==JSON.stringify(this.plan) || highFlow!==this.highFlow || this.$el?.isConnected===false) return
+      try { localStorage.setItem(this.key,snapshot) } catch { /* Private browsing */ }
+      this.save(project({...plan,highFlow},geometry),'-slice.3mf')
+    } catch { this.error=true } finally { this.busy=false }
   }
   async finish (e:Event) {
     const input=e.target as HTMLInputElement

@@ -1,44 +1,11 @@
 import { localizeU1Result } from '@/utils/u1LocaleMessages'
 import { u1t } from '@/plugins/i18n'
-import axios from 'axios'
+import { invalidateItemReads } from './u1ItemReads'
+export { readU1Item } from './u1ItemReads'
 import { v4 as uuid } from 'uuid'
 import { httpClientActions as http } from '@/api/httpClientActions'
 
-interface Control { version: number; state: string; revision: string }
 interface Result<T> { ok: boolean; value?: T; error?: string }
-
-let controlPending: Promise<Control | null> | null = null
-async function fetchControl () {
-  try {
-    return (await http.serverDatabaseItemGet<Control>('b3_print_companion', 'u1_data_storage_v1')).data.result.value
-  } catch (error) {
-    if (axios.isAxiosError(error) && error.response?.status === 404) return null
-    throw error
-  }
-}
-
-// Share only in-flight reads. Revision checks must still fetch fresh control
-// after the item completes, so restores/imports cannot return mixed versions.
-async function control () {
-  if (!controlPending) controlPending = fetchControl().finally(() => { controlPending = null })
-  return controlPending
-}
-const itemReads = new Map<string, Promise<unknown>>()
-export function readU1Item<T> (key: string): Promise<Awaited<ReturnType<typeof fetchU1Item<T>>>> {
-  const pending = itemReads.get(key)
-  if (pending) return pending as Promise<Awaited<ReturnType<typeof fetchU1Item<T>>>>
-  const request = fetchU1Item<T>(key).finally(() => { itemReads.delete(key) })
-  itemReads.set(key, request)
-  return request
-}
-async function fetchU1Item<T> (key: string) {
-  const before = await control()
-  if (before && before.state !== 'ready') throw new Error(u1t("Восстановление данных ещё выполняется. Повторите чтение позже."))
-  const result = await http.serverDatabaseItemGet<T>('b3_print_companion', key)
-  const after = await control()
-  if (before?.revision !== after?.revision) throw new Error(u1t("Данные обновились во время чтения. Обновите список."))
-  return result
-}
 
 // Same-origin RPC. The only database write in this transport is a one-use
 // authorization proof. No command, payload or bearer token is stored there.
@@ -106,16 +73,24 @@ async function request<T> (operation: string, payload: unknown, timeoutMs: numbe
   throw unavailable()
 }
 
-// Only coalesce identical empty read requests in the current write epoch.
+// Share display reads only while they are pending, never across writes.
 const reads = new Map<string,Promise<unknown>>()
 const shared = new Set(['print_player_state','flow_state','night_state','calibration_run_state',
-  'filament_unload_state','schedule_state','dryer_state','maintenance_state','companion_info'])
+  'filament_unload_state','schedule_state','dryer_state','maintenance_state','companion_info',
+  'timed_pause_state','magnet_state','recovery_state'])
+function invalidateReads () {
+  reads.clear()
+  invalidateItemReads()
+}
 export function u1DataRequest<T> (operation:string, payload:unknown={}, timeoutMs=90000, expiresAt?:number):Promise<T> {
-  if (!shared.has(operation) || expiresAt!==undefined || JSON.stringify(payload)!=='{}') {
-    reads.clear()
-    return request<T>(operation,payload,timeoutMs,expiresAt)
+  const shape = shared.has(operation) ? JSON.stringify(payload) : null
+  const panel = operation === 'print_player_state' && shape === '{"panel":true}'
+  if (shape !== '{}' && !panel) {
+    invalidateReads()
+    return request<T>(operation,payload,timeoutMs,expiresAt).finally(invalidateReads)
   }
-  const key = operation+':'+timeoutMs
+  if (expiresAt !== undefined) return request<T>(operation,payload,timeoutMs,expiresAt)
+  const key = operation+':'+timeoutMs+':'+shape
   const existing = reads.get(key)
   if (existing) return existing as Promise<T>
   const next = request<T>(operation,payload,timeoutMs).finally(() => {

@@ -5,7 +5,7 @@ Python 3.11+, Node 24, npm and the Bespok3d builder at commit `6a3c75ed4c743dbb0
 ```sh
 cd frontend
 npm ci
-node node_modules/vitest/vitest.mjs run src/utils/u1UpdateClient.spec.ts
+node node_modules/vitest/vitest.mjs run src/utils/u1UpdateClient.spec.ts src/utils/u1Polling.spec.ts src/utils/u1Panel.spec.ts
 npm run build
 cd ..
 python3 -B tools/check_channel.py
@@ -20,6 +20,12 @@ python3 -B tools/check_channel.py out
 Omit `--edition both` to use the branch default in EDITION. Both targets use the same modules and Vite assets. Only the matching adapter is linked into a package. A managed installation mounts modules only from the allowed plugin paths and checks versions at startup. Use the complete collection during testing. The suite descriptor is a separate manifest, not an additional executable package. Home is optional.
 
 For additional regression tests, set COMPANION_FIXTURES to the local reference outputs (including test-deps) and PC_READY_DIR to the reference tower set, then run `python3 -B tests/legacy_suite.py out/standalone`. Those machine-specific fixtures are not published. No test should need printer access.
+
+## Shared modules
+
+Add a feature handler to its owning folder under `modules/`. Register its operations in `core/pc_routes.py` and explicitly classify internal-only operations. Keep common exclusions in `core/pc_interlocks.py`. The HTTP and voice transports share the dispatch queue. The accounting service is the single writer. Drain queued commands only between transactions. Keep the expiry, recovery and revision checks in place.
+
+The player uses `print_player_state` with `{panel:true}` to read display and profile data together. Mutations always recheck printer state. Use `u1Polling.ts` for visible panels, `u1ItemReads.ts` for revision-checked reads and `u1PrintControls.ts` for speed and heat commands. Load optional views only when needed. Test both packaged entry pages for unwanted model preloads.
 
 ## Source and release policy
 

@@ -304,6 +304,7 @@
 </template>
 
 <script lang="ts">
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
@@ -320,19 +321,13 @@ import U1SpoolInventory, { remainingGrams } from '@/components/U1SpoolInventory.
 import U1PrinterCamera from '@/components/U1PrinterCamera.vue'
 import U1FilamentStock from '@/components/U1FilamentStock.vue'
 import U1SpoolUsage from '@/components/U1SpoolUsage.vue'
-import U1DataBackup from '@/components/U1DataBackup.vue'
 import OrcaGuide from '@/components/OrcaGuide.vue'
 import flowText from '@/utils/flowText.json'
 import CalHelp from '@/components/CalHelp.vue'
 import { helpCopy } from '@/utils/calHelp'
 import U1Calibration from '@/components/U1Calibration.vue'
 import CalibrationHeads from '@/components/CalibrationHeads.vue'
-import PrintChecks from '@/components/PrintChecks.vue'
-import CalibrationLab from '@/components/CalibrationLab.vue'
-import U1CalibrationRunner from '@/components/U1CalibrationRunner.vue'
-import B3Feedback from '@/components/B3Feedback.vue'
 import { mdiBugOutline, mdiLightbulbOutline } from '@mdi/js'
-import B3Advisor from '@/components/B3Advisor.vue'
 import U1ProgramSettings from '@/components/U1ProgramSettings.vue'
 import U1Dryer from '@/components/U1Dryer.vue'
 import U1Maintenance from '@/components/U1Maintenance.vue'
@@ -373,7 +368,35 @@ interface UnloadState {
   message: string
 }
 interface UnloadPlan { planId: string; heads: number[] }
-@Component({ components: { U1PrinterCamera, U1FilamentStock, U1FavoriteModels, U1Support, B3Feedback, B3Advisor, QrcodeVue, U1FilamentLibrary, U1Nfc, U1SpoolInventory, U1SpoolUsage, U1DataBackup, OrcaGuide, CalHelp, U1Calibration, CalibrationLab, CalibrationHeads, PrintChecks, U1CalibrationRunner, U1ProgramSettings, U1PrintErrors, U1Dryer, U1Maintenance, U1Scheduler, U1TimedPause, U1PrintPlayer, U1Recovery } })
+@Component({ components: {
+  U1PrinterCamera,
+  U1FilamentStock,
+  U1FavoriteModels,
+  U1Support,
+  B3Feedback: () => import('@/components/B3Feedback.vue'),
+  B3Advisor: () => import('@/components/B3Advisor.vue'),
+  QrcodeVue,
+  U1FilamentLibrary,
+  U1Nfc,
+  U1SpoolInventory,
+  U1SpoolUsage,
+  U1DataBackup: () => import('@/components/U1DataBackup.vue'),
+  OrcaGuide,
+  CalHelp,
+  U1Calibration,
+  CalibrationLab: () => import('@/components/CalibrationLab.vue'),
+  CalibrationHeads,
+  PrintChecks: () => import('@/components/PrintChecks.vue'),
+  U1CalibrationRunner: () => import('@/components/U1CalibrationRunner.vue'),
+  U1ProgramSettings,
+  U1PrintErrors,
+  U1Dryer,
+  U1Maintenance,
+  U1Scheduler,
+  U1TimedPause,
+  U1PrintPlayer,
+  U1Recovery
+} })
 export default class U1Filaments extends Vue {
   readonly edition = document.documentElement.dataset.companion === 'standalone' ? 'Standalone · CLI' : 'Bespok3d · Staging'
   get calLabels () { return helpCopy(this.$i18n.locale) }
@@ -452,7 +475,7 @@ export default class U1Filaments extends Vue {
   unloadStatus: UnloadState | null = null
   unloadPlan: UnloadPlan | null = null
   unloadBusy = false
-  unloadTimer: number | null = null
+  stopUnloadPoll: (() => void) | null = null
   unloadPollActive = false
   unloadStopped = false
 
@@ -694,10 +717,10 @@ export default class U1Filaments extends Vue {
     this.applyTheme(savedTheme)
     window.addEventListener('u1-open-gpt', this.openGpt)
     await this.refresh()
-    void this.syncUnload()
-    this.unloadTimer = window.setInterval(() => {
-      if (this.unloadStatus?.state === 'unloading' || this.unloadStatus === null) void this.syncUnload()
-    }, 2500)
+    if (this.unloadStopped) return
+    this.stopUnloadPoll = pollWhileVisible(() => this.syncUnload(), 2500, {
+      enabled: () => this.unloadStatus?.state === 'unloading' || this.unloadStatus === null
+    })
     this.onNfcRoute()
   }
   @Watch('$route.fullPath')
@@ -721,7 +744,7 @@ export default class U1Filaments extends Vue {
   beforeDestroy () {
     window.removeEventListener('u1-open-gpt', this.openGpt)
     this.unloadStopped = true
-    if (this.unloadTimer !== null) window.clearInterval(this.unloadTimer)
+    this.stopUnloadPoll?.()
     this.closeQr()
   }
   validColor (hex: string) { return /^#[0-9a-f]{6}$/i.test(hex) ? hex : '#808080' }

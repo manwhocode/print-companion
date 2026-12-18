@@ -1,5 +1,5 @@
 // Local-only, stored (uncompressed) ZIP for a small OPC/3MF package.
-import towerData from './temperatureTower.json'
+type TowerData = typeof import('./temperatureTower.json')
 import stock from './calibrationStock.json'
 
 function zip (files: Record<string,string>) {
@@ -49,7 +49,7 @@ export function towerRanges(material:Material) {
 export function nativeTower (p:Plan) {
   return p.kind==='temp' && p.step===5 && p.start>p.end && p.start%5===0 && p.tools.every(t=>(p.offsets?.[t]??0)%5===0)
 }
-function numberedTower (p:Plan,t:number) {
+function numberedTower (p:Plan,t:number,towerData:TowerData) {
   const mesh=new Mesh()
   for (const b of levels(p)) {
     const value=b.value+(p.offsets?.[t]??0)
@@ -144,11 +144,12 @@ function tower (height:number) {
 }
 
 export const nameFor = (p:Plan,t:number) => ['PC',p.kind,p.material,p.start,p.end,p.step,'T'+t].join('-')
-export function project (p:Plan) {
+export function project (p:Plan,towerData?:TowerData) {
   const steps=levels(p)
   if (!steps.length) throw Error('range')
   const flow=p.kind==='flow', height=steps[steps.length-1].to
   const native=nativeTower(p)
+  if (native && !towerData) throw new Error("Missing tower geometry")
   const mesh=flow?track(height):native?'':tower(height)
   const options:Record<string,string|string[]>={}
   if(native) {
@@ -158,7 +159,7 @@ export function project (p:Plan) {
     if(!p.fullTemplate)Object.assign(options,{nozzle_temperature:temps.map(String),nozzle_temperature_initial_layer:temps.map(String)})
   }
   return packProject(p.material,flow,p.tools.map((t,index)=>({
-    tool:t, name:nameFor(p,t), mesh:native?numberedTower(p,t):mesh,
+    tool:t, name:nameFor(p,t), mesh:native?numberedTower(p,t,towerData!):mesh,
     x:p.tools.length===1?135:((index%2)?174:96),
     y:p.tools.length<=2?135:((index<2)?105:165)
   })),options,!!p.highFlow)

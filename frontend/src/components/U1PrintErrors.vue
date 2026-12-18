@@ -71,6 +71,7 @@
 </template>
 
 <script lang="ts">
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 
@@ -111,7 +112,7 @@ export default class U1PrintErrors extends Vue {
   to = ''
   page = 1
   tab = 0
-  timer: number | null = null
+  stopPolling: (() => void) | null = null
   get headers () { return [{ text: u1t("Дата"), value: 'time' }, { text: u1t("Файл"), value: 'filename' }, { text: u1t("Сообщение U1"), value: 'message' }, { text: u1t("Назначенные катушки"), value: 'spools', sortable: false }] }
   get colorHeaders () { return [{ text: u1t("Цвет"), value: 'name' }, { text: u1t("Сообщений"), value: 'messages' }, { text: u1t("Заданий"), value: 'jobs' }] }
 
@@ -173,8 +174,8 @@ export default class U1PrintErrors extends Vue {
     this.tab = 0
     this.open()
   }
-  mounted () { this.load(true); this.timer = window.setInterval(() => this.load(true), 10000) }
-  beforeDestroy () { if (this.timer !== null) window.clearInterval(this.timer) }
+  mounted () { this.stopPolling = pollWhileVisible(() => this.load(true), 10000) }
+  beforeDestroy () { this.stopPolling?.() }
   async load (silent: boolean) {
     if (this.inflight) return
     this.inflight = true

@@ -115,6 +115,7 @@
 </template>
 
 <script lang="ts">
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 
@@ -163,7 +164,7 @@ export default class U1SpoolUsage extends Vue {
   error = ''
   decisionError = ''
   recentHeartbeat = false
-  timer: number | null = null
+  stopPolling: (() => void) | null = null
   loadingUsage = false
   historyOpen = false
   checkOpen = false
@@ -267,11 +268,10 @@ export default class U1SpoolUsage extends Vue {
   }
 
   mounted () {
-    this.loadUsage()
-    this.timer = window.setInterval(() => this.loadUsage(), 10000)
+    this.stopPolling = pollWhileVisible(() => this.loadUsage(), 10000)
   }
 
-  beforeDestroy () { if (this.timer !== null) window.clearInterval(this.timer) }
+  beforeDestroy () { this.stopPolling?.() }
 
   async loadUsage () {
     if (this.loadingUsage) return

@@ -83,14 +83,8 @@
 import { u1t } from '@/plugins/i18n'
 
 import InternetSpeed, { speedTitle } from '@/components/InternetSpeed.vue'
-import QuietMotion from '@/components/QuietMotion.vue'
-import B3Advisor from '@/components/B3Advisor.vue'
 import Vue from 'vue'
 import { mdiWrenchOutline } from '@mdi/js'
-import U1PublicVoiceControl from '@/components/U1PublicVoiceControl.vue'
-import U1About from '@/components/U1About.vue'
-import U1NightMode from '@/components/U1NightMode.vue'
-import U1TelegramSettings from '@/components/U1TelegramSettings.vue'
 import { Component } from 'vue-property-decorator'
 import { u1DataRequest } from '@/utils/u1DataClient'
 import { SocketActions } from '@/api/socketActions'
@@ -111,7 +105,15 @@ interface FeederState {
   maxPreload: number
   backup?: string
 }
-@Component({ components: { InternetSpeed, QuietMotion, U1TelegramSettings, U1About, U1NightMode, U1PublicVoiceControl, B3Advisor } })
+@Component({ components: {
+  InternetSpeed,
+  QuietMotion: () => import('@/components/QuietMotion.vue'),
+  U1TelegramSettings: () => import('@/components/U1TelegramSettings.vue'),
+  U1About: () => import('@/components/U1About.vue'),
+  U1NightMode: () => import('@/components/U1NightMode.vue'),
+  U1PublicVoiceControl: () => import('@/components/U1PublicVoiceControl.vue'),
+  B3Advisor: () => import('@/components/B3Advisor.vue')
+} })
 export default class U1ProgramSettings extends Vue {
   wrenchIcon = mdiWrenchOutline
   get sectionNames () { return [u1t("Подключение и ярлык"), u1t("Данные и резервные копии"), u1t("Ночной режим"), 'Alexa', u1t("Податчики"), u1t("Управление через GPT"), u1t("Внешний доступ")] }

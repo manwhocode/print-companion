@@ -144,10 +144,17 @@
     <div class="heads-toolbar">
       <h2><v-icon>{{ icons.printer }}</v-icon>{{ $u1t("Печатные головки") }}</h2>
       <div class="hero-actions">
-        <v-btn small text :disabled="busy" @click="refresh">{{ $u1t("Обновить с принтера") }}</v-btn>
-        <v-btn small text :disabled="busy" @click="importHeadColors">{{ $u1t("Добавить текущие цвета в библиотеку") }}</v-btn>
-        <v-btn small outlined :disabled="!canUnload || !heads.some(head => head.loaded)" @click="prepareUnload('all')">
-          <v-icon small left>$unloadFilament</v-icon>{{ $u1t("Выгрузить весь филамент") }}
+        <v-btn small text :disabled="busy" :aria-label="$u1t('Обновить с принтера')" @click="refresh">
+          <span class="head-full">{{ $u1t("Обновить с принтера") }}</span>
+          <span class="head-short"><v-icon size="18">{{ icons.refresh }}</v-icon>{{ $u1t("Обновить") }}</span>
+        </v-btn>
+        <v-btn small text :disabled="busy" :aria-label="$u1t('Добавить текущие цвета в библиотеку')" @click="importHeadColors">
+          <span class="head-full">{{ $u1t("Добавить текущие цвета в библиотеку") }}</span>
+          <span class="head-short"><v-icon size="18">{{ paletteIcon }}</v-icon>+ {{ $u1t("Цвета") }}</span>
+        </v-btn>
+        <v-btn small outlined :disabled="!canUnload || !heads.some(head => head.loaded)" :aria-label="$u1t('Выгрузить весь филамент')" @click="prepareUnload('all')">
+          <span class="head-full"><v-icon small left>$unloadFilament</v-icon>{{ $u1t("Выгрузить весь филамент") }}</span>
+          <span class="head-short"><v-icon size="18">$unloadFilament</v-icon>{{ $u1t("Выгрузить всё") }}</span>
         </v-btn>
       </div>
     </div>
@@ -311,7 +318,7 @@ import { u1t } from '@/plugins/i18n'
 import Vue from 'vue'
 import {
   mdiWrenchOutline, mdiTarget, mdiChartBar, mdiChevronDown, mdiChevronRight, mdiCogOutline, mdiContentSaveOutline,
-  mdiCubeOutline, mdiLayersTripleOutline, mdiPaletteOutline, mdiPrinter3d, mdiQrcodeScan, mdiViewDashboardOutline
+  mdiCubeOutline, mdiLayersTripleOutline, mdiPaletteOutline, mdiPrinter3d, mdiQrcodeScan, mdiRefresh, mdiViewDashboardOutline
 } from '@mdi/js'
 import { Component, Watch } from 'vue-property-decorator'
 import QrcodeVue from 'qrcode.vue'
@@ -435,7 +442,7 @@ export default class U1Filaments extends Vue {
     try { localStorage.setItem(themeStorageKey, this.themeId) } catch { /* The current page can still use the selection. */ }
   }
 
-  icons = { wrench: mdiWrenchOutline, target: mdiTarget, chart: mdiChartBar, chevron: mdiChevronRight, library: mdiLayersTripleOutline, cube: mdiCubeOutline, printer: mdiPrinter3d }
+  icons = { wrench: mdiWrenchOutline, target: mdiTarget, chart: mdiChartBar, chevron: mdiChevronRight, library: mdiLayersTripleOutline, cube: mdiCubeOutline, printer: mdiPrinter3d, refresh: mdiRefresh }
   runtimeSeconds: number | null = null
   get activeSection () {
     const panel = this.$route.query.panel
@@ -1096,6 +1103,8 @@ export default class U1Filaments extends Vue {
 .heads-toolbar h2 .v-icon { color: #d9e8fb }
 .heads-toolbar .v-btn { border: 1px solid var(--companion-border); border-radius: 20px; color: #f4f8ff; background: #101f30; text-transform: none; letter-spacing: 0; height: auto; min-height: 31px; white-space: normal }
 .heads-toolbar >>> .v-btn__content { white-space: normal; line-height: 1.2 }
+.heads-toolbar .head-full { display: inline-flex; align-items: center }
+.heads-toolbar .head-short { display: none }
 .runtime-body { display: grid; grid-template-columns: minmax(88px, .7fr) minmax(0, 1.3fr); gap: 12px; margin-top: 11px; align-items: center }
 .runtime-ring { width: min(100%, 140px); aspect-ratio: 1; padding: 10px; border-radius: 50%; background: conic-gradient(color-mix(in srgb, var(--companion-accent) 68%, #142238), var(--companion-accent) var(--print-share), #485d78 var(--print-share), #485d78); display: grid; place-items: stretch }
 .runtime-ring > div { min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3px; border-radius: 50%; text-align: center; padding: 5px; background: #0c1826 }
@@ -1310,9 +1319,14 @@ export default class U1Filaments extends Vue {
 .rail-feedback button { width:100%; overflow-wrap:anywhere; line-height:1.28 }
 .rail-feedback .v-icon { color:var(--companion-accent) }
 @media(max-width:1080px) {
-  .heads-toolbar .hero-actions { max-width:100%; min-width:0; flex-wrap:wrap }
-  .heads-toolbar .hero-actions .v-btn { max-width:100%; min-width:0; height:auto; min-height:36px; padding-block:6px }
-  .heads-toolbar .hero-actions .v-btn >>> .v-btn__content { min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.3 }
+  .heads-toolbar .hero-actions {
+    display: grid; width: 100%; gap: 6px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .85fr) minmax(0, 1.2fr);
+  }
+  .heads-toolbar .hero-actions .v-btn { min-width: 0; min-height: 44px; padding: 6px 2px; border-radius: 10px; font-size: clamp(11px, 3.2vw, 13px) }
+  .heads-toolbar .hero-actions .v-btn >>> .v-btn__content { min-width: 0; flex-shrink: 1; overflow-wrap: anywhere }
+  .heads-toolbar .head-full { display: none }
+  .heads-toolbar .head-short { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0 }
   .rail-nav.rail-feedback { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:3px 0 0 }
   .rail-feedback button { justify-content:center; padding:5px 3px; text-align:center; min-height:40px }
 }
@@ -1321,6 +1335,7 @@ export default class U1Filaments extends Vue {
 
 <style scoped>
 @media(max-width:600px){
+  .heads-toolbar .head-short { flex-direction: column; gap: 4px }
   .filament-page .companion-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:4px}
   .companion-rail .rail-nav{display:grid;padding:0;gap:2px;min-width:0;overflow:visible}
   .companion-rail .rail-nav:first-of-type{grid-column:1/-1;grid-template-columns:.94fr 1.17fr .86fr .97fr 1.06fr}

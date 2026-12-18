@@ -116,8 +116,7 @@ class MagnetController:
             self.gcode.register_command(name, handler)
         self.printer.register_event_handler('klippy:ready', self.ready)
         self.printer.register_event_handler('print_stats:new_task_start', self.new_job)
-        for name in ('print_stats:complete', 'print_stats:cancelled'):
-            self.printer.register_event_handler(name, self.ended)
+        self.events = PrintEnd(self.printer, self.ended)
 
     def status(self, name): return self.printer.lookup_object(name).get_status(self.printer.get_reactor().monotonic())
 
@@ -143,11 +142,14 @@ class MagnetController:
             try: self.persist()
             except OSError: self.plan['message'] = 'Не удалось записать смену задания; перед паузой будет повторная проверка журнала.'
 
-    def ended(self, *args):
+    def ended(self, reason, filename):
+        if self.plan.get('state') == 'armed':
+            return  # A plan armed for the next print belongs to a different job.
         self.park = None
         self.plan['requiresManualResume'] = False
         if self.plan['state'] in STATES:
-            self.plan.update(state='finished', message='Задание завершено или отменено; план отключён.')
+            self.plan.update(state='finished' if reason == 'complete' else 'cancelled',
+                             endReason=reason, message='Задание завершено или прервано. План отключён.')
         try: self.persist()
         except OSError: pass
 

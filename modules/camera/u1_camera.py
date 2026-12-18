@@ -178,7 +178,7 @@ class CameraGallery:
                 if not self.settings().get('finishPhoto') or time.time() >= before:
                     return {'skipped': True}
                 stats = moon('/printer/objects/query?print_stats')['status']['print_stats']
-                if stats.get('state') in ('printing', 'paused') or stats.get('filename') not in ('', expected):
+                if not expected or stats.get('state') != 'complete' or stats.get('filename') != expected:
                     return {'skipped': True}
             previous = moon('/printer/objects/query?led%20cavity_led')['status']['led cavity_led']['color_data'][0][3]
             try:

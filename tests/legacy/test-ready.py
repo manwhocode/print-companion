@@ -6,6 +6,16 @@ from types import SimpleNamespace
 import io
 
 root=Path(os.environ['COMPANION_FIXTURES'])
+references=json.loads(Path(__file__).with_name('slice-reference.json').read_text('utf8'))
+
+def verify_motion(case, text, slug):
+    def fixed(value):
+        return '\n'.join(l for l in value.splitlines() if l.strip() and not l.startswith((';','M73 ','G1 F')))
+    digest=hashlib.sha256(fixed(text).encode()).hexdigest()
+    case.assertEqual(digest,references['motion'][slug])
+    source=root/'u1-calibration-test/native'/slug/'plate_1.gcode'
+    if source.is_file():
+        case.assertEqual(fixed(text),fixed(source.read_text('utf8')))
 tmp=tempfile.TemporaryDirectory()
 import ready_models as rm
 import u1_data_store as ds
@@ -85,11 +95,8 @@ class Checks(unittest.TestCase):
                         b=m[2].replace('; ','').replace('\n','')
                         self.assertEqual(len(b),int(m[1]))
                         self.assertEqual(struct.unpack('>II',base64.b64decode(b,validate=True)[16:24]),(n,n))
-                    original=(root/'u1-calibration-test/native'/f'SpeedTestStructure-HF-{material}-H{tool+1}-{hi-lo}/plate_1.gcode').read_text(encoding='utf8')
+                    verify_motion(self,text,f'SpeedTestStructure-HF-{material}-H{tool+1}-{hi-lo}')
                     self.assertAlmostEqual(float(re.search(r'; max_z_height: (.+)',text)[1]),hi-lo,delta=.16)
-                    def fixed(t):
-                        return [l for l in t.splitlines() if l.strip() and not l.startswith((';','M73 ','G1 F'))]
-                    self.assertEqual(fixed(text),fixed(original))
                     area=(.32*(.7-.32)+math.pi*.16**2)*ratio
                     rates=[]
                     for layer in text.split(';LAYER_CHANGE')[2:-1]:
@@ -130,10 +137,7 @@ class Checks(unittest.TestCase):
                             self.assertEqual(png[:8],b'\x89PNG\r\n\x1a\n')
                             self.assertEqual(struct.unpack('>II',png[16:24]),(n,n))
                         height=(hi-lo)//step
-                        original=(root/'u1-calibration-test/native'/f'SpeedTestStructure-{material}-H{tool+1}-{height}/plate_1.gcode').read_text(encoding='utf8')
-                        def fixed(t):
-                            return [l for l in t.splitlines() if l.strip() and not l.startswith((';','M73 ','G1 F'))]
-                        self.assertEqual(fixed(text),fixed(original))
+                        verify_motion(self,text,f'SpeedTestStructure-{material}-H{tool+1}-{height}')
                         self.assertIn(';TYPE:Brim',text)
                         self.assertIn('; bottom_shell_layers = 0',text)
                         self.assertAlmostEqual(float(re.search(r'; max_z_height: (.+)',text)[1]),height,delta=.16)
@@ -219,14 +223,19 @@ class Checks(unittest.TestCase):
         rm.PLUGIN_CACHE=Path(tmp.name)/'tower-cache'
         rm.PLUGIN_CACHE.mkdir(exist_ok=True)
         for k,info in rm.catalog_packs().items():
-            data=(root/'u1-calibration-test/tower-distribution-v1'/(k+'.zip')).read_bytes()
+            packs=Path(os.environ.get('PC_TOWER_PACKS',root/'u1-calibration-test/tower-distribution-v1'))
+            data=(packs/(k+'.zip')).read_bytes()
             self.assertEqual(hashlib.sha256(data).hexdigest(),info['sha256'])
             (rm.PLUGIN_CACHE/(k+'.zip')).write_bytes(data)
         total=0
         for key,entries in json.loads((rm.ROOT/'catalog.json').read_text()).items():
             for e in entries:
                 raw=rm.read_model(*key.split('-'),list(map(int,e['tools'])))
-                self.assertEqual(raw,((Path(os.environ['PC_READY_DIR']) if 'PC_READY_DIR' in os.environ and key.startswith(('temp','quadtemp','ironingh')) else root/'u1-calibration-test/ready')/(key.removeprefix('quad')+'-'+e['tools']+'.gcode')).read_bytes())
+                filename=key.removeprefix('quad')+'-'+e['tools']+'.gcode'
+                self.assertEqual(hashlib.sha256(raw).hexdigest(),references['files'][filename])
+                reference=(Path(os.environ['PC_READY_DIR']) if 'PC_READY_DIR' in os.environ and key.startswith(('temp','quadtemp','ironingh')) else root/'u1-calibration-test/ready')/filename
+                if reference.is_file():
+                    self.assertEqual(raw,reference.read_bytes())
                 total+=1
         self.assertEqual(total,668)
         store=SimpleNamespace(require_idle=lambda **kw:None,calibration_jobs=SimpleNamespace(active=False))

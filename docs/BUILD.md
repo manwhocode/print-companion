@@ -5,12 +5,13 @@ Python 3.11+, Node 24, npm and the Bespok3d builder at commit `6a3c75ed4c743dbb0
 ```sh
 cd frontend
 npm ci
-node node_modules/vitest/vitest.mjs run src/utils/u1UpdateClient.spec.ts src/utils/u1Polling.spec.ts src/utils/u1Panel.spec.ts src/utils/u1Live.spec.ts src/utils/u1Modules.spec.ts
+node node_modules/vitest/vitest.mjs run
 npm run build
 cd ..
 python3 -B tools/check_channel.py
 python3 -B build.py --edition both --pack --out out
 python3 -B tests/test_modular.py out
+python3 -B tests/test_integration.py out
 python3 -B tests/test_cli.py out
 python3 -B tests/test_cli.py out --core
 python3 -B tests/managed_direct.py out
@@ -21,7 +22,9 @@ python3 -B tools/check_channel.py out
 
 Omit `--edition both` to use the branch default in EDITION. Both targets use the same modules and Vite assets. Only the matching adapter is linked into a package. A managed installation mounts modules only from the allowed plugin paths and checks versions at startup. Use the complete collection during testing. The suite descriptor is a separate manifest, not an additional executable package. Home is optional.
 
-For additional regression tests, set COMPANION_FIXTURES to the local reference outputs (including test-deps) and PC_READY_DIR to the reference tower set, then run `python3 -B tests/legacy_suite.py out/standalone`. Those machine-specific fixtures are not published. No test should need printer access.
+For the offline regression suite install Tornado in the test interpreter and set PC_TOWER_PACKS to a checkout of the tower ZIPs at commit 658da85b0d241eb2de7bc8fcc770ecc9087b2948. Run `python3 -B tests/legacy_suite.py out/standalone`. The suite validates pack checksums and checks all slices and native flow motion against independent SHA-256 references in tests/legacy/slice-reference.json. COMPANION_FIXTURES and PC_READY_DIR enable additional byte comparisons with the original local slices if present. No printer connection is required.
+
+Run `node tools/release.mjs --self-test out` with PC_BUILDER_ROOT set to the pinned builder checkout. This creates a disposable test identity in memory, verifies the signature and checks rejection of a modified manifest. No test release leaves the temporary directory.
 
 ## Shared modules
 
@@ -36,6 +39,8 @@ The player uses `print_player_state` with `{panel:true}` to read display and pro
 ## Source and release policy
 
 Maintain shared changes on main. Merge them to bespok3d via tools/sync-editions.ps1. Do not copy built files between checkouts. Both branches build both packages for checks. The default edition and the public update channel are chosen separately. Tag the CLI as standalone-vVERSION and each plugin as plugin-NAME-vVERSION. The development workflow does not publish artifacts to a catalog or touch a printer. Rebuild and sign on Linux only after approval and device qualification. Never sign a development package in place.
+
+After hardware qualification dispatch the build manually against one plugin tag on the bespok3d revision, selecting the sign option. Restrict the bespok3d-release environment to approved plugin tags and reviewers. The signing step consumes B3D_SIGNING_KEY from the protected environment and checks it against keys/manwhocode-publisher.pub.asc. The release job rebuilds the selected package on Linux and compares the full manifest to the checked package before signing. It verifies the signature, publisher, paths, modes and file digests. The only output is a review artifact with one archive and its checksum. This workflow does not update the public catalog. The collection is assembled separately from qualified versions.
 
 See [review follow-up](u1-base-proposal.md), [module status](STATUS.ru.md), [license](../LICENSE) and [notices](../NOTICE.md).
 

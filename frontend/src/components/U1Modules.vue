@@ -26,7 +26,7 @@
       <div :key="key" class="module-row">
         <v-switch v-model="draft[key]" class="ma-0" dense hide-details :label="names[key]"
           :disabled="locked || !available(key)" />
-        <small v-if="!available(key)">{{ before[key] === 'missing' ? t.missing : t.failed }}</small>
+        <small v-if="!available(key)">{{ reason(key) }}</small>
       </div>
       </template>
     </template>
@@ -62,6 +62,10 @@ export default class U1Modules extends Vue {
   get failed () { return modules.state.failed }
   get locked () { return this.busy || this.failed || !this.secure }
   available (key:ModuleName) { return this.before?.[key] === 'on' || this.before?.[key] === 'off' }
+  reason (key: ModuleName) {
+    const status = this.before?.[key]
+    return status && status !== 'on' && status !== 'off' ? this.t[status] : ''
+  }
   get selected () {
     return this.plans.find(name => integrations.every(key => !!this.draft[key] === presets[name].includes(key)))
   }

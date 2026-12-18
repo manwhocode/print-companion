@@ -6,10 +6,9 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = Path(__file__).resolve().parents[1]
 fixtures = Path(os.environ.get("COMPANION_FIXTURES",ROOT.parent/'outputs'))
 cli = Path(sys.argv[1]).resolve()/'files'
-env=dict(os.environ,PYTHONUTF8='1',COMPANION_FIXTURES=str(fixtures),
-         PYTHONPATH=str(fixtures/'b3-u1-078/test-deps'))
-if Path('G:/PrintCompanion-U1-slices-20261215/towers5').exists():
-    env.setdefault('PC_READY_DIR','G:/PrintCompanion-U1-slices-20261215/towers5')
+env=dict(os.environ,PYTHONUTF8='1',COMPANION_FIXTURES=str(fixtures))
+if (fixtures/'b3-u1-078/test-deps').is_dir():
+    env['PYTHONPATH']=str(fixtures/'b3-u1-078/test-deps')
 
 def run(p):
     cmd=[sys.executable,'-B',p.name]

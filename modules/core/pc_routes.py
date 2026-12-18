@@ -71,13 +71,22 @@ def dispatch(store, ident, operation, payload):
     if not isinstance(operation, str) or operation not in ROUTES:
         raise ValueError('Неизвестная операция с данными.')
     from pc_services import ROUTE_OWNER
-    owner = ROUTE_OWNER.get(ROUTES[operation])
-    if owner and ((hasattr(store, 'features') and not store.features.enabled(owner)) or
-                  (hasattr(store, 'installed_services') and owner not in store.installed_services)):
-        raise ValueError('Module unavailable: '+owner)
+    name = ROUTES[operation]
+    owner = ROUTE_OWNER.get(name)
+    key = owner or {'pc_camera_api':'camera','pc_telegram_api':'telegram'}.get(name)
+    features = getattr(store, 'features', None)
+    if key and features and hasattr(features, 'refresh_packages'):
+        features.refresh_packages(key)
+    if ((key and features and not features.enabled(key)) or
+            (owner and hasattr(store, 'installed_services') and owner not in store.installed_services)):
+        # Stop heat through an already loaded controller even if its package
+        # disappeared. Do not import code from the replacement.
+        if (operation == 'dryer_action' and payload.get('action') in ('cancel','pause')
+                and getattr(store, 'dryer', None) is not None):
+            return store.dryer.action(store, payload)
+        raise ValueError('Module unavailable: '+key)
     from pc_interlocks import require_allowed
     require_allowed(store, operation, payload)
-    name = ROUTES[operation]
     try:
         handler = import_module(name)
     except ModuleNotFoundError as e:

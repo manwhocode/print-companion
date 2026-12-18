@@ -84,3 +84,13 @@ it('keeps the previous switches and allows a retry when a machine task is runnin
   expect(modules.state.blocked).toBe(false)
   expect(modules.on('schedule')).toBe(false)
 })
+
+it('explains unavailable packages and skips them when selecting all integrations', () => {
+  const vm = new U1Modules({render:h=>h('div')})
+  vm.before = {...snapshot, camera:'incompatible', voice:'dependency', telegram:'restart'} as typeof vm.before
+  vm.choose('Full')
+  expect(vm.draft.camera).toBeUndefined()
+  expect(vm.draft.voice).toBeUndefined()
+  expect(vm.draft.telegram).toBeUndefined()
+  vm.$destroy()
+})

@@ -61,6 +61,8 @@ class PrintStart:
         return path,metadata,{'sha256':sha.hexdigest(),'size':after.st_size,'metadata':digest(metadata)}
 
     def check(self, store, filename, mapping, ready=None):
+        if not getattr(self,'start_supported',True):
+            raise ValueError('Companion requires Tornado to start a print.')
         if calibrating(store):raise ValueError('Выполняется калибровка.')
         for name in ('drying','dryer'):
             file=store.folder/name/'state.json'

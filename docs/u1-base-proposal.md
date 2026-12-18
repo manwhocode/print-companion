@@ -16,6 +16,10 @@ This local proposal has no assigned owner, upstream issue or compatibility guara
 
 Use the existing print-task-config owner for `suppress_pressure_advance_reset` and `resume_pressure_advance_reset`. Preserve the native calibration choice. Manual global speed and flow use M220 and M221. A global multiplier cannot preserve first layers, bridges, outer walls and travel like selective boost does.
 
+## Failure handling in the local adapter
+
+A subscriber preflights every required registration method. Each registration may return an unsubscribe function. Explicit rejection or an exception rolls back earlier registrations in reverse order. Older ports without an unsubscribe function retain inert callbacks. Filters then return the unchanged line or speed. The group becomes active only once all registrations succeed. Snapmaker already provides new-task and stop events. The completion photo and magnet cleanup consume those events directly, with no stock-command wrapper or synchronous camera calls.
+
 ## Independent capabilities in the local prototype
 
 The integration tests exercise partial support so maintainers can review the callbacks in stages.

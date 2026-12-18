@@ -19,6 +19,8 @@ def background(name, target):
 
 class Features:
     def __init__(self, data, store=None):
+        from pc_runtime import packages
+        self.packages = packages
         self.store = store
         data = Path(data)
         self.folder = data / 'camera'  # Existing bot keys, outbox and private SSH socket.
@@ -48,10 +50,20 @@ class Features:
             self.disabled = frozenset(KEYS)
 
     def enabled(self, name):
-        return name in self.installed and name not in self.disabled and name not in self.failed
+        return (name in self.installed and name not in self.disabled and name not in self.failed
+                and not (self.packages and name in self.packages.issues))
+
+    def refresh_packages(self, only=None):
+        if self.packages:
+            was = self.packages.issues
+            self.packages.scan(only=only)
+            if was != self.packages.issues:
+                self.wake_workers()
 
     def state(self):
-        return {key: ('failed' if key in self.failed else 'missing' if key not in self.installed
+        self.refresh_packages()
+        issues = self.packages.issues if self.packages else {}
+        return {key: (issues[key] if key in issues else 'failed' if key in self.failed else 'missing' if key not in self.installed
                       else 'on' if self.enabled(key) else 'off') for key in KEYS}
 
     def change_switch(self, payload):
@@ -70,7 +82,7 @@ class Features:
                 raise ValueError('Module state changed')
             updated = set(self.disabled)
             for key, enabled in changes.items():
-                if key not in self.installed or key in self.failed or type(enabled) is not bool:
+                if payload['before'].get(key) not in ('on','off') or type(enabled) is not bool:
                     raise ValueError('Invalid module switch')
                 if enabled:
                     updated.discard(key)
@@ -103,6 +115,8 @@ class Features:
         if self.store is not None and not self.enabled('schedule') and self.store.scheduler.active:
             self.store.scheduler.update(state='needs_review', message='Scheduler unavailable. Review the print before arming again.')
         for name, module in INTEGRATIONS.items():
+            if self.packages and name in self.packages.issues:
+                continue
             try:
                 if find_spec(module) is None:
                     continue

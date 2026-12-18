@@ -21,7 +21,8 @@ def configure(action, payload, root=PUBLIC):
     if action not in ACTIONS or not isinstance(payload, dict) or payload.get("broker", PUBLIC_BROKER) != PUBLIC_BROKER:
         raise ValueError("Invalid Alexa configuration")
     if action == "voice_public_start":
-        from tornado.websocket import websocket_connect
+        from pc_print_common import websocket_client
+        websocket_client()
     with LOCK:
         if config(root).get("broker", PUBLIC_BROKER) != PUBLIC_BROKER:
             raise ValueError("Unexpected broker")
@@ -133,7 +134,8 @@ async def run():
             if not key:
                 await asyncio.sleep(3)
                 continue
-            from tornado.websocket import websocket_connect
+            from pc_print_common import websocket_client
+            websocket_connect = websocket_client()
             socket = await websocket_connect(PUBLIC_BROKER.replace("https:", "wss:") + "/socket",
                 subprotocols=["u1-voice", "token." + key], connect_timeout=8, max_message_size=65536)
             try:
@@ -149,4 +151,11 @@ async def run():
 def start(enabled=lambda: True):
     global _enabled
     _enabled = enabled
+    from pc_print_common import websocket_client
+    try:
+        websocket_client()
+    except RuntimeError as error:
+        import logging
+        logging.warning('%s. Alexa skill listener unavailable.', error)
+        return
     threading.Thread(target=lambda: asyncio.run(run()), name="b3-alexa", daemon=True).start()

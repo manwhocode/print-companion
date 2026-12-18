@@ -36,6 +36,8 @@ def prepare(moon,name,args):
   state=moon.relay('dryer_state',{})
   command={'start_drying':'start','pause_drying':'pause','resume_drying':'resume','stop_drying':'cancel'}[name]
   allowed={'start':('idle','completed','cancelled','interrupted'),'pause':('heating','running'),'resume':('paused',),'cancel':('heating','running','paused','interrupted')}
+  if command in ('start','resume') and state.get('available',True) is not True:
+   raise ValueError('Сушка недоступна. Требуется защита старта печати и контроль температуры камеры в u1-base.')
   if state.get('state') not in allowed[command]:raise ValueError('Действие недоступно в текущем состоянии сушки.')
   payload={'action':command,'confirmed':True}
   if command=='start':

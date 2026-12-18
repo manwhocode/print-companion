@@ -166,4 +166,4 @@ class DryerController:
         if self.bed is not None and self.chamber is not None:
             self.bed_read=self.bed.get_temp(self.reactor.monotonic())[0]
             self.chamber_read=self.chamber.get_status(self.reactor.monotonic()).get('temperature')
-        return {'version':1,'commandVersion':3,**self.session.status(),'bedTemperature':self.bed_read,'chamberTemperature':self.chamber_read,'watchdogSeconds':35}
+        return {'version':1,'available':True,'commandVersion':3,**self.session.status(),'bedTemperature':self.bed_read,'chamberTemperature':self.chamber_read,'watchdogSeconds':35}

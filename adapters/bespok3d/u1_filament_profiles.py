@@ -22,9 +22,8 @@ class SplitPrintSpeed(SpeedPolicy):
         return cls(printer, task, toolhead, motion_enabled=supports(events, 'register_motion_filter'))
 
     def bind(self):
-        if self.motion_enabled:
-            events = print_events(self.heat_printer)
-            events.register_motion_filter('print-companion-profiles', self.motion)
+        # Enrol motion with the lifecycle group so it cannot outlive a failed bind.
+        pass
 
     def motion(self, line, origin, target, speed):
         pending, self.pending = self.pending, None
@@ -39,15 +38,18 @@ class U1FilamentProfiles(ProfileController):
     def bind(self):
         self.held = False
         port = print_events(self.printer)
-        if port is None:
+        bindings = [('register_before_resume', self.before_resume),
+                    ('register_line_filter', self.filter_line),
+                    ('register_end', self.release)]
+        if self.split_speed and self.split_speed.motion_enabled:
+            bindings.append(('register_motion_filter', self.split_speed.motion))
+        if not bind_events(port, self.OWNER, bindings):
+            self.split_speed = None
             self.status.update(state='unsupported', message='Waiting for u1-base print lifecycle and line filter')
             return
         self.temperature_supported = True
         self.pressure_supported = supports(self.task, 'suppress_pressure_advance_reset',
                                            'resume_pressure_advance_reset')
-        port.register_before_resume(self.OWNER, self.before_resume)
-        port.register_line_filter(self.OWNER, self.filter_line)
-        port.register_end(self.OWNER, self.release)
         self.printer.register_event_handler('klippy:shutdown', self.release)
         self.printer.register_event_handler('klippy:disconnect', self.release)
 

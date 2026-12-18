@@ -59,6 +59,46 @@ class Transaction(unittest.TestCase):
         cli.restore(self.journal)
         self.restored()
 
+    def test_failed_stage_allows_retry(self):
+        for failure in (OSError('copy'), KeyboardInterrupt()):
+            with patch.object(cli.shutil,'copytree',side_effect=failure):
+                with self.assertRaises(type(failure)):
+                    cli.install(cli.planned())
+            self.assertFalse(cli.BASE.exists())
+            self.assertFalse(list(cli.BASE.parent.glob('.companion-stage-*')))
+            for path,raw in self.original.items():
+                self.assertEqual(path.read_bytes(),raw)
+        self.run_service.assert_not_called()
+        cli.install(cli.planned())
+        cli.restore(self.journal)
+        self.restored()
+
+    def test_rollback_only_allows_confirmed_startup_failure(self):
+        with patch.object(cli.urllib.request,'urlopen') as fetch, patch.object(cli.json,'load') as response:
+            for state in ('startup','shutdown','disconnected','error'):
+                response.return_value = dict(result=dict(state=state,config_file='other'))
+                with self.assertRaises(ValueError):
+                    cli.check_machine(rollback=True)
+            response.return_value = dict(result=dict(state='error',config_file=str(self.cfg)))
+            cli.check_machine(rollback=True)
+            cli.query.assert_not_called()
+            response.return_value = dict(result=dict(state='ready'))
+            cli.query.return_value = {'webhooks':{'state':'ready'},'print_stats':{'state':'printing'}}
+            with self.assertRaises(ValueError):
+                cli.check_machine(rollback=True)
+            fetch.side_effect = TimeoutError()
+            with self.assertRaises(TimeoutError):
+                cli.check_machine(rollback=True)
+
+    def test_invalid_backup_prevents_all_writes(self):
+        cli.install(cli.planned())
+        data=self.cfg.read_bytes()
+        (self.journal.parent/'0').write_bytes(b'damaged')
+        with self.assertRaisesRegex(ValueError,'Invalid backup'):
+            cli.restore(self.journal)
+        self.assertEqual(self.cfg.read_bytes(),data)
+        self.assertTrue(cli.INIT.exists())
+
     def test_bad_web_configuration(self):
         def fail_once(*args):
             if args==('nginx','-t') and self.run_service.call_count==1:raise RuntimeError('invalid test config')

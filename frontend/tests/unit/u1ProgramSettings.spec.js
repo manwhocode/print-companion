@@ -1,5 +1,6 @@
 import { u1t } from '@/plugins/i18n'
 import { expect, it, vi } from 'vitest'
+import { modules } from '@/utils/u1Modules'
 import Settings from '@/components/U1ProgramSettings.vue'
 import { u1DataRequest } from '@/utils/u1DataClient'
 vi.mock('@/utils/u1DataClient', () => ({ u1DataRequest: vi.fn() }))
@@ -8,10 +9,13 @@ it('opens with all sections collapsed unless an action selects one explicitly', 
  vm.open(); expect(vm.opened).toBe(true); expect(vm.section).toBeNull(); expect(load).not.toHaveBeenCalled()
  expect(vm.sectionNames).toHaveLength(7); expect(vm.sectionNames).not.toContain(u1t("Калибровки")); expect(vm.sectionNames[5]).toBe(u1t('Управление через GPT'))
  vm.selectSection(5); expect(vm.section).toBe(5); expect(load).not.toHaveBeenCalled()
- vm.selectSection(4); expect(load).toHaveBeenCalledTimes(1)
+ const available = vi.spyOn(modules, 'on').mockImplementation(name => name === 'feeders')
+ vm.selectSection(4); expect(load).not.toHaveBeenCalled()
+ vm.selectSection(6); expect(load).toHaveBeenCalledTimes(1)
+ available.mockRestore()
  vm.opened = false
  vm.open(); expect(vm.section).toBeNull(); expect(load).toHaveBeenCalledTimes(1)
- vm.openAlexa(); expect(vm.section).toBe(3)
+ vm.selectSection(5); expect(vm.section).toBe(5); expect(load).toHaveBeenCalledTimes(1)
  vm.$destroy()
 })
 

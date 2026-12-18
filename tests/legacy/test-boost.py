@@ -1,7 +1,7 @@
 """Exercise only simulated moves and mock Moonraker, using packaged code."""
 import os,sys,zipfile,tempfile,unittest,runpy,types,math
 from pathlib import Path
-WORK=Path(os.environ['COMPANION_FIXTURES'])/'b3-u1-078'
+import ready_models
 tmp=tempfile.TemporaryDirectory()
 import flow_boost as fb
 fixture=Path(__file__).with_name('test-u1-filament-profiles.py')
@@ -156,9 +156,9 @@ class Moves(base):
             for hf in ('','hf'):
                 for material in ('PLA','PETG','ASA','ABS'):
                     for head in range(4):
-                        raw=WORK.parent/'u1-calibration-test/ready'/f'{kind}{hf}-{material}-{head}.gcode'
+                        raw=ready_models.read_model(kind+hf,material,[head])
                         path=Path(tmp.name)/f'PC-{kind}{hf}-{material}-H{head+1}-0123456789ab.gcode'
-                        path.write_bytes(raw.read_bytes())
+                        path.write_bytes(raw)
                         self.vsd.current_file=obj(name=str(path))
                         self.control.start(self.vsd.current_file)
                         self.assertEqual(self.control.boost_type,'high_flow' if hf else 'standard',path.name)

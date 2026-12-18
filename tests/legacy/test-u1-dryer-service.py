@@ -7,7 +7,7 @@ from u1_dryer import DRYER_COMMAND_PREFIX
 class Tests(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
-  self.state={'state':'idle','commandVersion':2};self.calls=[];self.effect=True
+  self.state={'state':'idle','commandVersion':2,'available':True};self.calls=[];self.effect=True
   self.store=SimpleNamespace(calibration_jobs=SimpleNamespace(active=False),scheduler=SimpleNamespace(active=False),night=SimpleNamespace(data={'mode':'off'}))
   self.mock=patch('u1_alexa.state',return_value={});self.mock.start();self.addCleanup(self.mock.stop)
   self.service=Dryer(self.api,self.tmp.name,self.execute)

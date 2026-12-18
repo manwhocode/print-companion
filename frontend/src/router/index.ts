@@ -1,6 +1,7 @@
 import Vue from 'vue'
 import VueRouter, { type RouteConfig } from 'vue-router'
 
+import store from '@/store'
 import U1Companion from '@/views/U1Filaments.vue'
 
 // Only Companion is part of the initial page. Vue Router caches each resolved view.
@@ -24,9 +25,10 @@ const Icons = () => import('@/views/Icons.vue')
 
 Vue.use(VueRouter)
 
+// The initial navigation may run before Vuex injects $store into the root Vue instance.
 const isAuthenticated = (): boolean => (
-  router.app.$typedState.auth.authenticated ||
-  !router.app.$typedState.socket.apiConnected
+  store.state.auth.authenticated ||
+  !store.state.socket.apiConnected
 )
 
 const defaultRouteConfig: Partial<RouteConfig> = {
@@ -196,8 +198,8 @@ const router = new VueRouter({
 })
 
 router.beforeEach((to, from, next) => {
-  router.app?.$typedCommit('config/setContainerColumnCount', 2)
-  router.app?.$typedCommit('config/setLayoutMode', false)
+  store.commit('config/setContainerColumnCount', 2)
+  store.commit('config/setLayoutMode', false)
   next()
 })
 

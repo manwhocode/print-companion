@@ -18,6 +18,7 @@ The managed adapter looks up `virtual_sdcard.print_hooks` at Klipper ready. It r
 | --- | --- |
 | `register_start_guard(owner, check)` | Consult every guard before a file can start or resume, including M24, SDCARD_PRINT_FILE and recovery. Reject before motion or heating when a dryer interlock is active. |
 | `register_before_resume(owner, fn)` | After guard approval, before reading any lines, provide a stable file and offset at both initial start and resume. Prepare profiles and notify subscribers on an aborted initial start. |
+| `register_before_resume_without_move(owner, check)` | Refuse M24 or RESUME_BASE MOVE=0 while a magnet pause has lowered the bed. The managed magnet feature requires this check. |
 | `register_before_restore(owner, check)` | Validate magnet parking before restoring motion. An interlock can be consulted multiple times on one resume. |
 | `register_line_filter(owner, fn)` | Call once per SD line after stock file accounting and before interpretation. Preserve byte offsets and comments for role tracking. Exclude manual commands. Never convert shutdown or heater-off commands into heating requests. |
 | `register_motion_filter(owner, interested, fn)` | Select eligible lines before copying positions. Pass the originating line, physical origin, target and speed after extrusion multipliers. Only speed is returned. Preserve modal feed rate, planner limits, positions and extrusion. Skip ambiguous lines, macro expansions, moves outside the SD task and unsupported arcs. |
@@ -49,7 +50,7 @@ The three flags report integration support. Job eligibility still depends on the
 From the Companion root use Python 3.11 with GNU patch in PATH.
 
 ```sh
-python tests/u1_base_runtime.py ../companion-builds/0.2.0-pre.8 ../u1-base
+python tests/u1_base_runtime.py ../companion-builds/0.2.0-pre.9 ../u1-base
 ```
 
 This loads the built Companion modules directly from .b3 archives. The base harness applies the proposed diffs to firmware sources and runs the SD loop, parser, coordinate transforms up to the motion sink, print stats and pause logic. The test substitutes inert hardware. Checks cover optional dependencies, overrides, power-loss offsets, temperature drift, M220, M221, tool changes, nested moves and cleanup. The speed example uses synthetic inputs and says nothing about a particular spool's safe maximum or total print duration.

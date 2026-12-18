@@ -80,7 +80,7 @@ class CompanionOnBase(unittest.TestCase):
         self.task = Mock()
         self.task.get_status.return_value = self.params
 
-    def connect(self, lines=JOB):
+    def connect(self, lines=JOB, filename="test.gcode"):
         machine = self.machine
         tool = machine.parts['toolhead']
         tool.max_velocity = 500
@@ -99,7 +99,7 @@ class CompanionOnBase(unittest.TestCase):
         machine.config.get.return_value = str(config)
         adapter = profiles.U1FilamentProfiles(machine.config)
         adapter.connect()
-        file = self.root / 'test.gcode'
+        file = self.root / filename
         file.write_text(lines, 'utf8', newline='\n')
         machine.load(lines)
         machine.card.current_file.name = str(file)
@@ -129,6 +129,22 @@ class CompanionOnBase(unittest.TestCase):
             self.assertAlmostEqual(actual, expected)
         self.assertAlmostEqual(velocities[7], 42 * 10 / (math.pi * .875**2 * 5))
         self.assertEqual(velocities[8:], [20, 20])
+
+    def test_compact_or_lowercase_direct_motion(self):
+        lines = JOB.replace('G1 X21 E0.21', 'g1x21e0.21').replace('G1 X61 E0.51','N21 G1 X61 E0.51')
+        actual = self.run_boost(lines)
+        for speed, expected in zip(actual[:7], [20,20,70,20,20,20,70], strict=True):
+            self.assertAlmostEqual(speed, expected)
+
+    def test_duplicated_layer_comments_do_not_arm_early(self):
+        lines = JOB.replace(';LAYER_CHANGE', ';LAYER_CHANGE\n; CHANGE_LAYER',1)
+        actual = self.run_boost(lines)
+        self.assertEqual(actual[:2], [20,20])
+        self.assertAlmostEqual(actual[2], 70)
+
+    def test_missing_role_does_not_inherit_inner_wall(self):
+        lines = JOB.replace(';TYPE:Inner wall\nG1 X21','G1 X21')
+        self.assertEqual(self.run_boost(lines)[:4],[20,20,20,20])
 
     def test_no_boost_on_other_tool_or_nested_moves(self):
         extruder = self.machine.parts['toolhead'].get_extruder()
@@ -192,6 +208,35 @@ class CompanionOnBase(unittest.TestCase):
                 control.bind()
                 self.assertEqual((capabilities['temperatures'], capabilities['motion'],
                                   control.ready_for_heat), expected)
+
+    def test_lowered_bed_requires_return_move(self):
+        pause = magnets.U1MagnetPause.__new__(magnets.U1MagnetPause)
+        pause.printer = self.machine.printer
+        pause.pause = self.machine.pause
+        pause.plan = {'state':'waiting_insertion'}
+        pause.persist = Mock()
+        pause.bind()
+        self.assertTrue(pause.available)
+        pause.job = 1
+        pause.park = dict(key=(1,),state='parked',source='cube',position=3,
+                          pauseState={'last_position':[2,3,4,0]})
+        pause.move = SimpleNamespace(saved_states={'PAUSE_STATE':pause.park['pauseState']})
+        pause.sd = SimpleNamespace(file_path=lambda:'cube',file_position=3)
+        pause.status = lambda name:{'homed_axes':'xyz'}
+        self.machine.pause.is_paused = True
+        self.machine.stats.state = 'paused'
+        restore = Mock()
+        self.machine.gcode.gcode_handlers['RESTORE_GCODE_STATE'] = restore
+        for line in ('M24','RESUME_BASE MOVE=0'):
+            with self.assertRaisesRegex(self.machine.gcode.error,'Стол опущен'):
+                self.machine.gcode.run_script(line)
+            self.assertTrue(pause.pause.is_paused)
+            self.assertIsNone(self.machine.card.work_timer)
+            restore.assert_not_called()
+        self.machine.gcode.run_script('RESUME_BASE MOVE=1')
+        restore.assert_called_once()
+        self.assertIsNone(pause.park)
+        self.assertEqual(pause.plan['state'],'active')
 
     def test_drying_and_magnet_interlocks(self):
         control = dryer.U1Dryer.__new__(dryer.U1Dryer)

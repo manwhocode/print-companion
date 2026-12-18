@@ -148,6 +148,42 @@ class Packaging(unittest.TestCase):
             self.assertAlmostEqual(mod.boost_velocity(80,10,1,3.5,42,500),420/(math.pi*.875**2))
             self.assertEqual(mod.boost_velocity(80,10,.1,3.5,42,150),150)
             self.assertEqual(mod.boost_velocity(80,10,.1,.75,9,500),60)
+    def test_invalid_boost_inputs(self):
+        for mod in (profiles,standalone):
+            for index in range(1,6):
+                for invalid in (math.inf,math.nan,0,-1):
+                    args = [80,10,.1,3.5,42,500]
+                    args[index] = invalid
+                    self.assertEqual(mod.boost_velocity(*args),80)
+
+    def test_duplicate_markers_and_stale_roles(self):
+        for mod in (profiles,standalone):
+            s = object.__new__(mod.SplitPrintSpeed)
+            s.reset()
+            s.file = object()
+            s.vsd = Obj(current_file=s.file)
+            s.move = Obj(speed_factor=1/60)
+            s.boost = {'head':0,'limit':42,'scale':3.5,'pending':True}
+            line = 'G1 X12 E0.2'
+            for item in (';LAYER_CHANGE','; CHANGE_LAYER',';TYPE:Inner wall',line):
+                s.prepare(item)
+            self.assertEqual(s.layers,1)
+            self.assertIsNone(s.pending)
+            s.prepare(';LAYER_CHANGE')
+            s.prepare(line)
+            self.assertIsNone(s.pending)
+            s.prepare(';FEATURE: Inner wall')
+            s.prepare(line)
+            self.assertIs(s.pending,line)
+            s.prepare(';TYPE:')
+            s.prepare(line)
+            self.assertIsNone(s.pending)
+            s.prepare(';TYPE:Inner wall')
+            s.prepare('G1 E0.1 ; X9')
+            self.assertIsNone(s.pending)
+            s.prepare('N22 t1')
+            self.assertEqual(s.role,'')
+
     def test_layer_and_role(self):
         s=object.__new__(profiles.SplitPrintSpeed)
         s.vsd=Obj(is_cmd_from_sd=lambda:True)

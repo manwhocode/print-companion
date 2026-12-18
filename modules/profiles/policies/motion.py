@@ -13,7 +13,11 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
     }
     START_MODEL = {';LAYER_CHANGE', ';CHANGE_LAYER', '; CHANGE_LAYER'}
     XY_MOVE = re.compile(r'^G[01](?=\s|[XYZEF])[^;]*[XY]', re.I)
-    ROLE = re.compile(r'^;\s*(?:TYPE|FEATURE):\s*([^;]+)', re.I)
+    ROLE = re.compile(r'^;\s*(?:TYPE|FEATURE):\s*([^;]*)', re.I)
+    BOOST_ROLES = {'inner wall', 'perimeter', 'internal infill', 'sparse infill',
+                   'internal solid infill', 'solid infill'}
+    HEADS = {'extruder': 0, 'extruder1': 1, 'extruder2': 2, 'extruder3': 3}
+    LINE_NUMBER = re.compile(r'^N\s*\d+\s*', re.I)
     END_PRINT = re.compile(r'^(?:PRINT_END|INNER_PRINT_END|END_PRINT)(?:\s|$)', re.I)
     TOOL_CHANGE = re.compile(r'^T\d+(?:\s|$)', re.I)
     EPSILON = 1e-7
@@ -44,6 +48,7 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
         self.boost_type = ''
         self.boost_types = {}
         self.layers = 0
+        self.first_layer_path = False
         self.gain = 0.0
         self.locks={}
         self.temperature_test=False
@@ -157,31 +162,61 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
         self.pending = None
         if self.file is None or self.vsd.current_file is not self.file:
             return line
-        if self.motion_enabled and not math.isclose(self.move.speed_factor * 60, 1, abs_tol=self.EPSILON):
+        manual = self.factors['print'] != 100 or self.factors['travel'] != 100
+        adjusting = self.motion_enabled and (manual or self.boost is not None)
+        if adjusting and self.move.speed_factor != 1 / 60 and not math.isclose(
+                self.move.speed_factor * 60, 1, abs_tol=self.EPSILON):
             self.factors.update(print=100, travel=100)
-            self.boost=None
-        if line.startswith(';'):
-            if line.strip() in self.START_MODEL:
-                self.layers+=1
-                self.model = True
-            elif line.startswith(';WIPE_'):
-                self.wiping = line.strip() == ';WIPE_START'
-            else:
-                role = self.ROLE.match(line)
-                if role:
-                    self.role = role.group(1).strip().lower()
-        elif self.END_PRINT.match(line):
-            self.boost=None
-            self.locks.clear()
-            self.model, self.role = False, ''
-        elif self.TOOL_CHANGE.match(line):
-            self.locks.pop('nozzle',None)
-            self.role = ''
-        elif (self.motion_enabled and self.model and not self.wiping and self.role in self.TRAVEL_ROLES and
-              (self.boost or self.factors['print'] != 100 or self.factors['travel'] != 100) and
-              self.XY_MOVE.match(line)):
+            self.boost = None
+            adjusting = False
+
+        # Common Orca moves need no end-of-print, tool or parameter regex.
+        direct = line.startswith(('G1 ', 'G0 '))
+        if not direct:
+            code = line.lstrip()
+            if code.startswith(('N', 'n')):
+                code = self.LINE_NUMBER.sub('', code, count=1)
+            if code.startswith(';'):
+                self._comment(code)
+                return line
+            if self.END_PRINT.match(code):
+                self.boost = None
+                self.locks.clear()
+                self.model, self.role = False, ''
+                return line
+            if self.TOOL_CHANGE.match(code):
+                self.locks.pop('nozzle', None)
+                self.role = ''
+                return line
+            if not self.XY_MOVE.match(code):
+                return line
+
+        if not adjusting and self.layers != 1:
+            return line
+        if not self.model or self.wiping or self.role not in self.TRAVEL_ROLES:
+            return line
+        if direct and not (('X' in line or 'Y' in line) and ';' not in line):
+            if not self.XY_MOVE.match(line):
+                return line
+        if self.layers == 1:
+            self.first_layer_path = True
+        if adjusting and (manual or (self.layers >= 2 and self.role in self.PRINT_ROLES)):
             self.pending = line
         return line
+
+    def _comment(self, line):
+        if line.strip() in self.START_MODEL:
+            # Slicers can emit two aliases for the same layer boundary.
+            if self.layers != 1 or self.first_layer_path:
+                self.layers += 1
+            self.model = True
+            self.role = ''
+        elif line.startswith(';WIPE_'):
+            self.wiping = line.strip() == ';WIPE_START'
+        else:
+            role = self.ROLE.match(line)
+            if role:
+                self.role = role.group(1).strip().lower()
 
     def track_gain(self,distance,speed,actual):
         if speed>0 and actual>0 and speed!=actual:
@@ -189,34 +224,37 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
         return actual
 
     def move_speed(self, origin, position, speed):
-        dx, dy, dz, de = (target - previous for previous, target in zip(origin, position))
-        distance = math.hypot(dx, dy)
-        if distance <= self.EPSILON or abs(dz) > self.EPSILON or de < -self.EPSILON:
+        de = position[3] - origin[3]
+        if de < -self.EPSILON or abs(position[2] - origin[2]) > self.EPSILON:
             return speed
-        if abs(de) <= self.EPSILON:
-            multiplier, ceiling = self.factors['travel'], self.toolhead.max_velocity
-        elif self.role in self.PRINT_ROLES:
-            name = self.toolhead.get_extruder().get_name()
-            match = re.fullmatch(r'extruder([1-3])?', name)
-            rate = self.flow_limits.get(int(match.group(1) or 0)) if match else None
+        travel = de <= self.EPSILON
+        multiplier = self.factors['travel' if travel else 'print']
+        if multiplier == 100 and (travel or not self.boost or self.layers < 2):
+            return speed
+        distance = math.hypot(position[0] - origin[0], position[1] - origin[1])
+        if distance <= self.EPSILON:
+            return speed
+        ceiling = self.toolhead.max_velocity
+        if not travel:
+            if self.role not in self.PRINT_ROLES:
+                return speed
+            extruder = self.toolhead.get_extruder()
+            head = self.HEADS.get(extruder.get_name())
+            rate = self.flow_limits.get(head)
             if rate is None:
                 return speed
-            multiplier = self.factors['print']
-            ceiling = min(self.toolhead.max_velocity, rate * distance / de)
-            if self.boost and self.layers>=2 and self.boost['head']==int(match.group(1) or 0):
-                if not self.boost_ready(self.toolhead.get_extruder()):
-                    self.boost=None
+            if self.boost and self.layers >= 2 and self.boost['head'] == head:
+                if not self.boost_ready(extruder):
+                    self.boost = None
                     return speed
-                self.boost['pending']=False
-                # Deposited volume is based on actual E after flow override. Preserve
-                # finish passes and the slicer's special roles. Never change travel.
-                if self.role in ('inner wall','perimeter','internal infill','sparse infill','internal solid infill','solid infill'):
-                    # Keep relative feed rates. Only normal speed controls use the file ceiling.
+                if self.role in self.BOOST_ROLES:
+                    self.boost['pending'] = False
                     actual = boost_velocity(speed, distance, de, self.boost['scale'],
-                                            self.boost['limit'], self.toolhead.max_velocity)
+                                            self.boost['limit'], ceiling)
                     return self.track_gain(distance, speed, actual)
-        else:
-            return speed
+            if multiplier == 100:
+                return speed
+            ceiling = min(ceiling, rate * distance / de)
         requested = speed * multiplier / 100
         actual = max(speed, min(ceiling, requested)) if multiplier > 100 else requested
-        return self.track_gain(distance,speed,actual) if de>self.EPSILON else actual
+        return actual if travel else self.track_gain(distance, speed, actual)

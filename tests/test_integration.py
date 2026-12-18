@@ -112,7 +112,8 @@ class Lifecycle(unittest.TestCase):
     def test_partial_ports_and_rollback(self):
         for cls, methods in [(U1Dryer,['register_start_guard','register_temperature_observer']),
                              (U1MagnetPause,['register_after_layer','register_after_pause',
-                                            'register_before_restore','register_after_resume'])]:
+                                            'register_before_restore','register_before_resume_without_move',
+                                            'register_after_resume'])]:
             for missing in methods + [None]:
                 undo = Mock()
                 port = Obj(api_version=1, **{m:Mock(return_value=undo) for m in methods if m != missing})

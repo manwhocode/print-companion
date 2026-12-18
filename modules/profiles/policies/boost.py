@@ -50,8 +50,8 @@ class BoostPolicy:
 
 def boost_velocity(speed, distance, extruded, scale, limit, velocity_limit):
     """E is the effective positive 1.75 mm filament feed after flow correction."""
-    if any(not math.isfinite(x) or x <= 0 for x in
-           (speed, distance, extruded, scale, limit, velocity_limit)):
+    if not (0 < speed < math.inf and 0 < distance < math.inf and 0 < extruded < math.inf
+            and 0 < scale < math.inf and 0 < limit < math.inf and 0 < velocity_limit < math.inf):
         return speed
     ceiling = limit * distance / (math.pi * .875**2 * extruded)
     return min(speed * scale, velocity_limit, ceiling)

@@ -61,6 +61,10 @@ The pre.12 Companion client passed 15 isolated cases against the base hooks. The
 
 On one U1 with firmware 2.1.2.159 the development packages loaded on Staging. Read-only queries confirmed the hooks. The printer also ran 14 isolated Python checks with simulated heaters and a motion sink. These checks do not qualify real motion, extrusion or power-loss recovery. No new firmware is claimed.
 
+## Staging review
+
+See [u1-base issue 10](https://github.com/Bespok3d/u1-base/issues/10). The managed camera can only stage a recent frame. It never schedules a move or a dwell. Only the CLI adapter can request the separate photo pose.
+
 ## Before publishing
 
 Agree the five source owners and the registration API with the u1-base maintainers. Submit changes to dev. Add the corresponding require entries to the managed packages only after the services ship. Check the real machine's installation, cold boot, print, pause, recovery and uninstall paths before promoting this version.

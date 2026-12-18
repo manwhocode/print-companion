@@ -61,7 +61,10 @@ class U1FilamentProfiles(ProfileController):
         return self.original_resume()
 
     def process(self, line):
-        return super().process(self.original_process(line))
+        line = self.original_process(line)
+        if line.startswith(('SET_PRINT_STATS_INFO', '; max_layer_z ', '; print_sequence ', 'PRINT_END')):
+            self.printer.send_event('print_companion:camera_line', line)
+        return super().process(line)
 
 
 def load_config(config):

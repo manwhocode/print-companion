@@ -1,6 +1,6 @@
 <template>
   <div class="boost">
-    <button class="rocket" type="button" :aria-pressed="active?'true':'false'" @click="show"><span class="boost-title"><v-icon small>{{ rocket }}</v-icon> {{ active?.pending ? t.pending : t.boost }}</span><span class="boost-data" v-if="active?.heads"> · {{ headList }} · {{ activeLabel }}</span><span class="boost-data" v-else-if="active"><span class="boost-dot"> · </span>H{{ active.head+1 }} · {{ active.limit.toLocaleString(locale) }} {{ locale.startsWith('ru') ? "мм³/с" : "mm³/s" }}{{ active.scale ? " · "+factor(active.scale) : "" }}</span></button>
+    <button class="rocket" type="button" :aria-pressed="active?'true':'false'" @click="show"><span class="boost-title"><v-icon small>{{ rocket }}</v-icon> {{ active?.pending ? t.pending : t.boost }}{{ active?.turbo ? ' · TURBO' : '' }}</span><span class="boost-data" v-if="active?.heads"> · {{ headList }} · {{ activeLabel }}</span><span class="boost-data" v-else-if="active"><span class="boost-dot"> · </span>H{{ active.head+1 }} · {{ active.limit.toLocaleString(locale) }} {{ locale.startsWith('ru') ? "мм³/с" : "mm³/s" }}{{ active.scale ? " · "+factor(active.scale) : "" }}</span></button>
     <span v-if="waiting" role="status">{{ t.checking }}</span>
     <button v-if="active" type="button" :disabled="busy || waiting" @click="change(false)">{{ t.off }}</button>
     <div v-if="active || warning" role="status" class="boost-metrics">
@@ -12,7 +12,15 @@
       <v-card dark>
         <v-card-title><v-icon class="mr-2">{{ rocket }}</v-icon>{{ t.boost }}</v-card-title>
         <v-card-text class="boost-controls">
-          <p>{{ t.description }}</p>
+          <p>{{ surfaceText[2] }}</p>
+          <div class="turbo-setting" v-if="speed?.turboAvailable && (active || (ctx && job))">
+            <label class="confirm"><input type="checkbox" :checked="turboSelected" :disabled="busy || !!active" @change="turbo=!turbo; clear()"/>{{ surfaceText[3] }}</label>
+            <small v-if="turboSelected">{{ surfaceText[4] }}</small>
+          </div>
+          <div v-if="speed?.surfaceBoost && (active || (ctx && job))" class="surface-settings">
+            <label class="confirm"><input type="checkbox" :checked="active ? !!((active.surfaces || 0) & 1) : outer" :disabled="busy || !!active" @change="toggleSurface(1)"/>{{ surfaceText[0] }}</label>
+            <label class="confirm"><input type="checkbox" :checked="active ? !!((active.surfaces || 0) & 2) : top" :disabled="busy || !!active" @change="toggleSurface(2)"/>{{ surfaceText[1] }}</label>
+          </div>
           <div v-if="speed?.lastBoost" class="last-run">
             <b>{{ u.last }}</b> · {{ speed.lastBoost.file }}<br>
             {{ lastHeads }} · {{ u.saved }} {{ seconds(speed.lastBoost.saved) }}
@@ -22,7 +30,7 @@
           <p v-if="waiting" role="status">{{ t.checking }}</p>
           <div v-else-if="active">
             <div class="boost-item" v-for="r in active.heads || [active]" :key="r.head">
-              <strong>H{{ r.head+1 }} · {{ r.limit }} mm³/s · {{ factor(r.scale || 1) }}</strong>
+              <strong>H{{ r.head+1 }} · {{ r.limit }} mm³/s · {{ turboSelected ? 'TURBO' : factor(r.scale || 1) }}</strong>
               <small>{{ r.pending ? t.pending : t.on }}</small>
             </div>
             <button type="button" :disabled="busy" @click="change(false)">{{ t.off }}</button>
@@ -40,7 +48,7 @@
                 <input type="checkbox" v-model="chosen" :value="r.head" :disabled="busy || !!r.reason" @change="clear"/>
                 <span>H{{ r.head+1 }} · {{ ctx.heads[r.head]?.name || '—' }}<br>
                   <small v-if="r.reason">{{ why(r.reason) }}</small>
-                  <strong v-else>{{ r.cap }} → {{ r.limit }} mm³/s · {{ r.temp }} °C · {{ factor(r.limit/r.cap) }}</strong>
+                  <strong v-else>{{ r.cap }} → {{ r.limit }} mm³/s · {{ r.temp }} °C · {{ turboSelected ? 'TURBO' : factor(r.limit/r.cap) }}</strong>
                 </span>
               </label>
               <label class="confirm"><input type="checkbox" v-model="confirmed" :disabled="!groupReady"/>{{ u.confirm }}</label>
@@ -67,7 +75,7 @@
                 <label class="once-choice"><input type="checkbox" v-model="once" :disabled="busy || waiting" @change="clear"/>{{ t.once }}</label>
                 <button v-if="!once" type="button" class="save-rate" :disabled="busy||!valid||!dirty" @click="save">{{ t.save }}</button>
               </details>
-              <p v-if="allowed">{{ t.file }} {{ fileLimit }} mm³/s → {{ t.spoolLimit }} <b>{{ selectedLimit }} mm³/s · {{ factor(selectedLimit/fileLimit) }}</b></p>
+              <p v-if="allowed">{{ t.file }} {{ fileLimit }} mm³/s → {{ t.spoolLimit }} <b>{{ selectedLimit }} mm³/s · {{ turboSelected ? 'TURBO' : factor(selectedLimit/fileLimit) }}</b></p>
               <p v-else role="status" class="boost-reason">{{ reason }}</p>
               <label v-if="allowed" class="confirm"><input type="checkbox" v-model="confirmed"/>{{ t.confirm }}</label>
               <button type="button" class="start-boost" :disabled="busy || !allowed || !confirmed" @click="change(true)">{{ speed?.beforeSecond ? t.arm : t.enable }}</button>
@@ -89,9 +97,10 @@ import { Component, Prop, Watch } from 'vue-property-decorator'
 import { mdiRocketLaunchOutline } from '@mdi/js'
 import { u1DataRequest } from '@/utils/u1PrinterApi'
 import text from '@/utils/flowText.json'
+import surfaces from '@/utils/boostSurfaces.json'
 import { plus } from '@/utils/companionPlus'
 type Option = {head:number;id:string;reason?:string;mode:string;limit:number;cap:number;temp:number}
-type Active = {head:number;limit:number;scale?:number;pending?:boolean}
+type Active = {turbo?:boolean;surfaces?:number;head:number;limit:number;scale?:number;pending?:boolean}
 interface Context {
   options?:Option[]
   heads:({id:string;name:string;manufacturer:string;hex:string;material:string}|null)[]
@@ -102,10 +111,25 @@ interface Context {
 @Component
 export default class BoostPanel extends Vue {
   @Prop() readonly state!:{state:string;filename:string;progress?:number}|null
-  @Prop() readonly speed!:{motionAvailable?:boolean;job?:string;boostJob?:string;beforeSecond?:boolean;printAvailable:boolean;print:number;caps?:Record<string,number>;boostType?:string;boostTypes?:Record<string,string>;boost?:Active & {heads?:Active[];activeHead?:number};boostReason?:string;rejectedHead?:number;boostSaved?:number;lastBoost?:{file:string;saved:number;heads:number[]}}|null
+  @Prop() readonly speed!:{turboAvailable?:boolean;surfaceBoost?:boolean;motionAvailable?:boolean;job?:string;boostJob?:string;beforeSecond?:boolean;printAvailable:boolean;print:number;caps?:Record<string,number>;boostType?:string;boostTypes?:Record<string,string>;boost?:Active & {heads?:Active[];activeHead?:number};boostReason?:string;rejectedHead?:number;boostSaved?:number;lastBoost?:{file:string;saved:number;heads:number[]}}|null
   get t () {return text[i18n.locale.split('-')[0] as keyof typeof text]||text.en}
   get locale () {return i18n.locale}
   get u () { return plus(i18n.locale) }
+  turbo=false
+  get turboSelected () {return this.active ? !!this.active.turbo : !!this.speed?.turboAvailable && this.turbo}
+  outer=false
+  top=false
+  get surfaceText () {
+    const lang=this.locale.replace('_','-')
+    return surfaces[lang as keyof typeof surfaces] || surfaces[lang.split('-')[0] as keyof typeof surfaces] || surfaces.en
+  }
+  toggleSurface (bit:number) {
+    if(this.busy || this.active)return
+    if(bit===1)this.outer=!this.outer
+    else this.top=!this.top
+    this.clear()
+  }
+  get surfaces () {return this.speed?.surfaceBoost ? (this.outer ? 1 : 0)+(this.top ? 2 : 0) : 0}
   multi=false
   chosen:number[]=[]
   optionsJob=''
@@ -136,6 +160,7 @@ export default class BoostPanel extends Vue {
   get selected () {return this.options.filter(r=>!r.reason && this.chosen.includes(r.head))}
   get groupReady () {return !!(this.job && this.job===this.speed?.boostJob && this.state?.state==='printing' && this.speed?.print===100 && this.selected.length)}
   choose (group:boolean) {
+    this.turbo=this.outer=this.top=false
     this.multi=group
     this.chosen=group ? this.options.filter(r=>!r.reason).map(r=>r.head) : []
     this.clear()
@@ -180,12 +205,13 @@ export default class BoostPanel extends Vue {
     if(this.fileMode==='standard' && (this.mode==='high_flow'||(!this.profile && this.ctx?.items.some(s=>s.id===this.spool?.id && s.mode==='high_flow'))))return this.t.standard
     if(this.fileMode && this.fileMode!==this.mode)return this.t.other
     if(!this.job && this.fileMode)return this.t.warm
+    if(this.turboSelected && this.selectedLimit<=this.fileLimit)return this.u.low
     if(this.once&&!this.valid)return this.t.badRange
     if(!this.once&&!this.profile)return this.t.need
     if(!this.once&&this.dirty)return this.t.unsaved
     return this.t.blocked
   }
-  get allowed () {return !!(this.state?.state==='printing' && this.job && (this.once || (this.profile && !this.dirty)) && this.valid && this.fileLimit && (this.speed?.boostJob || this.speed?.printAvailable) && this.speed?.print===100 && this.fileMode===this.mode)}
+  get allowed () {return !!(this.state?.state==='printing' && this.job && (this.once || (this.profile && !this.dirty)) && this.valid && this.fileLimit && (!this.turboSelected || this.selectedLimit>this.fileLimit) && (this.speed?.boostJob || this.speed?.printAvailable) && this.speed?.print===100 && this.fileMode===this.mode)}
   @Watch('job') jobChanged () {
     this.once=false
     this.choose(false)
@@ -235,9 +261,11 @@ export default class BoostPanel extends Vue {
     const head=this.head
     const confirmedLimit=this.selectedLimit
     const group=enabled && this.multi ? this.selected : undefined
-    const matched=()=>group ? group.length===this.active?.heads?.length && group.every(r=>this.active?.heads?.some(s=>s.head===r.head && s.limit===r.limit)) : this.active?.head===head && this.active?.limit===confirmedLimit
+    const surfaces=this.surfaces
+    const turbo=this.turboSelected
+    const matched=()=> !!this.active?.turbo===turbo && (this.active?.surfaces||0)===surfaces && (group ? group.length===this.active?.heads?.length && group.every(r=>this.active?.heads?.some(s=>s.head===r.head && s.limit===r.limit)) : this.active?.head===head && this.active?.limit===confirmedLimit)
     try {
-      const result=await u1DataRequest<{waiting?:boolean}>('flow_boost',{job,enabled,revision:this.ctx?.revision,inventory:this.ctx?.inventory,...(group ? {heads:group} : {confirmedLimit,once:this.once,temp:this.temp,head:this.head,mode:this.mode,id:this.spool?.id})},10000,Date.now()/1000+8)
+      const result=await u1DataRequest<{waiting?:boolean}>('flow_boost',{job,enabled,...(enabled && turbo ? {turbo} : {}),...(enabled && surfaces ? {surfaces} : {}),revision:this.ctx?.revision,inventory:this.ctx?.inventory,...(group ? {heads:group} : {confirmedLimit,once:this.once,temp:this.temp,head:this.head,mode:this.mode,id:this.spool?.id})},10000,Date.now()/1000+8)
       if(result?.waiting){
         for(let i=0;i<60 && this.job===job;i++){
           if(enabled ? matched() : !this.active)break
@@ -258,6 +286,13 @@ export default class BoostPanel extends Vue {
 <style scoped>
 .boost-metrics,.last-run{width:100%;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .boost-warning{display:block;color:#ffcb60}
+.turbo-setting{padding:0 12px;border:1px solid var(--u1-user-accent,#bbf928);border-radius:10px}
+.turbo-setting small{display:block;line-height:1.45;margin-bottom:12px}
+.turbo-setting label{font-weight:600}
+.surface-settings{border:1px solid #536e84;border-radius:10px;padding:0 12px;margin:12px 0}
+.boost-controls .surface-settings label{margin:0;min-height:44px}
+.surface-settings label+label{border-top:1px solid #536e8466}
+.surface-settings input{accent-color:var(--u1-user-accent,#bbf928)}
 .boost-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .boost-tabs button[aria-pressed=true]{border-color:var(--companion-accent);color:var(--companion-accent)}
 .boost-controls .boost-item{display:flex;align-items:center;gap:12px;border-bottom:1px solid #536e8466;padding:10px 0;overflow-wrap:anywhere}

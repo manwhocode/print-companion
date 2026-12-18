@@ -90,13 +90,20 @@ def enable_heads(store, payload, heads, items):
         rows.append(dict(head=row['head'],limit=row['limit'],temp=row['temp'],mode=row['mode'],
                          material=s['material'],hex=s['hex'].lstrip('#').upper()))
     try:
-        reply=store.api('/printer/control/print_companion',dict(mode='heads',job=job,heads=rows))
+        fields=dict(mode='heads',job=job,heads=rows)
+        if payload.get('turbo'):
+            fields['turbo']=True
+        if payload.get('surfaces'):
+            fields['surfaces']=payload['surfaces']
+        reply=store.api('/printer/control/print_companion',fields)
     except TimeoutError:
         return {'ok':False,'waiting':True}
     speed=reply.get('speed') or {}
     applied=(speed.get('boost') or {}).get('heads') or []
     signature=lambda x:(x['head'],x['limit'],x['temp'])
     if (reply.get('state')!='success' or speed.get('boostJob')!=job
+            or (speed.get('boost') or {}).get('turbo',False) is not payload.get('turbo',False)
+            or (speed.get('boost') or {}).get('surfaces',0)!=payload.get('surfaces',0)
             or list(map(signature,applied))!=list(map(signature,rows))):
         raise ValueError('Boost was not confirmed by Klipper')
     return {'ok':True}
@@ -131,6 +138,12 @@ def handle(store,operation,payload):
     if operation!='flow_boost' or not re.fullmatch('[a-f0-9]{24}',payload['job']):
         raise ValueError('Invalid job')
     job=payload['job']
+    turbo=payload.get('turbo',False)
+    if type(turbo) is not bool or (turbo and payload.get('enabled') is not True):
+        raise ValueError('Invalid turbo selection')
+    surfaces=payload.get('surfaces',0)
+    if type(surfaces) is not int or surfaces not in range(4) or (surfaces and payload.get('enabled') is not True):
+        raise ValueError('Invalid boost surfaces')
     if 'heads' in payload and payload.get('enabled') is True:
         if payload.get('inventory')!=inv['revision'] or payload.get('revision')!=now['revision']:
             raise ValueError('Spool settings changed')
@@ -173,7 +186,8 @@ def handle(store,operation,payload):
         previous=speed.get('boost')
         file_mode=(speed.get('boostTypes') or {}).get(str(head),speed.get('boostType'))
         if (previous and (speed.get('boostJob') or speed.get('job'))==job
-                and file_mode==mode and previous.get('head')==head
+                and file_mode==mode and previous.get('head')==head and previous.get('surfaces',0)==surfaces
+                and previous.get('turbo',False) is turbo
                 and previous.get('temp')==temp and live['print_stats']['state']=='printing'
                 and live['print_stats']['filename']==tracked.get('filename')
                 and math.isclose(previous['limit'], rate, abs_tol=.001)):
@@ -186,8 +200,23 @@ def handle(store,operation,payload):
             live['configfile']['settings'][name]['nozzle_diameter']!=.4 or
             (not arming and (live[name]['target']!=temp or abs(live[name]['temperature']-temp)>5))):
             raise ValueError('Check active print, spool, nozzle and temperature')
+        if speed.get('directControls') and speed.get('groupAvailable') and speed.get('surfaceBoost') and rate>float(speed.get('caps',{}).get(str(head),rate)):
+            # Use the same validated SD handoff for one head as for a group.
+            if live[name].get('nozzle_volume_type')!=mode or live[name].get('nozzle_diameter')!=.4:
+                raise ValueError('Verify the physical nozzle for this print')
+            selected=dict(head=head,limit=rate,temp=temp,mode=mode,material=profile['material'],hex=profile['hex'].lstrip('#').upper())
+            fields=dict(mode='heads',job=job,heads=[selected])
+        else:
+            fields=dict(mode='arm' if arming else 'boost',job=job,head=head,limit=rate,temp=temp)
+        if turbo:
+            if fields['mode']!='heads' or not speed.get('turboAvailable'):
+                raise ValueError('Turbo needs a validated head and a higher spool limit')
+            fields['turbo']=True
+        if surfaces:
+            if not speed.get('surfaceBoost') or not speed.get('directControls'):
+                raise ValueError('Surface boost unavailable')
+            fields['surfaces']=surfaces
         script='PC_ADJUST_PRINT_SPEED MODE=%s JOB=%s HEAD=%d LIMIT=%.6f TEMP=%d' % ('arm' if arming else 'boost',job,head,rate,temp)
-        fields=dict(mode='arm' if arming else 'boost',job=job,head=head,limit=rate,temp=temp)
     try:
         if speed.get('directControls') is True:
             response=store.api('/printer/control/print_companion',fields)
@@ -203,7 +232,8 @@ def handle(store,operation,payload):
     verified=store.api('/printer/objects/query?u1_filament_profiles=split_speed')['status']['u1_filament_profiles']['split_speed']
     applied=verified.get('boost')
     if payload['enabled']:
-        if (not applied or applied.get('head')!=head or applied.get('temp')!=temp or
+        if (not applied or applied.get('head')!=head or applied.get('temp')!=temp or applied.get('surfaces',0)!=surfaces or
+                applied.get('turbo',False) is not turbo or
                 not math.isclose(applied.get('limit',0),rate,abs_tol=.001) or
                 (verified.get('boostJob') or verified.get('job'))!=job):
             raise ValueError('Boost was not confirmed by Klipper')

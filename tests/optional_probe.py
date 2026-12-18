@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as tmp, patch('threading.Thread.start'), \
         gallery = services.gallery
         gallery.camera.snapshot = Mock(return_value=b'\xff\xd8sample\xff\xd9')
         gallery.change('settings', {'finishPhoto': True})
-        assert gallery.capture('finish', 'sample.gcode')['id']
+        assert gallery.capture('finish', 'sample.gcode', staged=gallery.camera.snapshot())['id']
     if 'telegram' not in omitted:
         import telegram_ui, u1_telegram_menu
         from pc_node import NODE

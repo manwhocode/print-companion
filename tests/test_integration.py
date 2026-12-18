@@ -28,7 +28,8 @@ for archive in (OUT/'packages').glob('*.b3'):
         for row in manifest['files']:
             n = row['path']
             assert n.startswith(('files/','doc/')) and '..' not in n.split('/') and '\\' not in n
-            assert hashlib.sha256(z.read(n)).hexdigest() == row['sha256']
+            with z.open(n) as stream:
+                assert hashlib.file_digest(stream,'sha256').hexdigest() == row['sha256']
             if n == 'files/runtime/node':
                 assert row['mode'] == '755'
             if n.startswith('files/backend/') or n in ('files/module.json','files/runtime.json','files/runtime/node'):

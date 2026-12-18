@@ -6,7 +6,7 @@
 
 **Print Companion läuft direkt auf dem Snapmaker U1.** Verwalte Spulen, steuere Druckaufträge und behalte die Wartung am Handy oder Computer im Blick. Die inoffizielle Oberfläche basiert auf Snapmaker Fluidd und lokalen Python-Diensten. Die Grundfunktionen brauchen keinen zusätzlichen Server oder ständig eingeschalteten PC. Alexa, Telegram und GPT nutzen eigene Konten und Dienste.
 
-Beide Ausgaben nutzen denselben Quellcode. Diese lokale Entwicklungsversion 0.2.0-pre.7 erfordert noch einen Installationstest und einen Funktionstest am U1.
+Diese experimentelle Staging-Version teilt den Code mit der CLI. Die vorgeschlagenen [U1-Erweiterungen](https://github.com/Bespok3d/u1-base/issues/10) sind separat. Die Kamera verwendet ein aktuelles Bild ohne zusätzliche Bewegung.
 
 | Zweig | Installation | Zweck |
 | --- | --- | --- |

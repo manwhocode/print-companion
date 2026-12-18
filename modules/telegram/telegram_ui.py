@@ -260,9 +260,11 @@ def sync_button(bot,cfg):
     return read().get('type')=='commands'
 
 
-def restore_chat_menu(bot):
+def restore_chat_menu(bot, ready=None):
     previous=None
     while True:
+        if ready is not None:
+            ready.wait()
         try:
             cfg=bot.sender.config()
             if not bot.active(cfg):

@@ -2,6 +2,13 @@
   <section class="pc-modules">
     <b3-https v-if="!secure" section="modules" />
     <p>{{ t.info }}</p>
+    <div v-if="capabilities" class="capabilities">
+      <h4>{{ t.printFeatures }}</h4>
+      <div v-for="name in printFeatures" :key="name" class="module-row">
+        <span>{{ t[name] }}</span>
+        <small>{{ capabilities[name] ? t.available : t.unsupported }}</small>
+      </div>
+    </div>
     <v-alert v-if="failed" dense type="warning">{{ t.error }}</v-alert>
     <v-alert v-if="blocked" dense type="info">{{ t.blocked }}</v-alert>
     <template v-if="before">
@@ -46,6 +53,8 @@ export default class U1Modules extends Vue {
   saved = false
   keys = moduleKeys
   plans = Object.keys(presets)
+  printFeatures = ['pressureAdvance','temperatures','motion'] as const
+  get capabilities () { return modules.state.capabilities }
   get t () { return moduleLabels(this.$i18n.locale) }
   get names () { return { ...this.t, camera:this.t.camera, telegram:'Telegram', voice:'Alexa', assistant:'GPT', notifications:this.t.notifications } }
   get secure () { return location.protocol === 'https:' && window.isSecureContext }
@@ -88,6 +97,8 @@ export default class U1Modules extends Vue {
 }
 </script>
 <style scoped>
+.capabilities { margin-bottom:16px }
+.capabilities .module-row { justify-content:space-between }
 .pc-modules h4 { margin: 0 0 8px }
 .pc-modules p { font-size: .9rem; line-height: 1.5 }
 .module-row, .actions, .plans { display:flex; align-items:center; gap:8px; flex-wrap:wrap }

@@ -96,6 +96,8 @@ it('uses the stock speed and flow path only when the managed adapter advertises 
   document.documentElement.dataset.companion='bespok3d'
   expect(stockControls({state:'unsupported'})).toBe(true)
   expect(stockControls({state:'unsupported', split_speed:profile})).toBe(false)
+  expect(stockControls({state:'prepared', split_speed:{...profile, motionAvailable:false}})).toBe(true)
+  expect(stockControls({state:'prepared', split_speed:{...profile, motionAvailable:true}})).toBe(false)
   await adjustSpeed(null,true,job,'travel',100,-1)
   expect(calls).toEqual([expect.objectContaining({operation:'print_player_action', payload:{
     action:'stock_flow', currentJob:job, previous:100, delta:-10

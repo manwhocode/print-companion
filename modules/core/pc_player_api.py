@@ -16,8 +16,11 @@ def stock_adjust(store, payload):
     def read():
         s=store.api('/printer/objects/query?gcode_move&u1_filament_profiles&print_stats')['status']
         profile=s.get('u1_filament_profiles',{})
+        speed = profile.get('split_speed')
+        stock = (isinstance(speed,dict) and speed.get('motionAvailable') is False) or (
+            not speed and profile.get('state')=='unsupported')
         if (s['print_stats']['state']!='printing' or s['print_stats']['filename']!=player['filename']
-                or profile.get('state')!='unsupported' or profile.get('split_speed')):
+                or not stock):
             raise ValueError('Printer state changed')
         return math.floor(100*s['gcode_move'][field]+.5)
     if read()!=previous:raise ValueError('Percentage changed')

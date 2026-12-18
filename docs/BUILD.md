@@ -48,3 +48,9 @@ Keep the machine module keys aligned across pc_services.py, modules.json, u1Modu
 The managed camera, Telegram, voice and assistant packages require the core. The optional module tests run each combination in a fresh interpreter, with external network, real clients and printer commands disabled. Browser tests check preset changes, the common session and the HTTP read-only boundary.
 
 On HTTP-only installations the existing private SSH helper accepts an additional command. From the installed files directory, run python3 -I -B pair.py modules and pick one installed service. The helper uses the same validated state change as the HTTPS settings panel. Changing switches leaves pairing records intact. Automatic notifications pause separately from bot and voice control.
+
+## Startup and job profile measurements
+
+Run `python3 -B tools/profile_footprint.py out` on each unpacked full CLI build using the same interpreter. The script counts the entry JS and CSS and static JS imports, both raw and with gzip level 6. It measures Python allocations during PrintPlan construction with one assigned spool, 100 spools, 100 colors and 2,000 usage records already loaded. Finally it counts attempted integration thread starts with all five switches off and the pairing socket and workers mocked. These figures exclude actual device boot time, total process memory and browser network timing.
+
+The profile sources in `modules/profiles/policies` share the namespace of one Klipper extra. Build both targets before testing. The builder includes pressure, temperature, boost and motion definitions in dependency order, then attaches the selected edition adapter. No runtime source loader is needed on the printer.

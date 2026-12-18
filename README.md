@@ -6,7 +6,7 @@
 
 **Print Companion runs directly on the Snapmaker U1.** Check your spools, manage a print and track maintenance from a phone or computer. This unofficial interface builds on Snapmaker Fluidd and local Python services. Core functions work without an extra server or always-on PC. Alexa, Telegram and GPT use their own accounts and services.
 
-Two editions share one codebase. This is a local development build, 0.2.0-pre.5. The installer and the modular suite still need physical U1 qualification.
+Two editions share one codebase. This is a local development build, 0.2.0-pre.6. The installer and the modular suite still need physical U1 qualification.
 
 | Branch | Distribution | Purpose |
 | --- | --- | --- |
@@ -35,9 +35,13 @@ In Bespok3d, automatic print profiles, layer pauses and dryer heating also depen
 
 Open **Settings → Modules** over trusted HTTPS. Select a preset or change individual switches, then save. **Lite** turns off all five integrations. **Standard** adds the camera, Telegram and automatic notifications. **Pro** also enables Alexa. **Full** adds GPT. Only installed services can be enabled. Existing account links and spool records stay on the printer.
 
-Open **Settings → Modules** over trusted HTTPS. The presets change only integrations. Select scheduling, recovery, printer calibrations, calibration models, maintenance, drying, night mode, magnet pauses, feeder settings and the speed test individually. Save the changes. If a module is busy, complete its task and save again. The entire selection stays unchanged until it can be applied. Disabling a module keeps its data and installed files.
+The presets change only integrations. Select scheduling, recovery, printer calibrations, calibration models, maintenance, drying, night mode, magnet pauses, feeder settings and the speed test individually. Save the changes. If a module is busy, complete its task and save again. The entire selection stays unchanged until it can be applied. Disabling a module keeps its data and installed files.
 
 Without a camera, Telegram still supports printer controls and sends text alerts. Turning off Telegram leaves the local gallery and Alexa available. The notifications switch pauses automatic Telegram delivery and Alexa announcements while commands remain available. Print completion never waits for a photo.
+
+The module panel reports support for saved K, temperature profiles and Max Boost separately. Support depends on the printer integration. Each job still needs compatible G-code and a matching spool. Without a motion filter, the Bespok3d edition offers manual speed and flow adjustments. Selective boost requires additional support in u1-base.
+
+Companion loads other Fluidd screens and the QR decoder on demand. Integrations disabled at startup can be enabled here later without restarting the printer.
 
 ## U1 internet speed test
 

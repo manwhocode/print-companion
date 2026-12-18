@@ -27,6 +27,14 @@ def render(p, out, edition):
         shutil.copyfile(p,out)
         return
     t=p.read_text('utf8')
+    if p.name=='u1_filament_profiles.py':
+        # Klipper loads one extra. Include the same job policies in either adapter
+        # without touching the Python search path on the printer.
+        if t.count('# PROFILE_POLICIES') != 1:
+            raise ValueError('Missing or duplicated profile policies')
+        parts = ('pressure', 'temperature', 'boost', 'motion')
+        sources = [(p.parent/'policies'/(name+'.py')).read_text('utf8').rstrip() for name in parts]
+        t = t.replace('# PROFILE_POLICIES', '\n\n\n'.join(sources))
     extra=ROOT/'adapters'/edition/p.name
     if extra.exists():
         t=t.rstrip()+'\n\n\n'+extra.read_text('utf8')

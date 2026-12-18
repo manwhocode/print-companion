@@ -98,7 +98,7 @@ class PrintControl:
                 'currentFilename':s.get('print_stats', {}).get('filename')}
 
     def player_state(self, panel=False):
-        query = self.QUERY + ('&u1_filament_profiles=state,split_speed' if panel else '')
+        query = self.QUERY + ('&u1_filament_profiles=state,split_speed,capabilities' if panel else '')
         s = self.api(query)['status']
         stats=s.get('print_stats',{}); machine=s.get('machine_state_manager',{})
         ready=s.get('webhooks',{}).get('state')=='ready'
@@ -130,6 +130,9 @@ class PrintControl:
         if panel:
             profile = s.get('u1_filament_profiles') or {}
             result['profile'] = {key: profile.get(key) for key in ('state', 'split_speed')}
+            if isinstance(profile.get('capabilities'), dict):
+                result['profile']['capabilities'] = {name: profile['capabilities'].get(name) is True
+                    for name in ('pressureAdvance', 'temperatures', 'motion')}
         return result
 
     def player_action(self, ident, payload):

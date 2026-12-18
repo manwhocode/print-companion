@@ -1,25 +1,26 @@
 import Vue from 'vue'
 import VueRouter, { type RouteConfig } from 'vue-router'
 
-// Views
-import Dashboard from '@/views/Dashboard.vue'
 import U1Companion from '@/views/U1Filaments.vue'
-import Console from '@/views/Console.vue'
-import GcodePreview from '@/views/GcodePreview.vue'
-import Jobs from '@/views/Jobs.vue'
-import Tune from '@/views/Tune.vue'
-import Diagnostics from '@/views/Diagnostics.vue'
-import History from '@/views/History.vue'
-import Timelapse from '@/views/Timelapse.vue'
-import Configure from '@/views/Configure.vue'
-import System from '@/views/System.vue'
-import Settings from '@/views/Settings.vue'
-import AppSettingsNav from '@/components/layout/AppSettingsNav.vue'
-import MacroCategorySettings from '@/components/settings/macros/MacroCategorySettings.vue'
-import FullscreenCamera from '@/views/FullscreenCamera.vue'
-import NotFound from '@/views/NotFound.vue'
-import Login from '@/views/Login.vue'
-import Icons from '@/views/Icons.vue'
+
+// Only Companion is part of the initial page. Vue Router caches each resolved view.
+const Dashboard = () => import('@/views/Dashboard.vue')
+const Console = () => import('@/views/Console.vue')
+const GcodePreview = () => import('@/views/GcodePreview.vue')
+const Jobs = () => import('@/views/Jobs.vue')
+const Tune = () => import('@/views/Tune.vue')
+const Diagnostics = () => import('@/views/Diagnostics.vue')
+const History = () => import('@/views/History.vue')
+const Timelapse = () => import('@/views/Timelapse.vue')
+const Configure = () => import('@/views/Configure.vue')
+const System = () => import('@/views/System.vue')
+const Settings = () => import('@/views/Settings.vue')
+const AppSettingsNav = () => import('@/components/layout/AppSettingsNav.vue')
+const MacroCategorySettings = () => import('@/components/settings/macros/MacroCategorySettings.vue')
+const FullscreenCamera = () => import('@/views/FullscreenCamera.vue')
+const NotFound = () => import('@/views/NotFound.vue')
+const Login = () => import('@/views/Login.vue')
+const Icons = () => import('@/views/Icons.vue')
 
 Vue.use(VueRouter)
 

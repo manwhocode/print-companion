@@ -17,6 +17,9 @@ class CameraTests(unittest.TestCase):
 
     def test_reads_fresh_complete_jpeg_without_camera_commands(self):
         self.path.write_bytes(b'\xff\xd8image\xff\xd9')
+        # A Windows file write can be dated slightly ahead of time.time().
+        now = time.time()
+        os.utime(self.path, (now - 1, now - 1))
         with patch('u1_camera.subprocess.run') as run:
             self.assertEqual(self.camera.snapshot(), self.path.read_bytes())
             run.assert_not_called()

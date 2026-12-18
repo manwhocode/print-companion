@@ -49,6 +49,8 @@ class SplitPrintSpeed(SpeedPolicy):
 
 class U1FilamentProfiles(ProfileController):
     def bind(self):
+        self.pressure_supported = True
+        self.temperature_supported = True
         self.original_resume = self.vsd.do_resume
         self.original_process = self.vsd.process_gcode_line
         self.vsd.do_resume = self.resume

@@ -6,7 +6,7 @@
 
 **Print Companion läuft direkt auf dem Snapmaker U1.** Verwalte Spulen, steuere Druckaufträge und behalte die Wartung am Handy oder Computer im Blick. Die inoffizielle Oberfläche basiert auf Snapmaker Fluidd und lokalen Python-Diensten. Die Grundfunktionen brauchen keinen zusätzlichen Server oder ständig eingeschalteten PC. Alexa, Telegram und GPT nutzen eigene Konten und Dienste.
 
-Beide Ausgaben nutzen denselben Quellcode. Diese lokale Entwicklungsversion 0.2.0-pre.5 erfordert noch einen Installationstest und einen Funktionstest am U1.
+Beide Ausgaben nutzen denselben Quellcode. Diese lokale Entwicklungsversion 0.2.0-pre.6 erfordert noch einen Installationstest und einen Funktionstest am U1.
 
 | Zweig | Installation | Zweck |
 | --- | --- | --- |
@@ -35,9 +35,13 @@ Druckprofile beim Start, Schichtpausen und das Heizen zum Trocknen brauchen in B
 
 Öffne **Einstellungen → Module verwalten** über eine vertrauenswürdige HTTPS-Verbindung. Wähle eine Voreinstellung oder passe die Schalter einzeln an und speichere die Auswahl. **Lite** schaltet alle fünf Integrationen aus. **Standard** ergänzt Kamera, Telegram und automatische Benachrichtigungen. **Pro** aktiviert zusätzlich Alexa. **Full** ergänzt GPT. Nur installierte Dienste lassen sich aktivieren. Kontoverknüpfungen und Spulendaten bleiben gespeichert.
 
-Öffne **Einstellungen → Module verwalten** über eine vertrauenswürdige HTTPS-Verbindung. Voreinstellungen ändern nur die Integrationen. Wähle Zeitplanung, Wiederherstellung, Druckerkalibrierungen, Kalibriermodelle, Wartung, Trocknung, Nachtmodus, Magnetpausen, Zuführung und Geschwindigkeitstest einzeln aus. Speichere die Änderungen. Ist ein Modul beschäftigt, beende dessen Aufgabe und speichere erneut. Bis dahin bleibt die gesamte Auswahl unverändert. Beim Abschalten bleiben Daten und installierte Dateien erhalten.
+Voreinstellungen ändern nur die Integrationen. Wähle Zeitplanung, Wiederherstellung, Druckerkalibrierungen, Kalibriermodelle, Wartung, Trocknung, Nachtmodus, Magnetpausen, Zuführung und Geschwindigkeitstest einzeln aus. Speichere die Änderungen. Ist ein Modul beschäftigt, beende dessen Aufgabe und speichere erneut. Bis dahin bleibt die gesamte Auswahl unverändert. Beim Abschalten bleiben Daten und installierte Dateien erhalten.
 
 Ohne Kamera kann Telegram den Drucker weiterhin steuern und Fehlermeldungen als Text senden. Bei ausgeschaltetem Telegram bleiben Galerie und Alexa verfügbar. Der Schalter für Benachrichtigungen pausiert automatische Telegram-Nachrichten und Alexa-Ansagen. Befehle bleiben verfügbar. Der Druckabschluss wartet nie auf ein Foto.
+
+Die Modulübersicht zeigt getrennt an, ob der Drucker gespeicherte K-Werte, Temperaturprofile und Max Boost unterstützt. Für den jeweiligen Druckauftrag müssen auch G-Code und Spule passen. Ohne Bewegungsfilter lassen sich Geschwindigkeit und Fluss in der Bespok3d-Ausgabe manuell einstellen. Für die gezielte Beschleunigung braucht u1-base zusätzliche Funktionen.
+
+Companion lädt weitere Fluidd-Ansichten und den QR-Decoder bei Bedarf. Beim Start deaktivierte Integrationen kannst du hier später ohne Neustart des Druckers einschalten.
 
 ## Internetgeschwindigkeit des U1
 

@@ -7,7 +7,7 @@ import json
 import re
 import time
 import uuid
-from u1_recovery import atomic
+from pc_json import atomic
 
 USAGE = 'u1_spool_usage_v1'
 KINDS = {'usage': ('records', 'archivedRecords'), 'errors': ('errors', 'archivedErrors')}

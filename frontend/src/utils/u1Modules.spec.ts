@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { printerStream } from './u1Live'
-import { modules } from './u1Modules'
+import { equipment, modules } from './u1Modules'
 import { integrationRequest } from './u1DataClient'
 import { voiceRequest } from './voiceRequest'
 import U1Modules from '@/components/U1Modules.vue'
@@ -9,8 +9,8 @@ vi.mock('@/api/httpClientActions', () => ({httpClientActions:{post:vi.fn()}}))
 vi.mock('@/plugins/i18n', () => ({u1t:(s:string) => s}))
 vi.mock('@/utils/u1LocaleMessages', () => ({localizeU1Result:(r:unknown) => r}))
 
-const snapshot = {camera:'on', telegram:'on', assistant:'missing', voice:'off', notifications:'on'}
-function server (secure = true) {
+const snapshot = {...Object.fromEntries(equipment.map(key=>[key,'on'])),camera:'on', telegram:'on', assistant:'missing', voice:'off', notifications:'on'}
+function server (secure = true, busy = false) {
   vi.stubGlobal('isSecureContext', secure)
   vi.stubGlobal('location', {protocol:secure?'https:':'http:'})
   const calls: {mode:string; body:Record<string,unknown>}[] = []
@@ -19,6 +19,7 @@ function server (secure = true) {
     const body = JSON.parse(init.body) as Record<string,unknown> & {changes?:Record<string,boolean>}
     const mode = init.headers['X-Companion-Action']
     calls.push({mode, body})
+    if (busy && body.changes) return {ok:true,status:200,json:async()=>({ok:false,error:'module_busy'})}
     const value = body.changes ? {...snapshot, ...Object.fromEntries(
       Object.entries(body.changes).map(([k,v]) => [k,v?'on':'off'])
     )} : snapshot
@@ -41,6 +42,7 @@ it('stages the preset, skips unavailable packages and only submits changed switc
     expect(vm.selected).toBe('Standard')
     vm.choose('Full')
     expect(vm.changes).toEqual({voice:true})
+    expect(vm.draft.schedule).toBe(true)
     expect(modules.on('voice')).toBe(false)
     expect(calls.filter(c=>c.mode==='modules')).toHaveLength(1)
     await vm.save()
@@ -67,4 +69,18 @@ it('allows viewing switches on HTTP but blocks edits and provider data before se
   await expect(integrationRequest('telegram_settings',{botToken:'dummy'})).rejects.toThrow('HTTPS')
   expect(calls.map(c=>c.mode)).toEqual(['challenge','open','modules'])
   expect(modules.on('voice')).toBe(false)
+})
+
+it('keeps the previous switches and allows a retry when a machine task is running', async () => {
+  server(true,true)
+  expect(await modules.refresh()).toBe(true)
+  expect(await modules.save(modules.state.current!, {schedule:false, notifications:false})).toBe(false)
+  expect(modules.state.blocked).toBe(true)
+  expect(modules.state.failed).toBe(false)
+  expect(modules.on('schedule')).toBe(true)
+  expect(modules.on('notifications')).toBe(true)
+  server()
+  expect(await modules.save(modules.state.current!, {schedule:false})).toBe(true)
+  expect(modules.state.blocked).toBe(false)
+  expect(modules.on('schedule')).toBe(false)
 })

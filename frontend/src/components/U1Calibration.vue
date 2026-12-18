@@ -8,10 +8,10 @@
       <v-card-title v-if="!inline" class="calibration-title">{{ calLabels.k }}</v-card-title>
       <v-card-text>
         <div class="pc-k-nav">
-          <button type="button" v-for="(label,i) in calLabels.tabs" :key="i" :aria-pressed="tab===i"
+          <button type="button" v-for="(label,i) in calLabels.tabs" v-show="i !== 0 || moduleOn('calibration')" :key="i" :aria-pressed="tab===i"
             :disabled="busy" @click="changeTab(i)">{{ label }}</button>
         </div>
-        <u1-calibration-runner v-if="tab===0 && opened" inline @finished="finished" />
+        <u1-calibration-runner v-if="tab===0 && opened && moduleOn('calibration')" inline @finished="finished" />
         <v-alert v-if="message" dense :type="failed ? 'error' : 'info'">{{ message }}</v-alert>
         <v-progress-linear v-if="loading" indeterminate />
         <div v-if="ready && tab===2" class="pc-k-storage">
@@ -60,6 +60,7 @@
 </template>
 
 <script lang="ts">
+import { modules } from '@/utils/u1Modules'
 import { readU1Item, u1DataRequest, printerApi } from '@/utils/u1PrinterApi'
 import { u1t } from '@/plugins/i18n'
 
@@ -79,6 +80,7 @@ interface Inventory { revision: string; spools: Spool[]; heads: (string | null)[
   U1CalibrationRunner: () => import('@/components/U1CalibrationRunner.vue')
 } })
 export default class U1Calibration extends Vue {
+  moduleOn = modules.on
   @Prop({default:false,type:Boolean}) readonly inline!: boolean
   @Prop({default:false,type:Boolean}) readonly hideLauncher!: boolean
   mounted () { if (this.inline) this.openFor('spool') }
@@ -88,7 +90,7 @@ export default class U1Calibration extends Vue {
   modeDraft = false
   changeTab (tab: number) {
     if (this.busy || this.tab === tab) return
-    this.tab = tab
+    this.tab = !tab && !modules.on('calibration') ? 1 : tab
     this.resetConfirm = false
     this.message = ''
     this.failed = false
@@ -152,7 +154,7 @@ export default class U1Calibration extends Vue {
   }
   async openFor (kind: 'spool' | 'color', id = '', tab = id ? 1 : 0) {
     if (this.busy) return
-    this.tab = tab
+    this.tab = !tab && !modules.on('calibration') ? 1 : tab
     this.opened = true
     this.ready = false
     this.loading = true

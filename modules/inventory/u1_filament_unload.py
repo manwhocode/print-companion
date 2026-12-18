@@ -5,7 +5,7 @@ import logging
 import time
 import uuid
 
-from u1_calibration_jobs import QUERY, loaded, require_idle, signature
+from pc_filament_checks import QUERY, loaded, require_idle, signature
 
 
 FEEDERS = ('filament_feed left', 'filament_feed right')

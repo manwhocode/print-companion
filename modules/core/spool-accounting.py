@@ -5,7 +5,7 @@ from logging.handlers import RotatingFileHandler
 import time
 from u1_data_store import DataStore
 from u1_print_errors import ErrorMonitor, ErrorStream
-from u1_scheduler import native_start
+from pc_print_common import native_start
 
 from pc_moon_client import api, get_item
 from pc_usage import observe, tick
@@ -17,8 +17,9 @@ def run():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         from pc_features import Features
         store = DataStore(api, calibration_execute=lambda script: api('/printer/gcode/script', {'script': script}, timeout=1800), print_start=native_start)
-        store.features = Features(store.folder).start()
-        store.dryer.speech_available = lambda: store.features.enabled('voice') and store.features.enabled('notifications')
+        store.features = Features(store.folder, store).start()
+        if store.dryer is not None:
+            store.dryer.speech_available = lambda: store.features.enabled('voice') and store.features.enabled('notifications')
         alerts = store.features.notifications
         error_monitor = ErrorMonitor(api, get_item)
         error_stream = None
@@ -45,13 +46,15 @@ def run():
                     continue
                 if time.monotonic() - last_poll >= 5:
                     try:
-                        store.recovery.capture()
+                        if store.features.enabled('recovery'):
+                            store.recovery.capture()
                     except Exception:
                         logging.exception('Checkpoint observation failed; printer recovery files unchanged')
                     revision = store.write_serial
                     items = observe(store, error_monitor, error_stream, alerts)
                     try:
-                        store.maintenance.poll(store)
+                        if store.features.enabled('maintenance'):
+                            store.maintenance.poll(store)
                     except Exception:
                         logging.exception('Maintenance update failed; spool accounting remains enabled')
                     try:
@@ -62,20 +65,25 @@ def run():
                     store.sync_mirror(items if revision == store.write_serial else None)
                     del items
                     last_poll = time.monotonic()
-                store.dryer.heartbeat()
+                if store.features.enabled('drying'):
+                    store.dryer.heartbeat()
                 if direct_api.dispatch.serve_pending() and store.journal.exists():
                     continue
                 store.process_requests()
-                store.process_calibration_events()
-                store.night.tick(store)
+                if store.features.enabled('calibration'):
+                    store.process_calibration_events()
+                if store.features.enabled('night'):
+                    store.night.tick(store)
                 try:
-                    store.timed_pause.tick(store)
+                    if store.features.enabled('schedule'):
+                        store.timed_pause.tick(store)
                 except Exception:
                     logging.exception('Timed pause disabled after an error')
                     if store.timed_pause.active:
                         store.timed_pause.update(state='needs_review',message='Ошибка таймера. Продолжение отключено; проверьте принтер.')
                 try:
-                    store.scheduler.tick(store)
+                    if store.features.enabled('schedule'):
+                        store.scheduler.tick(store)
                 except Exception:
                     logging.exception('Scheduler stopped after an error; no automatic retry')
                     if store.scheduler.active:

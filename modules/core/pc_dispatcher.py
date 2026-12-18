@@ -57,6 +57,8 @@ class Dispatcher:
         control=s.get('b3_print_companion','u1_data_storage_v1',{})
         if control.get('state')!='ready' or control.get('version')!=1:
             raise ValueError('Storage recovery pending')
+        if request['operation'] == '_module_switch':
+            return s.features.apply_switch(request['payload'])
         return s.handle(ident, request)
 
     def serve_pending(self, timeout=0):

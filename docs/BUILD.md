@@ -12,8 +12,10 @@ python3 -B tools/check_channel.py
 python3 -B build.py --edition both --pack --out out
 python3 -B tests/test_modular.py out
 python3 -B tests/test_cli.py out
+python3 -B tests/test_cli.py out --core
 python3 -B tests/managed_direct.py out
 python3 -B out/standalone/install.py verify
+python3 -B out/standalone-core/install.py verify
 python3 -B tools/check_channel.py out
 ```
 
@@ -39,6 +41,10 @@ See [review follow-up](u1-base-proposal.md), [module status](STATUS.ru.md), [lic
 
 ## Integration checks
 
-The managed camera, Telegram, voice and assistant packages require the core. The core holds the verified Node executable shared by live video and announcements. Keep its file mode 755 in both installers. The optional module tests run each combination in a fresh interpreter, with external network, real clients and printer commands disabled. Browser tests check preset changes, the common session and the HTTP read-only boundary.
+Each build produces a full CLI archive, a CLI Core archive and 20 managed packages when both editions are selected and packaging is enabled. The suite contains 19 packages. Home is separate. CLI Core and the minimal managed set use core, inventory, usage and profiles. Only the full CLI archive and the managed runtime package ship the Node executable and its license. Keep its file mode 755. Managed Alexa and Telegram require the runtime. Neither camera nor GPT needs it.
+
+Keep the machine module keys aligned across pc_services.py, modules.json, u1Modules.ts and the API routing table. The accounting worker validates a batch of switches before persisting any of them. The printer probe boots both CLI layouts, the managed base and each machine module in isolation. It checks guarded shutdown and persistence without hardware. The test_cli.py --core run checks the minimal hook list during the simulated install and rollback.
+
+The managed camera, Telegram, voice and assistant packages require the core. The optional module tests run each combination in a fresh interpreter, with external network, real clients and printer commands disabled. Browser tests check preset changes, the common session and the HTTP read-only boundary.
 
 On HTTP-only installations the existing private SSH helper accepts an additional command. From the installed files directory, run python3 -I -B pair.py modules and pick one installed service. The helper uses the same validated state change as the HTTPS settings panel. Changing switches leaves pairing records intact. Automatic notifications pause separately from bot and voice control.

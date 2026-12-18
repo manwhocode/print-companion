@@ -118,7 +118,11 @@ class Handler(BaseHTTPRequestHandler):
             features = broker.store.features
             if data and scheme != 'https':
                 raise PermissionError()
-            value = features.change_switch(data) if data else features.state()
+            from pc_services import ModuleBusy
+            try:
+                value = features.change_switch(data) if data else features.state()
+            except ModuleBusy:
+                return self.respond(200, {'ok':False, 'error':'module_busy'})
             return self.respond(200, {'ok':True, 'value':value})
         if mode == 'integration':
             # No relay into the database or untrusted action aliases. Never expose

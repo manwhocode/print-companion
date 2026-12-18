@@ -131,6 +131,7 @@ export async function serviceRequest<T> (mode: 'modules'|'integration', data: ob
       if (grant === auth) grant = undefined
       continue
     }
+    if (mode === 'modules' && !result.ok && result.error === 'module_busy') throw new Error('module_busy')
     if (!result.ok) throw new Error('Service unavailable')
     return result.value as T
   }

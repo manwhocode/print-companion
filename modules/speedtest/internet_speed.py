@@ -1,4 +1,5 @@
 """One opt-in, bounded speed test on an idle U1. No user-supplied URLs or files."""
+from pc_services import calibrating
 import math
 import ipaddress
 import socket
@@ -201,7 +202,7 @@ class Meter:
             if force or now - last_check >= 0.75:
                 try:
                     store.require_idle(calibration=True)
-                    if store.calibration_jobs.active or store.filament_unload.active:
+                    if calibrating(store) or store.filament_unload.active:
                         raise ValueError('Busy')
                 except Exception:
                     raise Aborted('busy')

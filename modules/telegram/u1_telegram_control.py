@@ -82,6 +82,19 @@ class TelegramControl:
     def supports(self, cmd, arg=None):
         if cmd in CAMERA_COMMANDS or (cmd == 'module_status' and arg == 'camera'):
             return self.gallery is not None and self.enabled('camera')
+        if cmd == 'module_status':
+            cmd = arg
+        if cmd in ('calibrations', 'calibration_status', 'calibration_run_state', 'stop_calibration',
+                   'calibrate_flow', 'calibrate_bed', 'calibrate_selected', 'calibrate_vibration'):
+            return self.enabled('calibration')
+        if cmd in ('drying', 'dryer_state', 'dry_profiles', 'dry_profile', 'pause_drying', 'resume_drying', 'stop_drying'):
+            return self.enabled('drying')
+        if cmd in ('night_on', 'night_off'):
+            return self.enabled('night')
+        if cmd in ('maintenance_state', 'record_maintenance'):
+            return self.enabled('maintenance')
+        if cmd == 'recover':
+            return self.enabled('recovery')
         return True
 
     def active(self, config):

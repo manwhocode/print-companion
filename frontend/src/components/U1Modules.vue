@@ -3,17 +3,25 @@
     <b3-https v-if="!secure" section="modules" />
     <p>{{ t.info }}</p>
     <v-alert v-if="failed" dense type="warning">{{ t.error }}</v-alert>
+    <v-alert v-if="blocked" dense type="info">{{ t.blocked }}</v-alert>
     <template v-if="before">
+      <h4>{{ t.services }}</h4>
       <div class="plans">
         <v-btn v-for="name in plans" :key="name" small :outlined="selected !== name" :color="selected === name ? 'primary' : undefined"
           :aria-pressed="selected === name" :disabled="locked" @click="choose(name)">{{ name }}</v-btn>
       </div>
       <small v-if="!selected">{{ t.custom }}</small>
-      <div v-for="key in keys" :key="key" class="module-row">
+      <template v-for="key in keys">
+        <div v-if="key === 'schedule'" :key="'machine-heading'" class="mt-4">
+          <h4>{{ t.equipment }}</h4>
+          <p>{{ t.guard }}</p>
+        </div>
+      <div :key="key" class="module-row">
         <v-switch v-model="draft[key]" class="ma-0" dense hide-details :label="names[key]"
           :disabled="locked || !available(key)" />
         <small v-if="!available(key)">{{ before[key] === 'missing' ? t.missing : t.failed }}</small>
       </div>
+      </template>
     </template>
     <div class="actions">
       <v-btn outlined small :disabled="busy" @click="load">{{ $u1t('Обновить статус') }}</v-btn>
@@ -27,7 +35,7 @@
 <script lang="ts">
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { modules, moduleLabels, moduleKeys, presets } from '@/utils/u1Modules'
+import { modules, moduleLabels, moduleKeys, presets, integrations } from '@/utils/u1Modules'
 import type { ModuleName, ModuleState, Selection } from '@/utils/u1Modules'
 
 @Component
@@ -39,13 +47,14 @@ export default class U1Modules extends Vue {
   keys = moduleKeys
   plans = Object.keys(presets)
   get t () { return moduleLabels(this.$i18n.locale) }
-  get names () { return { camera:this.t.camera, telegram:'Telegram', voice:'Alexa', assistant:'GPT', notifications:this.t.notifications } }
+  get names () { return { ...this.t, camera:this.t.camera, telegram:'Telegram', voice:'Alexa', assistant:'GPT', notifications:this.t.notifications } }
   get secure () { return location.protocol === 'https:' && window.isSecureContext }
+  get blocked () { return modules.state.blocked }
   get failed () { return modules.state.failed }
   get locked () { return this.busy || this.failed || !this.secure }
   available (key:ModuleName) { return this.before?.[key] === 'on' || this.before?.[key] === 'off' }
   get selected () {
-    return this.plans.find(name => this.keys.every(key => !!this.draft[key] === presets[name].includes(key)))
+    return this.plans.find(name => integrations.every(key => !!this.draft[key] === presets[name].includes(key)))
   }
   get changes () {
     const changes: Selection = {}
@@ -56,7 +65,7 @@ export default class U1Modules extends Vue {
   }
   get changed () { return Object.keys(this.changes).length > 0 }
   choose (name: string) {
-    for (const key of this.keys) if (this.available(key)) this.$set(this.draft, key, presets[name].includes(key))
+    for (const key of integrations) if (this.available(key)) this.$set(this.draft, key, presets[name].includes(key))
   }
   sync () {
     this.before = modules.state.current
@@ -79,6 +88,7 @@ export default class U1Modules extends Vue {
 }
 </script>
 <style scoped>
+.pc-modules h4 { margin: 0 0 8px }
 .pc-modules p { font-size: .9rem; line-height: 1.5 }
 .module-row, .actions, .plans { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
 .plans .v-btn { flex:1; min-width:64px }

@@ -5,7 +5,8 @@ import argparse, hashlib, json, os, re, shutil, subprocess, tempfile, zipfile
 ROOT = Path(__file__).resolve().parent
 VERSION = (ROOT/'VERSION').read_text('ascii').strip()
 MODULES = json.loads((ROOT/'modules.json').read_text('utf8'))
-OPTIONAL = {'models','speedtest','camera','telegram','assistant','voice'}
+REQUIRED = {'core','inventory','usage','profiles'}
+OPTIONAL = set(MODULES) - REQUIRED - {'home'}
 HOOKS = {'profiles':'u1_filament_profiles', 'drying':'u1_dryer',
          'magnets':'u1_magnet_pause','camera':'u1_camera_hook'}
 DATA='/userdata/bespok3d/var/lib/print-companion-accounting'
@@ -69,13 +70,17 @@ def payload(files,k,edition):
         render(p,out/p.name,edition)
     if k=='core':
         ui(files,edition)
-        extract_runtime(files/'runtime', True)
-        (files/'runtime'/'node').chmod(0o755)
         render(ROOT/'integration/core/location.conf.tmpl',files/'location.conf.tmpl',edition)
-        shutil.copytree(ASSETS/'files/licenses',files/'licenses')
+        shutil.copytree(ASSETS/'files/licenses',files/'licenses',
+                        ignore=shutil.ignore_patterns('node-license.txt','Node.js-LICENSE.txt'))
         save(files/'runtime.json',dict(version=VERSION,edition=edition,modules=[
              dict(id=plugin(key),optional=key in OPTIONAL) for key in MODULES if key not in ('core','home')]))
         save(files/'backend/pc_version.py',f'VERSION = {VERSION!r}\nEDITION = {edition!r}\n')
+    elif k=='runtime':
+        extract_runtime(files/'runtime', True)
+        (files/'licenses').mkdir(exist_ok=True)
+        shutil.copyfile(ASSETS/'files/licenses/Node.js-LICENSE.txt',files/'licenses/Node.js-LICENSE.txt')
+        (files/'runtime'/'node').chmod(0o755)
     elif k=='home':
         shutil.copytree(ROOT/'integration/home', files, dirs_exist_ok=True)
     elif k in ('models','voice'):
@@ -96,9 +101,16 @@ def manifest(k):
     name=plugin(k)
     title,description=MODULES[k]
     place=[]; restart=[]; permissions=[]
-    deps={**{key:['print-companion'] for key in ('home','camera','telegram','voice','assistant')},
-          'profiles':['u1-base-print-task-config'],
-          'core':[plugin(key) for key in MODULES if key not in OPTIONAL|{'core','home'}]}.get(k,[])
+    if k=='core':
+        deps=[plugin(key) for key in MODULES if key in REQUIRED and key!='core']
+    elif k=='profiles':
+        deps=['u1-base-print-task-config']
+    elif k in REQUIRED or k=='runtime':
+        deps=[]
+    else:
+        deps=[plugin('core')]
+        if k in ('voice','telegram'):
+            deps.append(plugin('runtime'))
     install={}
     if k in ('home','core'):
         file='home.conf.tmpl' if k=='home' else 'location.conf.tmpl'
@@ -152,12 +164,25 @@ def stage_b3(target):
     save(path/'manifest.json',m)
     docs(path/'doc','suite',m['title'],m['description'])
 
-def stage_cli(target):
-    for k in MODULES:
-        if k!='home':payload(target/'files',k,'standalone')
+def stage_cli(target, minimal=False):
+    selected = [k for k in MODULES if k!='home' and (not minimal or k in REQUIRED)]
+    for k in selected:
+        payload(target/'files',k,'standalone')
     shutil.copytree(ASSETS/'doc',target/'doc')
     for p in (ROOT/'integration/standalone').glob('*'):
         if p.name!='start.py' and p.is_file():shutil.copyfile(p,target/p.name)
+    if minimal:
+        runtime = target/'files/runtime.json'
+        config = json.loads(runtime.read_text('utf8'))
+        config['modules'] = [spec for spec in config['modules'] if not spec['optional']]
+        save(runtime, config)
+        # Pin the hook list in the generated installer, never infer it from missing files.
+        installer=target/'install.py'
+        script=installer.read_text('utf8')
+        hooks=tuple(HOOKS[k] for k in selected if k in HOOKS)
+        script,count=re.subn(r'^NAMES=.*$', 'NAMES='+repr(hooks),script,flags=re.M)
+        if count!=1: raise ValueError('CLI hook declaration changed')
+        save(installer,script)
     save(target/'VERSION',VERSION+'\n')
     save(target/'sha256.json',{p.relative_to(target).as_posix():sha(p.read_bytes())
                               for p in sorted(target.rglob('*')) if p.is_file()})
@@ -192,8 +217,10 @@ def validate_package(z,source):
 
 def build(target, edition, package=False):
     if edition in ('standalone','both'):
-        stage_cli(target/'standalone')
-        if package:shutil.make_archive(str(target/('Print-Companion-CLI-'+VERSION)),'zip',target/'standalone')
+        for name, label in [('standalone',''),('standalone-core','Core-')]:
+            stage_cli(target/name,minimal=bool(label))
+            if package:
+                shutil.make_archive(str(target/('Print-Companion-CLI-'+label+VERSION)),'zip',target/name)
     if edition in ('bespok3d','both'):
         stage_b3(target/'bespok3d')
         if package:pack(target/'bespok3d',target/'packages')

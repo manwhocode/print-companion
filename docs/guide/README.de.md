@@ -8,6 +8,12 @@
 
 Öffne `/print-companion/#/u1-filaments` unter der Druckeradresse. Prüfe vor dem Druck für alle vier Köpfe Spule, Material und Restgewicht. Das Menü enthält Bestand, Druckstatus, Wartung, Profile, Trocknung, Pausen, Kameragalerie, Telegram und den gemeinsamen Alexa-Skill. Verwende ein vertrauenswürdiges lokales Netzwerk mit eingeschränktem Moonraker-Zugang. Jeder von Moonraker zugelassene Client kann eine Sitzung anfordern.
 
+## Druckermodule
+
+Öffne **Einstellungen → Module verwalten** über eine vertrauenswürdige HTTPS-Verbindung. Voreinstellungen ändern nur die Integrationen. Wähle Zeitplanung, Wiederherstellung, Druckerkalibrierungen, Kalibriermodelle, Wartung, Trocknung, Nachtmodus, Magnetpausen, Zuführung und Geschwindigkeitstest einzeln aus. Speichere die Änderungen. Ist ein Modul beschäftigt, beende dessen Aufgabe und speichere erneut. Bis dahin bleibt die gesamte Auswahl unverändert. Beim Abschalten bleiben Daten und installierte Dateien erhalten.
+
+Auch ohne Zeitplanung kannst du sofort drucken und manuell pausieren. Wartungserinnerungen und Kalibrierungen lassen sich getrennt einschalten. Kamera, GPT, Telegram und Alexa arbeiten unabhängig voneinander. Die Schalter installieren keine fehlenden Pakete und ändern die Einschränkungen der Firmware nicht.
+
 ## Internetgeschwindigkeit des U1
 
 

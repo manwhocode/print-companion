@@ -6,12 +6,12 @@
 
 **Print Companion läuft direkt auf dem Snapmaker U1.** Verwalte Spulen, steuere Druckaufträge und behalte die Wartung am Handy oder Computer im Blick. Die inoffizielle Oberfläche basiert auf Snapmaker Fluidd und lokalen Python-Diensten. Die Grundfunktionen brauchen keinen zusätzlichen Server oder ständig eingeschalteten PC. Alexa, Telegram und GPT nutzen eigene Konten und Dienste.
 
-Beide Ausgaben nutzen denselben Quellcode. Diese lokale Entwicklungsversion 0.2.0-pre.4 erfordert noch einen Installationstest und einen Funktionstest am U1.
+Beide Ausgaben nutzen denselben Quellcode. Diese lokale Entwicklungsversion 0.2.0-pre.5 erfordert noch einen Installationstest und einen Funktionstest am U1.
 
 | Zweig | Installation | Zweck |
 | --- | --- | --- |
 | main | Kommandozeile | Private Nutzung und Wettbewerb. Der Adapter für den selektiven Max Boost bleibt erhalten. |
-| bespok3d | Print Companion Suite | 18 Module für Bespok3d. Home ist optional. Bis zur Erweiterung von u1-base werden Geschwindigkeit und Fluss mit Standardbefehlen eingestellt. |
+| bespok3d | Print Companion Suite | 19 Module für Bespok3d. Home ist optional. Bis zur Erweiterung von u1-base werden Geschwindigkeit und Fluss mit Standardbefehlen eingestellt. |
 
 Druckprofile beim Start, Schichtpausen und das Heizen zum Trocknen brauchen in Bespok3d ebenfalls neue Basisdienste. Einzug und leise Bewegungen sind schreibgeschützt. Weitere Einzelheiten im [Integrationsentwurf](docs/u1-base-proposal.md).
 
@@ -33,7 +33,9 @@ Druckprofile beim Start, Schichtpausen und das Heizen zum Trocknen brauchen in B
 
 ## Module verwalten
 
-Öffne **Einstellungen → Module verwalten** über eine vertrauenswürdige HTTPS-Verbindung. Wähle eine Voreinstellung oder passe die Schalter einzeln an und speichere die Auswahl. **Lite** behält die lokale Druckersteuerung, die Spulenverwaltung und die Wartung bei. **Standard** ergänzt Kamera, Telegram und automatische Benachrichtigungen. **Pro** aktiviert zusätzlich Alexa. **Full** ergänzt GPT. Nur installierte Dienste lassen sich aktivieren. Kontoverknüpfungen und Spulendaten bleiben gespeichert.
+Öffne **Einstellungen → Module verwalten** über eine vertrauenswürdige HTTPS-Verbindung. Wähle eine Voreinstellung oder passe die Schalter einzeln an und speichere die Auswahl. **Lite** schaltet alle fünf Integrationen aus. **Standard** ergänzt Kamera, Telegram und automatische Benachrichtigungen. **Pro** aktiviert zusätzlich Alexa. **Full** ergänzt GPT. Nur installierte Dienste lassen sich aktivieren. Kontoverknüpfungen und Spulendaten bleiben gespeichert.
+
+Öffne **Einstellungen → Module verwalten** über eine vertrauenswürdige HTTPS-Verbindung. Voreinstellungen ändern nur die Integrationen. Wähle Zeitplanung, Wiederherstellung, Druckerkalibrierungen, Kalibriermodelle, Wartung, Trocknung, Nachtmodus, Magnetpausen, Zuführung und Geschwindigkeitstest einzeln aus. Speichere die Änderungen. Ist ein Modul beschäftigt, beende dessen Aufgabe und speichere erneut. Bis dahin bleibt die gesamte Auswahl unverändert. Beim Abschalten bleiben Daten und installierte Dateien erhalten.
 
 Ohne Kamera kann Telegram den Drucker weiterhin steuern und Fehlermeldungen als Text senden. Bei ausgeschaltetem Telegram bleiben Galerie und Alexa verfügbar. Der Schalter für Benachrichtigungen pausiert automatische Telegram-Nachrichten und Alexa-Ansagen. Befehle bleiben verfügbar. Der Druckabschluss wartet nie auf ein Foto.
 

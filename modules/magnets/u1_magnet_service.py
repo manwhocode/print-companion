@@ -1,4 +1,5 @@
 """Mailbox/preflight for the printer-resident layer pause module."""
+from pc_services import calibrating, cooling_or_drying
 import json
 from pathlib import Path
 import time
@@ -22,11 +23,11 @@ class MagnetService:
             raise ValueError('Модуль пауз требует обновления команд. Обновление разрешено только после окончания печати.')
 
     def prepare(self, store, payload):
-        if store.dryer.state().get('state') in ('heating', 'running', 'paused', 'interrupted'):
+        if cooling_or_drying(store):
             raise ValueError('Сначала отмените сушку.')
         state = self.state()
         self.require_commands(state)
-        if store.timed_pause.active or store.scheduler.active or store.calibration_jobs.active:
+        if store.timed_pause.active or store.scheduler.active or calibrating(store):
             raise ValueError('Сначала отключите таймер продолжения/расписание или дождитесь калибровки.')
         layers = parse_layers(payload.get('layers'))
         mode = 'current' if state['printState'] in ('printing', 'paused') else 'next'

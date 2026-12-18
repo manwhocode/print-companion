@@ -1,4 +1,5 @@
 """Serialized UI bridge for the Klipper bed-only dryer and saved user profiles."""
+from pc_services import calibrating, night_active
 import copy,json,math,re,time,uuid
 from pathlib import Path
 from pc_storage import atomic
@@ -45,8 +46,8 @@ class Dryer:
   if self.execute is None:raise ValueError('Исполнитель недоступен.')
   if action in ('start','resume'):
    if payload.get('confirmed') is not True:raise ValueError('Проверьте размещение и термостойкость катушки.')
-   if store.calibration_jobs.active or store.scheduler.active:raise ValueError('Сначала отмените расписание печати или дождитесь калибровки.')
-   if store.night.data.get('mode')!='off' or store.night.data.get('saved'):raise ValueError('Выключите ночной режим и дождитесь штатного управления крышкой.')
+   if calibrating(store) or store.scheduler.active:raise ValueError('Сначала отмените расписание печати или дождитесь калибровки.')
+   if night_active(store):raise ValueError('Выключите ночной режим и дождитесь штатного управления крышкой.')
    queue=self.api('/server/job_queue/status')
    if queue.get('queued_jobs') or queue.get('queue_state') not in ('paused','ready'):raise ValueError('В штатной очереди есть задания.')
   if self.state().get('commandVersion',0)<2:raise ValueError('Модуль сушки требует обновления команд. Обновление разрешено только после окончания печати.')

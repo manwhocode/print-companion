@@ -18,7 +18,9 @@ with tempfile.TemporaryDirectory() as tmp, patch('threading.Thread.start'), \
     if 'camera' not in omitted:
         import u1_camera
         u1_camera.serve = Mock(return_value=True)
-    services = Features(tmp).start()
+    from u1_data_store import DataStore
+    store = DataStore(Mock(), tmp)
+    services = store.features = Features(tmp,store).start()
     for key in ('camera', 'telegram', 'voice', 'assistant', 'notifications'):
         expected = 'missing' if key in omitted else 'on'
         assert services.state()[key] == expected, (key, services.state(), omitted)
@@ -45,6 +47,9 @@ with tempfile.TemporaryDirectory() as tmp, patch('threading.Thread.start'), \
         cfg = services.telegram.config()
         actions = {cmd for _,cmd,_ in telegram_ui.main_actions(services.bot,cfg)}
         assert 'status' in actions and 'calibrations' in actions
+        services.apply_switch({'before':services.state(), 'changes':{'calibration':False}})
+        assert not services.bot.supports('calibrations') and not services.bot.supports('calibrate_selected',[1])
+        assert services.bot.supports('drying') and services.bot.supports('record_maintenance')
         assert ('photo' in actions) == ('camera' not in omitted)
         assert ('live' in actions) == ('camera' not in omitted)
         cfg = media.settings(services, 'telegram_state', {}, web_token='tab')

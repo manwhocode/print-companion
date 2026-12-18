@@ -5,9 +5,10 @@ from pathlib import Path
 import threading
 
 from pc_notifications import Notifications
+from pc_services import SERVICES, require_stoppable
 from pc_storage import atomic
 
-KEYS = ('camera', 'telegram', 'voice', 'assistant', 'notifications')
+KEYS = ('camera', 'telegram', 'voice', 'assistant', 'notifications', *SERVICES)
 
 
 def background(name, target):
@@ -15,7 +16,8 @@ def background(name, target):
 
 
 class Features:
-    def __init__(self, data):
+    def __init__(self, data, store=None):
+        self.store = store
         data = Path(data)
         self.folder = data / 'camera'  # Existing bot keys, outbox and private SSH socket.
         self.path = data / 'modules.json'
@@ -23,6 +25,9 @@ class Features:
         self.installed = {'notifications'}
         self.disabled = frozenset()
         self.failed = set()
+        if store is not None:
+            self.installed.update(store.installed_services)
+            self.failed.update(store.failed_services)
         self.gallery = self.bot = self.telegram = self.announcements = None
         self.control_available = False
         self.notifications = Notifications(lambda: self.enabled('notifications'))
@@ -45,6 +50,13 @@ class Features:
                       else 'on' if self.enabled(key) else 'off') for key in KEYS}
 
     def change_switch(self, payload):
+        if self.store is not None:
+            from direct_api import relay
+            import uuid
+            return relay('_module_switch', payload, str(uuid.uuid4()), 12, None)
+        return self.apply_switch(payload)
+
+    def apply_switch(self, payload):
         changes = payload.get('changes')
         if set(payload) != {'changes', 'before'} or not isinstance(changes, dict) or not changes:
             raise ValueError('Invalid module switch')
@@ -61,6 +73,8 @@ class Features:
                     updated.add(key)
             changed = updated ^ self.disabled
             if changed:
+                if self.store is not None:
+                    require_stoppable(self.store, {key: changes[key] for key in changed})
                 atomic(self.path, json.dumps(sorted(updated)).encode())
                 self.disabled = frozenset(updated)
                 if self.bot and changed & {'camera', 'telegram'}:
@@ -73,6 +87,8 @@ class Features:
             return self.state()
 
     def start(self):
+        if self.store is not None and not self.enabled('schedule') and self.store.scheduler.active:
+            self.store.scheduler.update(state='needs_review', message='Scheduler unavailable. Review the print before arming again.')
         for name in ('camera', 'assistant', 'telegram', 'voice'):
             try:
                 self.installed.add(name)

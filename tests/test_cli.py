@@ -5,7 +5,9 @@ import hashlib, json, os, sys, tempfile, unittest
 from unittest.mock import patch, Mock, MagicMock
 from types import SimpleNamespace as Obj
 
-bundle=Path(sys.argv.pop(1)).resolve()/'standalone'
+bundle=Path(sys.argv.pop(1)).resolve()/('standalone-core' if '--core' in sys.argv else 'standalone')
+if '--core' in sys.argv:
+    sys.argv.remove('--core')
 sys.path.insert(0,str(bundle))
 import install as cli
 
@@ -29,7 +31,7 @@ class Transaction(unittest.TestCase):
                 'u1_dryer':dict(version=1),'u1_magnet_pause':dict(available=True),'u1_camera_hook':dict(installed=True)}
         stack.enter_context(patch.multiple(cli,BUNDLE=src,BASE=root/'cli',CONFIG=root/'config',
             SITE=root/'web',INIT=root/'init',EXTRAS=root/'extras',DATA=root/'data',
-            preflight=Mock(),run=self.run_service,query=Mock(return_value=status)))
+            preflight=Mock(),run=self.run_service,query=Mock(return_value={k:status[k] for k in ('webhooks',*cli.NAMES)})))
         stack.enter_context(patch.dict(sys.modules,{'pwd':Obj(getpwnam=lambda name:Obj(pw_uid=999,pw_gid=998))}))
         stack.enter_context(patch.object(os,'chown',Mock(),create=True))
         stack.enter_context(patch('socket.create_connection',return_value=MagicMock()))
@@ -49,6 +51,8 @@ class Transaction(unittest.TestCase):
 
     def test_roundtrip(self):
         cli.install(cli.planned())
+        self.assertEqual(cli.query.call_args[0][0].split('&'), ['webhooks',*cli.NAMES])
+        self.assertEqual(set(p.stem for p in cli.EXTRAS.glob('*.py')), set(cli.NAMES))
         self.assertIn(cli.BLOCK,self.cfg.read_text())
         self.assertTrue(cli.INIT.exists())
         self.assertTrue((cli.EXTRAS/'u1_filament_profiles.py').exists())

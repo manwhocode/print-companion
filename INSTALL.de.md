@@ -2,6 +2,8 @@
 
 [English](INSTALL.md) · [Русский](INSTALL.ru.md) · [Deutsch](INSTALL.de.md)
 
+Wähle **CLI Core** für den Sofortdruck, manuelle Pausen, Spulenverwaltung, Verbrauch und Druckprofile. **CLI** enthält die vollständige eigenständige Version. Installiere nur eines der beiden Archive. Die Grundausstattung in Bespok3d umfasst Print Companion, Inventory, Usage und Print Profiles. Telegram und Alexa teilen sich eine Node.js-Laufzeitumgebung. Kamera und GPT funktionieren auch ohne sie.
+
 1. Exportieren Sie die Companion-Daten und sichern Sie das Original. Beide Ausgaben dürfen nicht gleichzeitig laufen. Der U1 muss abgekühlt und frei von aktiven oder geplanten Aufträgen sein. Die Installation startet Klipper und nginx neu.
 2. **Kommandozeile** · Prüfen Sie die Prüfsumme des CLI-Archivs anhand der Angabe des Herausgebers und entpacken Sie es. Prüfen Sie den Inhalt mit dem ersten Befehl am PC. Übertragen Sie das entpackte Verzeichnis auf den U1. Die weiteren Befehle sind für eine SSH-Sitzung als root in diesem Verzeichnis auf dem U1 vorgesehen. Überprüfen Sie vor der Installation die geplanten Änderungen. Der letzte Befehl dient nur der Wiederherstellung.
 

@@ -1,4 +1,5 @@
 """Local catalog. No print, shell, external address, filename or G-code from clients."""
+from pc_services import calibrating
 import hashlib
 import http.client
 import os
@@ -70,7 +71,7 @@ def packs(store,payload):
         raise ValueError('Unknown tower package')
     if action!='status':
         store.require_idle(calibration=True)
-        if store.calibration_jobs.active:raise ValueError('Calibration active')
+        if calibrating(store):raise ValueError('Calibration active')
     with _download_lock:
         if action!='status' and _progress:raise ValueError('Download active')
         if action=='get':
@@ -280,7 +281,7 @@ def check_printer(store, tools, material):
     store.require_idle(calibration=True)
     s = store.api('/printer/objects/query?webhooks&print_task_config&configfile=settings&exception_manager')['status']
     task = s['print_task_config']
-    if store.calibration_jobs.active or s['webhooks']['state'] != 'ready' or s['exception_manager']['exceptions']:
+    if calibrating(store) or s['webhooks']['state'] != 'ready' or s['exception_manager']['exceptions']:
         raise ValueError('Printer not ready')
     for t in tools:
         ext = 'extruder'+(str(t) if t else '')

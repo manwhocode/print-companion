@@ -9,7 +9,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from u1_recovery import atomic
+from pc_json import atomic
 from u1_voice_control import ROOT, read
 
 PUBLIC_SKILL = 'amzn1.ask.skill.01548e4e-74bd-4bb6-96cd-3f3499e83757'

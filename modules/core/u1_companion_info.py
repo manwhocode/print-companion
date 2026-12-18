@@ -2,7 +2,7 @@
 import json,time,uuid,urllib.request,threading
 import re
 from pathlib import Path
-from u1_recovery import atomic
+from pc_json import atomic
 from pc_version import VERSION, EDITION
 
 REPO='https://github.com/manwhocode/print-companion'

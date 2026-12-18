@@ -18,7 +18,7 @@
           <v-btn fab depressed color="primary" class="player-play" :disabled="busy || (!state?.canStart && !state?.canResume && !state?.canAcknowledgeFault && !state?.canAcknowledgeBed)" :loading="action === 'resume' || action === 'start'" :aria-label="paused ? $u1t('Продолжить печать') : $u1t('Запустить печать')" :title="paused ? $u1t('Продолжить печать') : $u1t('Запустить печать')" @click="play"><v-icon large>$play</v-icon></v-btn>
           <v-btn icon class="player-secondary" :disabled="busy || !state?.canPause" :loading="action === 'pause'" :aria-label="$u1t('Пауза печати')" :title="$u1t('Пауза печати')" @click="send('pause')"><v-icon>$pause</v-icon></v-btn>
           <v-btn icon class="player-secondary" :disabled="busy || !state?.canCancel" :loading="action === 'cancel'" :aria-label="$u1t('Отменить текущую печать')" :title="$u1t('Отменить текущую печать')" @click="confirm('cancel')"><v-icon>$stop</v-icon></v-btn>
-          <v-btn icon class="player-secondary" :disabled="busy || (!printing && !paused)" :aria-label="$u1t('Открыть таймер паузы')" :title="$u1t('Пауза с таймером')" @click="$emit('timer')"><v-icon>$clock</v-icon></v-btn>
+          <v-btn v-if="moduleOn('schedule')" icon class="player-secondary" :disabled="busy || (!printing && !paused)" :aria-label="$u1t('Открыть таймер паузы')" :title="$u1t('Пауза с таймером')" @click="$emit('timer')"><v-icon>$clock</v-icon></v-btn>
         </div>
       </div>
       <flow-race v-if="raceStyle==='true'||raceStyle==='winter'" :winter="raceStyle==='winter'" :state="raceState" :gain="splitSpeed?.gain || 0"/>
@@ -58,7 +58,8 @@
     </div>
   </div>
   <boost-panel :state="state" :speed="splitSpeed" @refresh="load"/>
-  <u1-magnet-pause><slot /></u1-magnet-pause>
+  <u1-magnet-pause v-if="moduleOn('magnets')"><slot /></u1-magnet-pause>
+  <div v-else class="independent-tools"><slot /></div>
   <v-alert v-if="connectionError || error" dense type="error" class="mt-3 mb-0">{{ connectionError || error }}</v-alert>
   <p v-if="notice" class="player-notice mb-0 mt-2" role="status">{{ notice }}</p>
   <p v-if="(printing || paused) && state?.reason" class="player-notice mb-0 mt-2">{{ state.canAcknowledgeFault ? $u1t('Обнаружено запутывание филамента. Устраните причину и подтвердите продолжение.') : state.reason }}</p>
@@ -122,6 +123,7 @@ import { mdiChevronDown, mdiChevronUp, mdiClockOutline, mdiCubeOutline, mdiHeati
 import FilesMixin from '@/mixins/files'
 import FlowRace from './FlowRace.vue'
 import BoostPanel from './BoostPanel.vue'
+import { modules } from '@/utils/u1Modules'
 import U1MagnetPause from '@/components/U1MagnetPause.vue'
 import U1CoverFans from '@/components/U1CoverFans.vue'
 import { Component, Mixins, Prop } from 'vue-property-decorator'
@@ -131,6 +133,7 @@ interface State { profile?: ProfileStatus; ready: boolean; state: string; filena
 interface Plan { token: string; filename: string; rows: { logical: number; head: number; name: string; material: string; hex: string; required: number; remaining: number }[] }
 @Component({ components: { FlowRace, BoostPanel, U1MagnetPause, U1CoverFans } })
 export default class U1PrintPlayer extends Mixins(FilesMixin) {
+  moduleOn = modules.on
   @Prop({type:String}) readonly raceStyle!:string
   @Prop({ type: String, default: '#bbf928' }) readonly accentColor!: string
   icons = {

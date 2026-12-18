@@ -1,4 +1,5 @@
 """Cross-feature exclusions. Run before dispatch for every transport."""
+from pc_services import calibrating
 import json
 
 
@@ -28,5 +29,5 @@ def require_allowed(self, operation, payload):
         raise ValueError('Сначала отмените таймер продолжения печати.')
     if exclusive and self.scheduler.active:
         raise ValueError('Сначала отмените отложенный запуск.')
-    if operation in ('feeder_prepare', 'feeder_apply', 'feeder_restart_check', 'import') and self.calibration_jobs.active:
+    if operation in ('feeder_prepare', 'feeder_apply', 'feeder_restart_check', 'import') and calibrating(self):
         raise ValueError('Дождитесь завершения очереди калибровки.')

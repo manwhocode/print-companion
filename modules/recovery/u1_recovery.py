@@ -1,29 +1,13 @@
 """Durable observation checkpoints. Never replay archived motion or fabricate MCU state."""
 import hashlib
 import json
-import os
+from pc_json import atomic
 from pathlib import Path
 import time
 import uuid
 
 
 QUERY = '/printer/objects/query?webhooks&print_stats&virtual_sdcard&toolhead&gcode_move&print_task_config&machine_state_manager&exception_manager&purifier&heater_bed&extruder&extruder1&extruder2&extruder3'
-
-
-def atomic(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    data = json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
-    temporary = path.with_suffix('.next')
-    with temporary.open('wb') as stream:
-        os.chmod(temporary, 0o600)
-        stream.write(data)
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.replace(temporary, path)
-    if os.name != 'nt':
-        fd = os.open(path.parent, os.O_RDONLY)
-        try: os.fsync(fd)
-        finally: os.close(fd)
 
 
 class Recovery:

@@ -44,10 +44,10 @@ def json_at(p):
 class Packaging(unittest.TestCase):
     def test_collection(self):
         members=json_at(B3/'print-companion-suite/manifest.json')['members']
-        self.assertEqual(len(members),18)
+        self.assertEqual(len(members),19)
         self.assertEqual({m['id'] for m in members},set(mounted)|{'print-companion'})
         self.assertEqual(json_at(B3/'print-companion-home/manifest.json')['require'][0]['service'],'print-companion')
-        self.assertEqual(len(list((BUILD/'packages').glob('*.b3'))),19)
+        self.assertEqual(len(list((BUILD/'packages').glob('*.b3'))),20)
         for path in (BUILD/'packages').glob('*.b3'):
             with zipfile.ZipFile(path) as z:
                 m=json.loads(z.read('manifest.json'))
@@ -266,6 +266,42 @@ class SharedRuntime(unittest.TestCase):
                 self.assertEqual(len(list((ui/'assets').glob(name+'-*.js'))), 1)
 
 
+class PrinterModules(unittest.TestCase):
+    def test_isolated_features(self):
+        probe = Path(__file__).with_name('printer_probe.py')
+        def verify(files, *expected):
+            result = subprocess.run([sys.executable,'-I','-B',str(probe),str(files),*expected],
+                                    capture_output=True,timeout=20)
+            self.assertEqual(result.returncode,0,result.stderr.decode('utf8','replace'))
+        from pc_services import SERVICES
+        verify(BUILD/'standalone-core/files')
+        verify(CLI/'files',*SERVICES)
+        with tempfile.TemporaryDirectory() as tmp:
+            plugins = Path(tmp)
+            def include(name):
+                dest = plugins/name/'files'
+                src = B3/name/'files'
+                dest.mkdir(parents=True)
+                for meta in ('runtime.json','module.json'):
+                    if (src/meta).is_file():
+                        shutil.copyfile(src/meta,dest/meta)
+                shutil.copytree(src/'backend', dest/'backend')
+            include('print-companion')
+            files = plugins/'print-companion/files'
+            for entry in json_at(files/'runtime.json')['modules']:
+                if not entry['optional']:
+                    include(entry['id'])
+            verify(files)
+            for key in SERVICES:
+                with self.subTest(key=key):
+                    name = 'print-companion-'+key
+                    include(name)
+                    try:
+                        verify(files,key)
+                    finally:
+                        (plugins/name).rename(plugins/key)
+
+
 class IndependentServices(unittest.TestCase):
     def test_isolated_packages(self):
         probe = Path(__file__).with_name('optional_probe.py')
@@ -280,13 +316,25 @@ class IndependentServices(unittest.TestCase):
                         shutil.copyfile(folder/name, dest/name)
                 if (folder/'backend').is_dir():
                     shutil.copytree(folder/'backend', dest/'backend')
-            self.assertTrue((CORE/'runtime/node').is_file())
-            (files/'runtime').mkdir()
-            (files/'runtime/node').touch()
+            runtime = 'print-companion-runtime/files/runtime'
+            self.assertFalse((CORE/'runtime/node').exists())
+            self.assertTrue((B3/runtime/'node').is_file())
+            self.assertTrue((B3/runtime).with_name('licenses').joinpath('Node.js-LICENSE.txt').is_file())
+            minimal = BUILD/'standalone-core/files'
+            self.assertFalse((minimal/'runtime').exists())
+            self.assertFalse((minimal/'backend/pc_node.py').exists())
+            self.assertEqual({spec['id'] for spec in json_at(minimal/'runtime.json')['modules']},
+                             {'print-companion-inventory','print-companion-usage','print-companion-profiles'})
+            self.assertLess(sum(p.stat().st_size for p in (CORE/'backend').glob('*.py')), 2*1024*1024)
+            self.assertEqual(len(list(B3.glob('*/files/runtime/node'))),1)
+            (plugins/runtime).mkdir()
+            (plugins/runtime/'node').touch()
             keys = ('camera','voice','assistant','telegram')
             for key in keys:
                 manifest = json_at(B3/('print-companion-'+key)/'manifest.json')
                 self.assertIn('print-companion', {r['service'] for r in manifest['require']})
+                self.assertEqual('print-companion-runtime' in {r['service'] for r in manifest['require']},
+                                 key in ('voice','telegram'))
                 self.assertFalse({r['service'] for r in manifest['require']} &
                                  {'print-companion-'+name for name in keys})
             for group in [(), *((k,) for k in keys), *[tuple(k for k in keys if k != keep) for keep in keys], keys]:

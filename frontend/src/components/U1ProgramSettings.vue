@@ -7,13 +7,13 @@
       <v-card-title>{{ $u1t("Настройки дополнения") }}<v-spacer /></v-card-title>
       
       <v-card-text class="settings-content">
-        <v-btn outlined class="settings-maintenance" aria-haspopup="dialog" @click="openMaintenance">
+        <v-btn v-if="moduleOn('maintenance')" outlined class="settings-maintenance" aria-haspopup="dialog" @click="openMaintenance">
           <v-icon left small>{{ wrenchIcon }}</v-icon>{{ $u1t("Обслуживание U1") }}
         </v-btn>
         <slot name="appearance" />
-        <v-expansion-panels v-model="section" accordion flat class="settings-accordion" @change="selectSection"><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[0] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 0"><slot name="connection" /></section></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[1] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 1"><slot name="data" :active="opened && section === 1" /></section></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[2] }}</v-expansion-panel-header><v-expansion-panel-content><u1-night-mode v-if="opened" v-show="section === 2" /></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ $u1t("О программе") }}</v-expansion-panel-header><v-expansion-panel-content><u1-about v-if="opened && section === 3" /></v-expansion-panel-content></v-expansion-panel><v-expansion-panel v-show="moduleOn('telegram')"><v-expansion-panel-header>Telegram</v-expansion-panel-header><v-expansion-panel-content><u1-telegram-settings v-if="opened && section === 4 && moduleOn('telegram')" /></v-expansion-panel-content></v-expansion-panel><v-expansion-panel v-show="moduleOn('voice')"><v-expansion-panel-header>Alexa</v-expansion-panel-header>
+        <v-expansion-panels v-model="section" accordion flat class="settings-accordion" @change="selectSection"><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[0] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 0"><slot name="connection" /></section></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[1] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 1"><slot name="data" :active="opened && section === 1" /></section></v-expansion-panel-content></v-expansion-panel><v-expansion-panel v-show="moduleOn('night')"><v-expansion-panel-header>{{ sectionNames[2] }}</v-expansion-panel-header><v-expansion-panel-content><u1-night-mode v-if="opened && moduleOn('night') && section === 2" /></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ $u1t("О программе") }}</v-expansion-panel-header><v-expansion-panel-content><u1-about v-if="opened && section === 3" /></v-expansion-panel-content></v-expansion-panel><v-expansion-panel v-show="moduleOn('telegram')"><v-expansion-panel-header>Telegram</v-expansion-panel-header><v-expansion-panel-content><u1-telegram-settings v-if="opened && section === 4 && moduleOn('telegram')" /></v-expansion-panel-content></v-expansion-panel><v-expansion-panel v-show="moduleOn('voice')"><v-expansion-panel-header>Alexa</v-expansion-panel-header>
         <v-expansion-panel-content><u1-public-voice-control v-if="opened && section === 5 && moduleOn('voice')" /></v-expansion-panel-content>
-        </v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ sectionNames[4] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 6">
+        </v-expansion-panel><v-expansion-panel v-show="moduleOn('feeders')"><v-expansion-panel-header>{{ sectionNames[4] }}</v-expansion-panel-header><v-expansion-panel-content><section v-show="section === 6">
         <h3>{{ $u1t("Входы податчиков U1") }}</h3>
         <p>{{ $u1t("Меняет соответствие входов и головок в printer.cfg. Используйте для подключения сушилки с переставленными трубками.") }}</p>
         <v-alert v-if="message" dense :type="failed ? 'error' : 'info'">{{ message }}</v-alert>
@@ -63,12 +63,12 @@
           <v-checkbox v-model="acknowledged" :label="$u1t('Принтер свободен, нагрев выключен. Разрешаю сохранить настройки и перезапустить Klipper.')" :disabled="!state.canWrite || busy || !validPreload || (!changed && !state.pendingRestart)" />
           <p v-if="backup">{{ $u1t("Бэкап:") }} {{ backup }}</p>
         </template>
-        </section></v-expansion-panel-content></v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ quietLabel }}</v-expansion-panel-header>
-        <v-expansion-panel-content><quiet-motion v-if="opened && section === 7" /></v-expansion-panel-content>
+        </section></v-expansion-panel-content></v-expansion-panel><v-expansion-panel v-show="moduleOn('feeders')"><v-expansion-panel-header>{{ quietLabel }}</v-expansion-panel-header>
+        <v-expansion-panel-content><quiet-motion v-if="opened && section === 7 && moduleOn('feeders')" /></v-expansion-panel-content>
         </v-expansion-panel><v-expansion-panel v-show="moduleOn('assistant')"><v-expansion-panel-header>{{ $u1t('Управление через GPT') }}</v-expansion-panel-header>
         <v-expansion-panel-content><b3-advisor settings-only v-if="opened && section === 8 && moduleOn('assistant')" /></v-expansion-panel-content>
-        </v-expansion-panel><v-expansion-panel><v-expansion-panel-header>{{ speedLabel }}</v-expansion-panel-header>
-        <v-expansion-panel-content><internet-speed v-if="opened && section === 9" /></v-expansion-panel-content>
+        </v-expansion-panel><v-expansion-panel v-show="moduleOn('speedtest')"><v-expansion-panel-header>{{ speedLabel }}</v-expansion-panel-header>
+        <v-expansion-panel-content><internet-speed v-if="opened && section === 9 && moduleOn('speedtest')" /></v-expansion-panel-content>
         </v-expansion-panel>
         <v-expansion-panel>
           <v-expansion-panel-header>{{ modulesTitle }}</v-expansion-panel-header>
@@ -132,7 +132,7 @@ export default class U1ProgramSettings extends Vue {
       const card = document.querySelector('.v-dialog--active .settings-content')
       card?.querySelector<HTMLElement>('.settings-accordion > .v-expansion-panel--active > button')?.focus({ preventScroll: true })
     })
-    if (index === 6) void this.load()
+    if (index === 6 && modules.on('feeders')) void this.load()
   }
 
   get speedLabel () { return speedTitle(this.$i18n.locale) }

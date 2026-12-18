@@ -10,10 +10,10 @@
         </button>
       </nav>
       <nav class="rail-nav rail-service" :aria-label="$u1t('Обслуживание U1')">
-        <button type="button" :aria-label="$u1t('Обслуживание U1')" class="open-maintenance" aria-haspopup="dialog" @click="openMaintenance">
+        <button type="button" :aria-label="$u1t('Обслуживание U1')" v-if="moduleOn('maintenance')" class="open-maintenance" aria-haspopup="dialog" @click="openMaintenance">
           <v-icon size="20">{{ icons.wrench }}</v-icon><span>{{ shortNav('service',$u1t("Обслуживание U1")) }}</span>
         </button>
-        <button type="button" :aria-label="$u1t('Калибровки')" class="open-calibrations" aria-haspopup="dialog" @click="openCalibrations">
+        <button type="button" :aria-label="$u1t('Калибровки')" v-if="moduleOn('calibration') || moduleOn('models')" class="open-calibrations" aria-haspopup="dialog" @click="openCalibrations">
           <v-icon size="20">{{ icons.target }}</v-icon><span>{{ shortNav('cal',$u1t("Калибровки")) }}</span>
         </button>
       </nav>
@@ -71,25 +71,25 @@
                aria-haspopup="dialog" :aria-expanded="gptOpen" @click="openGpt">GPT</v-btn>
         <u1-printer-camera v-if="moduleOn('camera')" /></div><small class="b3-channel">{{ edition }}</small></div>
       </div>
-      <u1-calibration ref="calibrations" hide-launcher @saved="reloadUserData" /><u1-maintenance ref="maintenance" @runtime="runtimeSeconds = $event" @reset-calibrations="calibrationSection = null">
+      <u1-calibration ref="calibrations" hide-launcher @saved="reloadUserData" /><u1-maintenance v-if="moduleOn('maintenance') || moduleOn('calibration') || moduleOn('models')" :key="String(moduleOn('maintenance')) + String(moduleOn('calibration')) + String(moduleOn('models'))" ref="maintenance" @runtime="runtimeSeconds = $event" @reset-calibrations="calibrationSection = null">
         <template #calibrations>
           <v-expansion-panels v-model="calibrationSection" accordion flat class="machine-calibrations">
-          <v-expansion-panel class="bed-run"><v-expansion-panel-header>{{ $u1t("Калибровка стола") }}</v-expansion-panel-header><cal-help :index="0" :title="$u1t('Калибровка стола')" /><v-expansion-panel-content><u1-calibration-runner v-if="calibrationSection === 0" inline machine-kind="bed" @finished="reloadUserData" /><orca-guide :index="0"/></v-expansion-panel-content></v-expansion-panel>
-          <v-expansion-panel class="vibration-run"><v-expansion-panel-header>{{ $u1t("Компенсация вибраций X/Y") }}</v-expansion-panel-header><cal-help :index="1" :title="$u1t('Компенсация вибраций X/Y')" /><v-expansion-panel-content><u1-calibration-runner v-if="calibrationSection === 1" inline machine-kind="vibration" @finished="reloadUserData" /><orca-guide :index="1"/></v-expansion-panel-content></v-expansion-panel>
-          <v-expansion-panel><v-expansion-panel-header>{{ calLabels.k }}</v-expansion-panel-header><cal-help :index="2" :title="calLabels.k" /><v-expansion-panel-content><u1-calibration v-if="calibrationSection === 2" inline @saved="reloadUserData" /><orca-guide :index="2"/></v-expansion-panel-content></v-expansion-panel>
-          <v-expansion-panel class="lab-5"><v-expansion-panel-header>{{ $u1t("Максимальный объёмный расход") }}</v-expansion-panel-header><cal-help :index="3" :title="$u1t('Максимальный объёмный расход')" />
+          <v-expansion-panel v-show="moduleOn('calibration')" class="bed-run"><v-expansion-panel-header>{{ $u1t("Калибровка стола") }}</v-expansion-panel-header><cal-help :index="0" :title="$u1t('Калибровка стола')" /><v-expansion-panel-content><u1-calibration-runner v-if="calibrationSection === 0" inline machine-kind="bed" @finished="reloadUserData" /><orca-guide :index="0"/></v-expansion-panel-content></v-expansion-panel>
+          <v-expansion-panel v-show="moduleOn('calibration')" class="vibration-run"><v-expansion-panel-header>{{ $u1t("Компенсация вибраций X/Y") }}</v-expansion-panel-header><cal-help :index="1" :title="$u1t('Компенсация вибраций X/Y')" /><v-expansion-panel-content><u1-calibration-runner v-if="calibrationSection === 1" inline machine-kind="vibration" @finished="reloadUserData" /><orca-guide :index="1"/></v-expansion-panel-content></v-expansion-panel>
+          <v-expansion-panel v-show="moduleOn('calibration')"><v-expansion-panel-header>{{ calLabels.k }}</v-expansion-panel-header><cal-help :index="2" :title="calLabels.k" /><v-expansion-panel-content><u1-calibration v-if="calibrationSection === 2" inline @saved="reloadUserData" /><orca-guide :index="2"/></v-expansion-panel-content></v-expansion-panel>
+          <v-expansion-panel v-if="moduleOn('models')" class="lab-5"><v-expansion-panel-header>{{ $u1t("Максимальный объёмный расход") }}</v-expansion-panel-header><cal-help :index="3" :title="$u1t('Максимальный объёмный расход')" />
           <v-expansion-panel-content><calibration-heads v-if="calibrationSection === 3" :read-inventory="readCalibrationInventory" v-slot="live"><calibration-lab @review="reviewCalibration" :heads="live.heads" :assigned="live.assigned" :flow="true" /></calibration-heads><orca-guide :index="3"/></v-expansion-panel-content>
           </v-expansion-panel>
-          <v-expansion-panel class="lab-6"><v-expansion-panel-header>{{ $u1t("Температурные башни") }}</v-expansion-panel-header><cal-help :index="4" :title="$u1t('Температурные башни')" />
+          <v-expansion-panel v-if="moduleOn('models')" class="lab-6"><v-expansion-panel-header>{{ $u1t("Температурные башни") }}</v-expansion-panel-header><cal-help :index="4" :title="$u1t('Температурные башни')" />
           <v-expansion-panel-content><calibration-heads v-if="calibrationSection === 4" :read-inventory="readCalibrationInventory" v-slot="live"><calibration-lab @review="reviewCalibration" :heads="live.heads" :assigned="live.assigned" :flow="false" /></calibration-heads><orca-guide :index="4"/></v-expansion-panel-content>
           </v-expansion-panel>
-          <v-expansion-panel class="lab-7"><v-expansion-panel-header>{{ $u1t("Комплексный тест печати") }}</v-expansion-panel-header><cal-help :index="5" :title="$u1t('Комплексный тест печати')" />
+          <v-expansion-panel v-if="moduleOn('models')" class="lab-7"><v-expansion-panel-header>{{ $u1t("Комплексный тест печати") }}</v-expansion-panel-header><cal-help :index="5" :title="$u1t('Комплексный тест печати')" />
           <v-expansion-panel-content><calibration-heads v-if="calibrationSection === 5" :read-inventory="readCalibrationInventory" v-slot="live"><print-checks @review="reviewCalibration" :heads="live.heads" :inventory="live.inventory" :assigned="live.assigned" kind="quality" /></calibration-heads><orca-guide :index="5"/></v-expansion-panel-content>
           </v-expansion-panel>
-          <v-expansion-panel class="lab-8"><v-expansion-panel-header>{{ $u1t("Глажка верхней поверхности") }}</v-expansion-panel-header><cal-help :index="6" :title="$u1t('Глажка верхней поверхности')" />
+          <v-expansion-panel v-if="moduleOn('models')" class="lab-8"><v-expansion-panel-header>{{ $u1t("Глажка верхней поверхности") }}</v-expansion-panel-header><cal-help :index="6" :title="$u1t('Глажка верхней поверхности')" />
           <v-expansion-panel-content><calibration-heads v-if="calibrationSection === 6" :read-inventory="readCalibrationInventory" v-slot="live"><print-checks @review="reviewCalibration" :heads="live.heads" :inventory="live.inventory" :assigned="live.assigned" kind="ironing" /></calibration-heads><orca-guide :index="6"/></v-expansion-panel-content>
           </v-expansion-panel>
-          <v-expansion-panel class="lab-9"><v-expansion-panel-header>{{ $u1t("Калибровочный куб XYZ") }}</v-expansion-panel-header><cal-help :index="7" :title="$u1t('Калибровочный куб XYZ')" />
+          <v-expansion-panel v-if="moduleOn('models')" class="lab-9"><v-expansion-panel-header>{{ $u1t("Калибровочный куб XYZ") }}</v-expansion-panel-header><cal-help :index="7" :title="$u1t('Калибровочный куб XYZ')" />
           <v-expansion-panel-content><calibration-heads v-if="calibrationSection === 7" :read-inventory="readCalibrationInventory" v-slot="live"><print-checks @review="reviewCalibration" :heads="live.heads" :inventory="live.inventory" :assigned="live.assigned" kind="xyz" /></calibration-heads><orca-guide :index="7"/></v-expansion-panel-content>
           </v-expansion-panel>
           </v-expansion-panels>
@@ -99,7 +99,7 @@
     <v-dialog v-if="moduleOn('assistant')" v-model="gptOpen" max-width="880" scrollable content-class="u1-dialog u1-unified-dialog"><v-card><u1-dialog-close @close="gptOpen = false" /><v-card-title>GPT</v-card-title><v-card-text><b3-advisor v-if="gptOpen" /></v-card-text></v-card></v-dialog>
     <div v-show="showsUsage" class="overview-grid">
       <u1-print-player ref="printPlayer" :race-style="raceStyle" :accent-color="accentColor" @timer="openPauseTimer">
-        <div class="maintenance-tools"><u1-scheduler /><u1-timed-pause ref="pauseTimer" /><u1-recovery /></div>
+        <div class="maintenance-tools"><u1-scheduler v-if="moduleOn('schedule')" /><u1-timed-pause v-if="moduleOn('schedule')" ref="pauseTimer" /><u1-recovery v-if="moduleOn('recovery')" /></div>
       </u1-print-player>
       <v-card dark outlined class="runtime-card">
         <div class="section-title">
@@ -108,7 +108,7 @@
         </div>
         <div class="runtime-body">
           <div class="runtime-ring" :style="{ '--print-share': printShare + '%' }">
-            <div><strong>{{ runtimeSeconds === null ? '—' : hours(runtimeSeconds) }}</strong><small>{{ $u1t('Общая наработка') }}</small></div>
+            <div><strong>{{ runtimeSeconds === null || !moduleOn('maintenance') ? (historyTotals ? hours(historyTotals.total_time) : '—') : hours(runtimeSeconds) }}</strong><small>{{ $u1t('Общая наработка') }}</small></div>
           </div>
           <dl class="runtime-lines">
             <div><dt><i class="runtime-key printing" />{{ $t('app.general.label.total_print_time') }}</dt><dd>{{ historyTotals ? hours(historyTotals.total_print_time) : '—' }}</dd></div>
@@ -131,7 +131,7 @@
       <v-card v-show="showsUsage" dark outlined class="workspace-section">
         <h2><v-icon>{{ icons.chart }}</v-icon>{{ $u1t("Расход и печать") }}</h2>
         <div class="usage-actions-grid">
-          <u1-dryer />
+          <u1-dryer v-if="moduleOn('drying')" />
           <u1-favorite-models @choose="openFavoritePrint" />
           <u1-print-errors ref="errors" />
           <v-btn outlined color="primary" @click="openUsageStats">{{ $u1t("Статистика расхода") }}</v-btn>
@@ -578,7 +578,7 @@ export default class U1Filaments extends Vue {
       this.$router.replace({ query }).catch(() => {})
     }
   }
-  @Watch('$route.query.gpt', { immediate: true })
+  @Watch('$route.query.gpt')
   onGptQuery () { if (this.$route.query.gpt === '1') this.openGpt() }
   qrIcon = mdiQrcodeScan
   paletteIcon = mdiPaletteOutline
@@ -651,7 +651,7 @@ export default class U1Filaments extends Vue {
     await player.reviewCalibration(request)
   }
   openFavoritePrint (filename: string) { void (this.$refs.printPlayer as U1PrintPlayer).chooseFavorite(filename) }
-  openPauseTimer () { (this.$refs.pauseTimer as U1TimedPause).open() }
+  openPauseTimer () { (this.$refs.pauseTimer as U1TimedPause | undefined)?.open() }
   openUsageStats () { (this.$refs.usage as U1SpoolUsage).openStats() }
   openErrorHistory (kind: 'spool' | 'color', value: {id: string; name: string}) { (this.$refs.errors as U1PrintErrors).openFor(kind, value.id, value.name) }
   openCalibration (kind: 'spool' | 'color', id: string) { (this.$refs.calibrations as U1Calibration).openFor(kind, id) }
@@ -702,7 +702,7 @@ export default class U1Filaments extends Vue {
   get qrPayload () { const head = this.heads[this.qrSlot ?? 0]; return 'u1filament:' + JSON.stringify({ material: head.material, hex: head.hex, ...(head.manufacturer ? { manufacturer: head.manufacturer } : {}) }) }
   async openQr (slot: number) { this.qrSlot = slot; this.labelPng = ''; this.photoStatus = ''; await this.$nextTick(); await this.downloadQr() }
   async mounted () {
-    void modules.refresh()
+    void modules.refresh().then(() => { if (!this.unloadStopped) this.onGptQuery() })
     const setup = this.$route.query.pcSetup
     const sections: Record<string,number> = { connection:0, telegram:4, alexa:5, gpt:8, modules:10 }
     if (location.protocol === 'https:' && window.isSecureContext && typeof setup === 'string' &&

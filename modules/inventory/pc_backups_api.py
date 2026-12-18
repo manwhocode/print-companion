@@ -26,7 +26,7 @@ from u1_data_store import (
 
 def dispatch(self, ident, operation, payload):
     if operation == 'backups':
-        backups = sorted((path for path in self.folder.glob('*.json') if path.name not in ('current.json', 'transaction.json') and '-preview-' not in path.name), reverse=True)
+        backups = sorted((path for path in self.folder.glob('*.json') if path.name not in ('current.json', 'transaction.json', 'modules.json') and '-preview-' not in path.name), reverse=True)
         return {'backups': [path.name for path in backups[:100]], 'current': self.current.exists()}
     if operation == 'load_backup':
         name = payload.get('name')

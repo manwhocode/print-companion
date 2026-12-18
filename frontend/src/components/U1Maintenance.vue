@@ -1,14 +1,14 @@
 <template>
 <div class="u1-maintenance mb-3">
   <v-alert v-if="state?.serviceDue" dense type="warning" class="mt-2 mb-1">{{ state.value?.service ? $u1t("Пора выполнить обслуживание U1.") : $u1t("Дата обслуживания неизвестна. Подтвердите выполненные работы в разделе «Обслуживание U1».") }}</v-alert>
-  <v-alert v-if="state?.bedDue" dense type="info" class="maintenance-calibration-due mt-2 mb-1"><div class="maintenance-bed-notice"><span>{{ state.value?.bed ? $u1t("Пора выполнить штатную калибровку стола.") : $u1t("Последняя калибровка стола не отмечена. Подтвердите её после выполнения.") }}</span><v-btn small outlined :disabled="saving || state.calibrationActive" @click="bedConfirmOpen = true">{{ $u1t("Выполнить калибровку") }}</v-btn></div></v-alert>
+  <v-alert v-if="state?.bedDue" dense type="info" class="maintenance-calibration-due mt-2 mb-1"><div class="maintenance-bed-notice"><span>{{ state.value?.bed ? $u1t("Пора выполнить штатную калибровку стола.") : $u1t("Последняя калибровка стола не отмечена. Подтвердите её после выполнения.") }}</span><v-btn v-if="moduleOn('calibration')" small outlined :disabled="saving || state.calibrationActive" @click="bedConfirmOpen = true">{{ $u1t("Выполнить калибровку") }}</v-btn></div></v-alert>
   <v-alert v-if="state?.bedCalibration?.message && (state.calibrationActive || ['failed', 'interrupted'].includes(state.bedCalibration.state))" dense :type="state.bedCalibration.state === 'failed' || state.bedCalibration.state === 'interrupted' ? 'warning' : 'info'" class="mt-2 mb-1">{{ state.bedCalibration.message }}</v-alert>
   <v-alert v-if="error || state?.message" dense type="warning" class="mt-2">{{ error || state?.message }}</v-alert>
   <v-dialog v-model="opened" content-class="u1-maintenance-dialog u1-maintenance-hub u1-unified-dialog" max-width="760" scrollable>
     <v-card>
       <u1-dialog-close @close="opened = false" />
-      <v-card-title>{{ $u1t("Обслуживание U1") }}<v-spacer /></v-card-title>
-      <div class="maintenance-switch">
+      <v-card-title>{{ showCalibrations ? $u1t('Калибровки') : $u1t('Обслуживание U1') }}<v-spacer /></v-card-title>
+      <div v-if="moduleOn('maintenance') && (moduleOn('calibration') || moduleOn('models'))" class="maintenance-switch">
         <button type="button" :aria-pressed="!showCalibrations" @click="showSection('service')">
           <v-icon small>{{ wrenchIcon }}</v-icon>{{ $u1t("Обслуживание") }}
         </button>
@@ -33,7 +33,7 @@
           <h3>{{ $u1t("Калибровка стола") }}</h3>
           <v-switch :input-value="state.value.bedEnabled" :disabled="saving" :label="$u1t('Напоминать о калибровке стола')" @change="toggleBed" />
           <p>{{ $u1t("Последнее подтверждение:") }} {{ date(state.value.bed?.time) }}<br>{{ $u1t("После калибровки:") }} {{ state.bedSeconds === null ? $u1t("неизвестно") : hours(state.bedSeconds) + $u1t(" ч") }} · {{ state.bedPrints === null ? $u1t("неизвестно") : state.bedPrints }} {{ $u1t("завершённых печатей.") }}<br>{{ intervalSummary('bed') }}</p>
-          <div class="bed-calibration-actions"><v-btn color="primary" :disabled="saving || state.calibrationActive" @click="bedConfirmOpen = true">{{ $u1t("Выполнить калибровку") }}</v-btn>
+          <div class="bed-calibration-actions"><v-btn v-if="moduleOn('calibration')" color="primary" :disabled="saving || state.calibrationActive" @click="bedConfirmOpen = true">{{ $u1t("Выполнить калибровку") }}</v-btn>
           <v-btn color="primary" outlined :disabled="saving" @click="ask('bed')">{{ $u1t("Калибровка стола выполнена") }}</v-btn></div>
           <p class="mt-2">{{ $u1t("Кнопка только фиксирует уже выполненную штатную калибровку. Отмена или ошибка печати не увеличивает число завершённых печатей, но потраченное активное время учитывается.") }}</p>
         </v-card>
@@ -97,6 +97,7 @@
 import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 import Vue from 'vue'
+import { modules } from '@/utils/u1Modules'
 import { mdiDeleteOutline, mdiTarget, mdiWrenchOutline } from '@mdi/js'
 import { Component, Watch } from 'vue-property-decorator'
 import { u1DataRequest } from '@/utils/u1PrinterApi'
@@ -111,6 +112,7 @@ interface State {
 }
 @Component
 export default class U1Maintenance extends Vue {
+  moduleOn = modules.on
   periodsOpen = false
   get periodKinds (): {key: 'service' | 'bed'; label:string}[] { return [{key: 'service', label: u1t("Обслуживание")}, {key: 'bed', label: u1t("Калибровка стола")}] }
   get periodFields (): {key: 'hours' | 'days' | 'months' | 'prints'; label:string; max:number}[] { return [{key: 'hours', label: u1t("Активная печать, ч"), max: 100000}, {key: 'days', label: u1t("Календарных дней"), max: 36500}, {key: 'months', label: u1t("Календарных месяцев"), max: 120}, {key: 'prints', label: u1t("Завершённых печатей"), max: 100000}] }
@@ -169,6 +171,7 @@ export default class U1Maintenance extends Vue {
     if (this.state.serviceDue || this.state.bedDue) this.$store.dispatch('notifications/pushNotification', { type: 'warning', title: u1t("U1: проверьте обслуживание перед печатью"), description: [this.state.serviceDue ? u1t("Нужно обслуживание или его первое подтверждение.") : '', this.state.bedDue ? u1t("Нужна калибровка стола или её первое подтверждение.") : ''].filter(Boolean).join(' '), snackbar: true, merge: true })
   }
   async load () {
+    if (!modules.on('maintenance')) return
     if (this.loading || this.saving) return
     this.loading = true
     try { this.state = await u1DataRequest<State>('maintenance_state'); this.error = '' } catch (error) { this.error = (error as Error).message } finally { this.loading = false }
@@ -190,7 +193,7 @@ export default class U1Maintenance extends Vue {
   }
   async confirm () { if (this.confirmed && await this.change({ action: this.action, confirmed: true, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })) this.confirmOpen = false }
   toggleBed (enabled: boolean) { this.change({ action: 'bed_enabled', enabled }) }
-  mounted () { this.stopPolling = pollWhileVisible(() => this.load(), 15000); window.addEventListener('u1-before-print', this.notify) }
+  mounted () { if (!modules.on('maintenance')) return; this.stopPolling = pollWhileVisible(() => this.load(), 15000); window.addEventListener('u1-before-print', this.notify) }
   beforeDestroy () { this.stopPolling?.(); window.removeEventListener('u1-before-print', this.notify) }
 }
 </script>

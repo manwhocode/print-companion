@@ -1,0 +1,119 @@
+"""Bind optional printer services without importing their implementations at module load."""
+from importlib import import_module
+from importlib.util import find_spec
+import json
+import logging
+
+
+# Only these shipped Python modules can be selected. Routes and UI use the same keys.
+SERVICES = {
+    'schedule': 'u1_scheduler', 'calibration': 'u1_calibration_jobs',
+    'maintenance': 'u1_maintenance', 'drying': 'u1_dryer_service',
+    'recovery': 'u1_recovery', 'night': 'u1_night_mode', 'magnets': 'u1_magnet_service',
+    'feeders': 'pc_feeders_api', 'models': 'pc_models_api', 'speedtest': 'pc_speedtest_api',
+}
+ROUTE_OWNER = {'pc_' + key + '_api': key for key in SERVICES}
+DRYING = {'heating', 'running', 'paused', 'starting', 'cooling', 'interrupted'}
+
+
+def saved(folder):
+    file = folder / 'state.json'
+    if not file.exists():
+        return {}
+    data = json.loads(file.read_text('utf8'))
+    if not isinstance(data, dict):
+        raise ValueError('Invalid printer service state')
+    return data
+
+
+def cooling_or_drying(store):
+    if store.dryer is not None:
+        return store.dryer.state().get('state') in DRYING
+    return any(saved(store.folder / key).get('state') in DRYING for key in ('drying', 'dryer'))
+
+
+def night_active(store):
+    data = store.night.data if store.night is not None else saved(store.folder / 'night-mode')
+    return data.get('mode', 'off') != 'off' or bool(data.get('saved'))
+
+
+def calibrating(store):
+    if store.calibration_jobs is not None:
+        return store.calibration_jobs.active
+    if 'calibration' in getattr(store, 'failed_services', ()):
+        raise ValueError('Check calibration state before continuing')
+    return False
+
+
+def bind(store, execute, start):
+    from pc_print_start import PrintStart
+    from pc_print_control import PrintControl
+    from u1_filament_unload import FilamentUnload
+    api, folder = store.api, store.folder
+    store.filament_unload = FilamentUnload(api, execute)
+    store.installed_services = set()
+    store.failed_services = set()
+    # Instant print and manual pause always have the same safety checks and ledgers.
+    schedule = None
+    if find_spec('u1_scheduler'):
+        try:
+            schedule = import_module('u1_scheduler')
+        except Exception:
+            store.failed_services.add('schedule')
+            logging.warning('Cannot load scheduler. Automatic starts disabled.')
+    if schedule:
+        store.installed_services.add('schedule')
+    store.scheduler = (schedule.Scheduler if schedule else PrintStart)(api, folder / 'schedule', start=start)
+    store.timed_pause = (schedule.TimedPause if schedule else PrintControl)(api, folder / 'timed-pause')
+    factories = {
+        'calibration': ('calibration_jobs', lambda m: m.CalibrationJobs(api, folder/'calibration-jobs', execute)),
+        'maintenance': ('maintenance', lambda m: m.Maintenance(api)),
+        'drying': ('dryer', lambda m: m.Dryer(api, folder/'drying', execute)),
+        'recovery': ('recovery', lambda m: m.Recovery(api, folder/'recovery')),
+        'magnets': ('magnets', lambda m: m.MagnetService(api, folder/'magnet-pauses')),
+        'night': ('night', lambda m: m.NightMode(api, folder/'night-mode', execute)),
+    }
+    for key, name in SERVICES.items():
+        if key == 'schedule':
+            continue
+        if key in factories:
+            setattr(store, factories[key][0], None)
+        if not find_spec(name):
+            continue
+        try:
+            module = import_module(name)
+            if key in factories:
+                attr, create = factories[key]
+                setattr(store, attr, create(module))
+            store.installed_services.add(key)
+        except Exception:
+            store.failed_services.add(key)
+            logging.warning('Cannot initialize %s. Saved state left in place.', key)
+
+
+class ModuleBusy(ValueError):
+    """The selected operation is still in progress."""
+
+
+def require_stoppable(store, changes):
+    """Called between commands on the accounting worker. Never cancel a job by toggling UI."""
+    removing = {name for name, enabled in changes.items() if not enabled}
+    if not removing.intersection(SERVICES):
+        return
+    if 'schedule' in removing and (store.scheduler.active or store.timed_pause.active):
+        raise ModuleBusy('Finish or cancel the schedule and pause timer first')
+    if removing & {'maintenance', 'calibration'} and calibrating(store):
+        raise ModuleBusy('Wait for calibration to finish')
+    if 'night' in removing and night_active(store):
+        raise ModuleBusy('Turn off night mode and wait for fan restoration')
+    if 'drying' in removing and cooling_or_drying(store):
+        raise ModuleBusy('Finish drying first')
+    if 'magnets' in removing:
+        state = store.magnets.state()
+        if state.get('state') in ('armed','active','pausing','waiting_insertion') or state.get('requiresManualResume'):
+            raise ModuleBusy('Finish the magnet pause first')
+    if 'speedtest' in removing:
+        from internet_speed import meter
+        with meter.lock:
+            if meter.data['running']:
+                raise ModuleBusy('Finish or stop the speed test first')

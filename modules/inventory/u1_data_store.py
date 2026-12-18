@@ -22,7 +22,7 @@ SPOOL_TEMPERATURE_OVERRIDES = True
 PRINT_ERROR_LOG = True
 CUMULATIVE_FILAMENT_STATS = True
 MAINTENANCE_COUNTERS = True
-from u1_maintenance import KEY as MAINTENANCE, Maintenance, validate as validate_maintenance, merge as merge_maintenance, totals as maintenance_totals
+from pc_maintenance_data import KEY as MAINTENANCE, validate as validate_maintenance, merge as merge_maintenance, totals as maintenance_totals
 LIMIT = 8 * 1024 * 1024
 CONTROL = 'u1_data_storage_v1'
 REQUESTS = 'b3_pc_requests'
@@ -434,25 +434,12 @@ class DataStore:
         self.last_digest = None
         self.last_cleanup = 0
         self.feeder_settings = None
-        self.maintenance = Maintenance(api)
-        from u1_scheduler import Scheduler, TimedPause
-        self.scheduler = Scheduler(api, self.folder / 'schedule', start=print_start)
-        self.timed_pause = TimedPause(api, self.folder / 'timed-pause')
-        from u1_recovery import Recovery
-        self.recovery = Recovery(api, self.folder / 'recovery')
-        from u1_magnet_service import MagnetService
-        self.magnets = MagnetService(api, self.folder / 'magnet-pauses')
-        from u1_night_mode import NightMode
-        self.night = NightMode(api, self.folder / 'night-mode', calibration_execute)
-        from u1_dryer_service import Dryer
-        self.dryer = Dryer(api, self.folder / 'drying', calibration_execute)
-        from u1_calibration_jobs import CalibrationJobs
-        self.calibration_jobs = CalibrationJobs(api, self.folder / 'calibration-jobs', calibration_execute)
-        from u1_filament_unload import FilamentUnload
-        self.filament_unload = FilamentUnload(api, calibration_execute)
+        from pc_services import bind
+        bind(self, calibration_execute, print_start)
 
     def process_calibration_events(self):
-        self.calibration_jobs.drain(self)
+        if self.calibration_jobs is not None:
+            self.calibration_jobs.drain(self)
 
     def get(self, namespace, key=None, default=None):
         query = {'namespace': namespace}

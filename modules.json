@@ -13,7 +13,7 @@
   ],
   "calibration": [
     "Calibration",
-    "Manage native calibration jobs and controlled filament unloading."
+    "Manage native calibration jobs and their results."
   ],
   "models": [
     "Calibration models",
@@ -29,7 +29,7 @@
   ],
   "schedule": [
     "Scheduling",
-    "Check print files, start jobs and manage timed pauses."
+    "Schedule delayed prints and timed pauses."
   ],
   "recovery": [
     "Recovery",
@@ -54,6 +54,10 @@
   "speedtest": [
     "Speed test",
     "Measure U1 connectivity with synthetic traffic to Cloudflare."
+  ],
+  "runtime": [
+    "Node.js runtime",
+    "Shared JavaScript executable for Alexa announcements and Telegram live video."
   ],
   "camera": [
     "Camera",

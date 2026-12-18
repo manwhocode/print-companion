@@ -1,7 +1,7 @@
 """Personal Alexa skill relay. HMAC, pairing, expiring confirmation, no raw G-code."""
 import datetime,hashlib,hmac,json,os,re,secrets,time,uuid,unicodedata
 from pathlib import Path
-from u1_recovery import atomic
+from pc_json import atomic
 
 ROOT=Path('/userdata/bespok3d/var/lib/print-companion-accounting/filament-ui-data/alexa-voice')
 

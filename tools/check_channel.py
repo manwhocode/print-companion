@@ -19,6 +19,7 @@ print(edition,version)
 if len(sys.argv)>1:
     out=Path(sys.argv[1])
     paths=[out/('Print-Companion-CLI-'+version+'.zip'),out/'bespok3d/print-companion-suite/manifest.json']
+    paths.append(out/('Print-Companion-CLI-Core-'+version+'.zip'))
     paths+=[out/'packages'/(name+'-'+version+'.b3') for name in names]
     with (out/'SHA256SUMS').open('w',encoding='utf8',newline='\n') as dst:
         for path in sorted(paths):

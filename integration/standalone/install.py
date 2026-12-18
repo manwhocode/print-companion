@@ -166,10 +166,12 @@ def install(plan):
         reload_services()
         for i in range(60):
             try:
-                status=query('webhooks&u1_filament_profiles&u1_dryer&u1_magnet_pause&u1_camera_hook')
+                status=query('webhooks&'+'&'.join(NAMES))
                 if (status['webhooks']['state']=='ready' and status['u1_filament_profiles']['version']==1 and
                     isinstance(status['u1_filament_profiles'].get('split_speed'),dict) and
-                    status['u1_dryer']['version']==1 and status['u1_magnet_pause']['available'] and status['u1_camera_hook']['installed']):
+                    ('u1_dryer' not in NAMES or status['u1_dryer']['version']==1) and
+                    ('u1_magnet_pause' not in NAMES or status['u1_magnet_pause']['available']) and
+                    ('u1_camera_hook' not in NAMES or status['u1_camera_hook']['installed'])):
                     break
             except (OSError,ValueError,KeyError):pass
             time.sleep(1)

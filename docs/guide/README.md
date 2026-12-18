@@ -8,6 +8,12 @@
 
 Open `/print-companion/#/u1-filaments` on your printer. Check the spool, material and remaining weight on each of the four heads before using the print controls. This build includes inventory, print status, maintenance, profiles, dryer, pauses, a camera gallery, Telegram and the public Alexa skill client. Use a trusted LAN with restricted Moonraker access. All clients trusted by Moonraker can request a session.
 
+## Printer modules
+
+Open **Settings → Modules** over trusted HTTPS. The presets change only integrations. Select scheduling, recovery, printer calibrations, calibration models, maintenance, drying, night mode, magnet pauses, feeder settings and the speed test individually. Save the changes. If a module is busy, complete its task and save again. The entire selection stays unchanged until it can be applied. Disabling a module keeps its data and installed files.
+
+Immediate printing and manual pause remain available without scheduling. Maintenance reminders and calibration tests can be enabled separately. The camera, GPT, Telegram and Alexa can each run independently of the other three. A switch cannot install a missing package or provide a feature that the printer firmware does not yet support.
+
 ## U1 internet speed test
 
 

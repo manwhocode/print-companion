@@ -1,4 +1,5 @@
 """Night policy for U1 cover only. Native dynamic temperature control stays enabled."""
+from pc_services import calibrating
 import copy,datetime,json,math,re,time,uuid,urllib.parse
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -56,7 +57,7 @@ class NightMode:
             now=datetime.datetime.now(zone(self.data['zone']));wanted=self.data['mode']=='on' or self.data['mode']=='schedule' and in_window(self.data['start'],self.data['end'],now.hour*60+now.minute)
             if not wanted:
                 self.restore(p);message='Выключен; управление штатное.'
-            elif not p.get('power_detected') or s.get('exception_manager',{}).get('exceptions',[True]) or store.calibration_jobs.active:
+            elif not p.get('power_detected') or s.get('exception_manager',{}).get('exceptions',[True]) or calibrating(store):
                 self.restore(p);message='Ограничен: ошибка, калибровка или крышка не подключена.'
             elif p.get('mode')!=1:
                 self.restore(p);message='Ожидание: в режиме прогрева/горячей камеры и простоя управление полностью штатное.'

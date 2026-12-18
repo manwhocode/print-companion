@@ -26,8 +26,8 @@ GROUPS = {
     'pc_drying_api': (
         'dryer_notifications dryer_state dryer_profiles dryer_profile_save dryer_action '
     ).split(),
+    'pc_unload_api': ('filament_unload_state filament_unload_prepare filament_unload_start').split(),
     'pc_calibration_api': (
-        'filament_unload_state filament_unload_prepare filament_unload_start '
         'bed_calibration_prepare bed_calibration_start vibration_calibration_prepare '
         'vibration_calibration_start calibration_run_state calibration_run_prepare '
         'calibration_run_start calibration_run_stop '
@@ -39,8 +39,8 @@ GROUPS = {
     'pc_night_api': (
         'night_state night_configure '
     ).split(),
+    'pc_player_api': ('print_player_state print_player_action print_player_prepare print_player_start').split(),
     'pc_schedule_api': (
-        'print_player_state print_player_action print_player_prepare print_player_start '
         'timed_pause_state timed_pause_prepare timed_pause_arm timed_pause_cancel schedule_state '
         'schedule_prepare schedule_arm schedule_cancel '
     ).split(),
@@ -70,6 +70,11 @@ WEB = frozenset(ROUTES) - INTERNAL
 def dispatch(store, ident, operation, payload):
     if not isinstance(operation, str) or operation not in ROUTES:
         raise ValueError('Неизвестная операция с данными.')
+    from pc_services import ROUTE_OWNER
+    owner = ROUTE_OWNER.get(ROUTES[operation])
+    if owner and ((hasattr(store, 'features') and not store.features.enabled(owner)) or
+                  (hasattr(store, 'installed_services') and owner not in store.installed_services)):
+        raise ValueError('Module unavailable: '+owner)
     from pc_interlocks import require_allowed
     require_allowed(store, operation, payload)
     name = ROUTES[operation]

@@ -6,12 +6,12 @@
 
 **Print Companion runs directly on the Snapmaker U1.** Check your spools, manage a print and track maintenance from a phone or computer. This unofficial interface builds on Snapmaker Fluidd and local Python services. Core functions work without an extra server or always-on PC. Alexa, Telegram and GPT use their own accounts and services.
 
-Two editions share one codebase. This is a local development build, 0.2.0-pre.4. The installer and the modular suite still need physical U1 qualification.
+Two editions share one codebase. This is a local development build, 0.2.0-pre.5. The installer and the modular suite still need physical U1 qualification.
 
 | Branch | Distribution | Purpose |
 | --- | --- | --- |
 | main | Standalone CLI | Personal and competition builds. Includes the original selective Max Boost adapter. |
-| bespok3d | Print Companion Suite | 18 modules for Bespok3d. Home is optional. Only stock speed and flow are available until u1-base supports selective motion control. |
+| bespok3d | Print Companion Suite | 19 modules for Bespok3d. Home is optional. Only stock speed and flow are available until u1-base supports selective motion control. |
 
 In Bespok3d, automatic print profiles, layer pauses and dryer heating also depend on new base services. Feeder and quiet motion settings are read-only. The [integration proposal](docs/u1-base-proposal.md) describes the missing hooks.
 
@@ -33,7 +33,9 @@ In Bespok3d, automatic print profiles, layer pauses and dryer heating also depen
 
 ## Modules
 
-Open **Settings → Modules** over trusted HTTPS. Select a preset or change individual switches, then save. **Lite** keeps local printer controls, spools and maintenance. **Standard** adds the camera, Telegram and automatic notifications. **Pro** also enables Alexa. **Full** adds GPT. Only installed services can be enabled. Existing account links and spool records stay on the printer.
+Open **Settings → Modules** over trusted HTTPS. Select a preset or change individual switches, then save. **Lite** turns off all five integrations. **Standard** adds the camera, Telegram and automatic notifications. **Pro** also enables Alexa. **Full** adds GPT. Only installed services can be enabled. Existing account links and spool records stay on the printer.
+
+Open **Settings → Modules** over trusted HTTPS. The presets change only integrations. Select scheduling, recovery, printer calibrations, calibration models, maintenance, drying, night mode, magnet pauses, feeder settings and the speed test individually. Save the changes. If a module is busy, complete its task and save again. The entire selection stays unchanged until it can be applied. Disabling a module keeps its data and installed files.
 
 Without a camera, Telegram still supports printer controls and sends text alerts. Turning off Telegram leaves the local gallery and Alexa available. The notifications switch pauses automatic Telegram delivery and Alexa announcements while commands remain available. Print completion never waits for a photo.
 

@@ -1,3 +1,4 @@
+from pc_services import calibrating
 import copy
 import uuid
 from u1_data_store import (
@@ -14,7 +15,7 @@ def dispatch(self, ident, operation, payload):
     current = state_from_raw(current_raw)
     if operation == 'calibration_mode':
         self.require_idle(calibration=True)
-        if self.calibration_jobs.active:
+        if calibrating(self):
             raise ValueError('Выполняется калибровка.')
         if type(payload.get('individual')) is not bool:
             raise ValueError('Неверный режим калибровки.')

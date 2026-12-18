@@ -43,12 +43,14 @@ class StockCamera:
         self.lock = threading.Lock()
         self.last_wake = -float('inf')
 
-    def read(self):
+    def read(self, after=0, before=0):
         try:
             fd = os.open(self.path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
             with os.fdopen(fd, 'rb') as image:
                 info = os.fstat(image.fileno())
                 if not stat.S_ISREG(info.st_mode) or not 4 <= info.st_size <= 4 * 1024 * 1024:
+                    return None
+                if (after and info.st_mtime <= after) or (before and info.st_mtime >= before):
                     return None
                 if not 0 <= time.time() - info.st_mtime <= 5:
                     return None
@@ -110,6 +112,7 @@ def atomic(path, value):
 class CameraGallery:
     def __init__(self, camera, folder='/userdata/bespok3d/var/lib/print-companion-accounting/filament-ui-data/camera', notifications=None):
         self.camera = camera
+        self.candidate = (None, None)
         self.folder = Path(folder)
         self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.photos = self.folder / 'photos'
@@ -143,13 +146,18 @@ class CameraGallery:
         light = moon('/printer/objects/query?led%20cavity_led')['status']['led cavity_led']['color_data'][0][3]
         return {'token': self.token, 'light': light > 0, 'photos': self.entries(), **self.settings()}
 
-    def capture(self, source='manual', filename='', after=0, before=0):
+    def capture(self, source='manual', filename='', after=0, before=0, staged=None):
         with self.lock:
             if source == 'finish' and not self.settings().get('finishPhoto'): return {'skipped': True}
             if len(self.entries()) >= 1000 or shutil.disk_usage(self.folder).free < 64 * 1024 * 1024:
                 raise ValueError('Gallery full')
             deadline = time.monotonic() + 5
-            while True:
+            if source == 'finish' and not staged:
+                raise ValueError('Missing pre-descent frame')
+            if before and time.time() >= before:
+                raise ValueError('Photo deadline missed')
+            frame = staged
+            while staged is None:
                 frame = self.camera.snapshot()
                 if before and time.time() >= before: raise ValueError('Photo deadline missed')
                 if frame is not None and (not after or self.camera.path.stat().st_mtime > after): break
@@ -172,26 +180,63 @@ class CameraGallery:
                     self.notifications.publish('photo.ready', row)
             return row
 
-    def capture_lit(self, source='manual', expected='', before=0):
+    def capture_lit(self):
         with self.light_lock:
-            if source == 'finish':
-                if not self.settings().get('finishPhoto') or time.time() >= before:
-                    return {'skipped': True}
-                stats = moon('/printer/objects/query?print_stats')['status']['print_stats']
-                if not expected or stats.get('state') != 'complete' or stats.get('filename') != expected:
-                    return {'skipped': True}
             previous = moon('/printer/objects/query?led%20cavity_led')['status']['led cavity_led']['color_data'][0][3]
             try:
                 if previous < 1:
                     moon('/printer/gcode/script', {'script': 'SET_LED LED=cavity_led WHITE=1'})
                 after = time.time() + (1.2 if previous < 1 else 0)
                 filename = moon('/printer/objects/query?print_stats')['status']['print_stats'].get('filename', '')
-                if source == 'finish':
-                    return self.capture('finish', expected, after, before)
                 return self.capture(filename=filename, after=after)
             finally:
                 if previous < 1:
                     moon('/printer/gcode/script', {'script': 'SET_LED LED=cavity_led WHITE=%.6f' % previous})
+
+    def finish_event(self, action, payload):
+        """Keep one private candidate in RAM. Only completion can publish it."""
+        job, name = payload.get('job'), payload.get('filename')
+        if not job or not name or not self.settings().get('finishPhoto'):
+            return {'skipped': True}
+        key = (job, name)
+        if action == 'prime':
+            stats = moon('/printer/objects/query?print_stats')['status']['print_stats']
+            if stats.get('state') != 'printing' or stats.get('filename') != name:
+                return {'ready': False}
+            with self.lock:
+                self.candidate = (key, None)
+            return {'ready': self.camera.snapshot() is not None}
+        before = float(payload['before'])
+        if action == 'stage':
+            after = float(payload['after'])
+            if not time.time()-3 <= after < before <= time.time()+16:
+                return {'skipped': True}
+            time.sleep(max(0, after-time.time()))
+            while True:
+                frame = self.camera.read(after, before)
+                if frame:
+                    with self.lock:
+                        if self.candidate[0] == key and self.settings().get('finishPhoto'):
+                            self.candidate = (key, frame)
+                            return {'staged': True}
+                    break
+                if time.time() >= before:
+                    break
+                time.sleep(.075)
+            return {'skipped': True}
+        if action != 'finish' or time.time() >= before:
+            return {'skipped': True}
+        with self.lock:
+            if self.candidate[0] != key:
+                return {'skipped': True}
+            frame = self.candidate[1]
+            self.candidate = (None, None)
+            if frame is None:
+                raise ValueError('No fresh frame before bed descent')
+            stats = moon('/printer/objects/query?print_stats')['status']['print_stats']
+            if stats.get('state') != 'complete' or stats.get('filename') != name:
+                return {'skipped': True}
+            return self.capture('finish', name, before=before, staged=frame)
 
     def change(self, action, payload):
         if action == 'capture':
@@ -312,13 +357,14 @@ def serve(gallery, port=18786, services=None):
                 self.json(400, {'error':'invalid_request'}); return
             params = parse_qs(urlsplit(self.path).query)
             action = params.get('action', [''])[0]
-            hook = action == 'finish' and secrets.compare_digest(self.headers.get('X-U1-Camera-Hook', ''), gallery.hook_key)
+            privileged = action in ('prime','stage','finish')
+            hook = privileged and secrets.compare_digest(self.headers.get('X-U1-Camera-Hook', ''), gallery.hook_key)
             if not hook:
                 allowed = media.admit(self, action)
                 if allowed is None: return
                 if not allowed:
                     self.json(403, {'error': 'camera_access_required'}); return
-            if not hook and (action == 'finish' or not secrets.compare_digest(self.headers.get('X-U1-Camera-Token', ''), gallery.token)):
+            if not hook and (privileged or not secrets.compare_digest(self.headers.get('X-U1-Camera-Token', ''), gallery.token)):
                 self.json(403, {'error': 'camera_session_expired'}); return
             streaming = False
             try:
@@ -326,8 +372,8 @@ def serve(gallery, port=18786, services=None):
                 if not 0 < size <= 128 * 1024: raise ValueError('Invalid request size')
                 payload = json.loads(body)
                 if not isinstance(payload, dict): raise ValueError('Invalid request')
-                if action == 'finish':
-                    result = gallery.capture_lit('finish', payload.get('filename', ''), float(payload.get('before', 0)))
+                if hook:
+                    result = gallery.finish_event(action, payload)
                 elif action == 'download':
                     if not exports.acquire(blocking=False):
                         self.json(503, {'error': 'camera_busy'}); return

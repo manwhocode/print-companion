@@ -212,6 +212,7 @@ class Packaging(unittest.TestCase):
         stats = config.get_printer().lookup_object().get_status
         stats.return_value = dict(filename='cube.gcode', state='printing')
         hook.events.start()
+        hook.begin()
         stats.return_value['state'] = 'complete'
         started,release,done=threading.Event(),threading.Event(),threading.Event()
         def slow(*args):
@@ -239,6 +240,89 @@ class Packaging(unittest.TestCase):
         with patch.object(camera,'moon',moon):
             with self.assertRaises(OSError):gallery.capture_lit()
         self.assertEqual(calls,['SET_LED LED=cavity_led WHITE=1','SET_LED LED=cavity_led WHITE=0.300000'])
+
+class FinishFrame(unittest.TestCase):
+    def exercise(self, z=2.4, managed=False, sequence='layer', ready=True, homed='xyz', current=12):
+        events, calls = {}, []
+        stats = dict(filename='job.gcode',state='printing',info=dict(current_layer=current,total_layer=12))
+        card = Obj(print_hooks=Obj(api_version=1,register_line_filter=lambda owner,cb:events.update(line=cb)),
+                   is_cmd_from_sd=lambda:True, must_pause_work=False)
+        tool = Mock()
+        tool.get_status.return_value=dict(homed_axes=homed,axis_minimum=[0,0,-6],axis_maximum=[271,335,275],
+                                          estimated_print_time=101)
+        tool.get_position.return_value=[110,135,z,0]
+        tool.get_last_move_time.return_value=102
+        tool.manual_move.side_effect=lambda pos,v:calls.append(('move',pos,v))
+        tool.dwell.side_effect=lambda t:calls.append(('dwell',t))
+        gcode = Mock()
+        from contextlib import nullcontext
+        mutex=nullcontext()
+        mutex.test=lambda:False
+        gcode.get_mutex.return_value=mutex
+        gcode.run_script_from_command.side_effect=lambda script:calls.append(('led',script))
+        parts={'toolhead':tool,'virtual_sdcard':card,'gcode':gcode,
+               'print_stats':Obj(get_status=lambda now:stats),
+               'led cavity_led':Obj(get_status=lambda now:dict(color_data=[[0,0,0,.2]])),
+               'gcode_move':Obj(get_status=lambda now:dict(gcode_position=[110,135,z]))}
+        printer=Obj(get_reactor=lambda:Obj(monotonic=lambda:50), is_shutdown=lambda:False,
+                    lookup_object=parts.get, register_event_handler=lambda name,fn:events.setdefault(name,[]).append(fn))
+        adapter=photos if managed else load('cli_photo',CLI/'files/backend/u1_camera_hook.py')
+        hook=adapter.CameraFinishHook(Obj(get_printer=lambda:printer))
+        hook.connect()
+        def queue(action,job,name,**kw):
+            calls.append((action,kw))
+            if action=='prime':job['ready']=ready
+        hook.queue=queue
+        for start in events['print_stats:new_task_start']:start()
+        lines=['SET_PRINT_STATS_INFO TOTAL_LAYER=12 CURRENT_LAYER=12','; max_layer_z '+str(z),
+               '; print_sequence by '+sequence,'PRINT_END','PRINT_END']
+        for line in lines:self.assertIs(events['line'](line),line)
+        stats['state']='complete'
+        for stop in events['print_stats:stop']:stop()
+        return calls
+
+    def test_managed_camera_only_observes(self):
+        calls=self.exercise(managed=True)
+        self.assertEqual([x[0] for x in calls],['prime','stage','finish'])
+        self.assertLessEqual(calls[1][1]['before'],photos.time.time())
+
+    def test_move_then_stage_then_publish(self):
+        calls=self.exercise()
+        self.assertEqual([x[0] for x in calls],['prime','led','move','move','dwell','stage','led','finish'])
+        self.assertEqual(calls[2][1], [None,None,20.4])
+        self.assertEqual(calls[3][1], [20.,235.,None])
+        self.assertIn('WHITE=0.200000',calls[6][1])
+        self.assertGreater(calls[5][1]['before'],calls[5][1]['after'])
+
+    def test_skip_motion_if_unavailable_or_unsafe(self):
+        for opts in [dict(homed='xy'),dict(z=267),dict(sequence='object'),dict(current=10),dict(ready=False)]:
+            self.assertEqual([x[0] for x in self.exercise(**opts)],['prime','finish'])
+
+    def test_only_the_parked_frame_can_be_published(self):
+        import time
+        with tempfile.TemporaryDirectory() as folder, patch.object(camera,'moon') as moon:
+            notify=Mock()
+            path=Path(folder)/'preview.jpg'
+            gallery=camera.CameraGallery(camera.StockCamera(path),folder,notify)
+            gallery.change('settings',{'finishPhoto':True})
+            stats=dict(filename='job.gcode',state='printing')
+            moon.return_value={'status':{'print_stats':stats}}
+            payload=dict(job='session1',filename='job.gcode',before=time.time()+6)
+            path.write_bytes(b'\xff\xd8moving\xff\xd9')
+            self.assertTrue(gallery.finish_event('prime',payload)['ready'])
+            self.assertIsNone(gallery.camera.read(time.time()+.01))
+            path.write_bytes(b'\xff\xd8parked\xff\xd9')
+            self.assertTrue(gallery.finish_event('stage',dict(payload,after=time.time()-.1))['staged'])
+            path.write_bytes(b'\xff\xd8bed-down\xff\xd9')
+            self.assertEqual(gallery.entries(),[])
+            notify.publish.assert_not_called()
+            stats['state']='complete'
+            self.assertIn('skipped',gallery.finish_event('finish',dict(payload,job='another')))
+            result=gallery.finish_event('finish',payload)
+            self.assertEqual(gallery.photo(result['id']).read_bytes(),b'\xff\xd8parked\xff\xd9')
+            self.assertIn('skipped',gallery.finish_event('finish',payload))
+            notify.publish.assert_called_once_with('photo.ready',result)
+
 
 class SharedRuntime(unittest.TestCase):
     def test_handler_registry(self):
@@ -593,18 +677,18 @@ class IndependentServices(unittest.TestCase):
         self.assertFalse(f.bot.active(original))
         self.assertTrue(Features(self.tmp.name).enabled('notifications'))
         self.assertIn('telegram',Features(self.tmp.name).disabled)
-        f.gallery.capture('finish','one.gcode')
+        f.gallery.capture('finish','one.gcode',staged=b'sample')
         self.assertEqual(len(f.gallery.entries()),1)
         self.assertEqual(f.telegram.queue(),[])
         self.switch(telegram=True,voice=False,assistant=False)
         self.assertEqual(f.telegram.config(),original)
-        f.gallery.capture('finish','two.gcode')
+        f.gallery.capture('finish','two.gcode',staged=b'sample')
         self.assertEqual(len(f.telegram.queue()),1)
         self.assertTrue(f.bot.supports('live'))
         self.assertNotIn(original['botToken'],f.path.read_text())
         self.assertTrue(f.bot.active(original))
         self.switch(notifications=False)
-        f.gallery.capture('finish','three.gcode')
+        f.gallery.capture('finish','three.gcode',staged=b'sample')
         self.assertEqual(len(f.telegram.queue()),1)
         self.assertEqual(len(f.gallery.entries()),3)
 

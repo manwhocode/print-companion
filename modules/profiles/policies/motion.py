@@ -3,7 +3,7 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
 
     PRINT_ROLES = {
         'inner wall', 'outer wall', 'internal solid infill', 'sparse infill',
-        'top surface', 'bottom surface', 'gap infill', 'solid infill',
+        'top surface', 'top solid infill', 'bottom surface', 'gap infill', 'solid infill',
         'perimeter', 'external perimeter', 'internal infill',
     }
     TRAVEL_ROLES = PRINT_ROLES | {
@@ -16,6 +16,8 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
     ROLE = re.compile(r'^;\s*(?:TYPE|FEATURE):\s*([^;]*)', re.I)
     BOOST_ROLES = {'inner wall', 'perimeter', 'internal infill', 'sparse infill',
                    'internal solid infill', 'solid infill'}
+    # Optional scope for this job only. Match explicit slicer roles, never substrings.
+    SURFACE_FLAGS = {'outer wall':1, 'external perimeter':1, 'top surface':2, 'top solid infill':2}
     HEADS = {'extruder': 0, 'extruder1': 1, 'extruder2': 2, 'extruder3': 3}
     LINE_NUMBER = re.compile(r'^N\s*\d+\s*', re.I)
     END_PRINT = re.compile(r'^(?:PRINT_END|INNER_PRINT_END|END_PRINT)(?:\s|$)', re.I)
@@ -42,9 +44,10 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
         if getattr(self,'job',None):
             self.last_boost = (dict(file=os.path.basename(str(getattr(self.file,'name','')))[:180],
                                     saved=round(self.boost_saved,2), moves=self.boost_moves,
-                                    heads=sorted(self.boost_heads)) if self.boost_moves else None)
+                                    heads=sorted(self.boost_heads), outerMoves=self.outer_moves, topMoves=self.top_moves) if self.boost_moves else None)
         self.boost_saved = 0.0
         self.boost_moves = 0
+        self.outer_moves = self.top_moves = 0
         self.boost_heads = set()
         self.checked_head = self.rejected_head = None
         self.boost_reason = ''
@@ -54,6 +57,7 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
         self.factors = {'print': 100, 'travel': 100}
         self.flow_limits = {}
         self.boost = None
+        self.queued_heads = None
         self.boost_type = ''
         self.boost_types = {}
         self.layers = 0
@@ -150,7 +154,8 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
                 'caps':{str(k):round(v*math.pi*.875**2,3) for k,v in self.flow_limits.items()},
                 'heat':self.heat_status(),'boostJob':boost_job,'beforeSecond':self.layers<2,
                 'boost':self.boost_status() if boost_job else None,
-                'groupAvailable':True, 'boostReason':self.boost_reason, 'rejectedHead':self.rejected_head,
+                'groupAvailable':True, 'surfaceBoost':self.motion_enabled, 'turboAvailable':self.motion_enabled,
+                'outerMoves':self.outer_moves, 'topMoves':self.top_moves, 'boostReason':self.boost_reason, 'rejectedHead':self.rejected_head,
                 'boostSaved':round(self.boost_saved,2), 'lastBoost':getattr(self,'last_boost',None),
                 **self.factors}
 
@@ -167,11 +172,13 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
                 (mode == 'print' and not self.flow_limits)):
             raise gcmd.error('Задание изменилось. Проверьте текущую печать.')
         if mode=='print':
-            self.boost=None
+            self.queued_heads = self.boost = None
         self.factors[mode] = max(10, min(200, self.factors[mode] + delta))
 
     def prepare(self, line):
         self.pending = None
+        if self.queued_heads:
+            self.accept_queued_heads()
         if self.file is None or self.vsd.current_file is not self.file:
             return line
         manual = self.factors['print'] != 100 or self.factors['travel'] != 100
@@ -193,7 +200,7 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
                 self._comment(code)
                 return line
             if self.END_PRINT.match(code):
-                self.boost = None
+                self.queued_heads = self.boost = None
                 self.locks.clear()
                 self.model, self.role = False, ''
                 return line
@@ -267,14 +274,20 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
                         self.boost_reason = 'temperature'
                         self.rejected_head = head
                         return speed
-                if row and self.role in self.BOOST_ROLES:
+                extra = self.SURFACE_FLAGS.get(self.role, 0)
+                if row and (self.role in self.BOOST_ROLES or (extra & self.boost.get('surfaces',0))):
                     row['pending'] = self.boost['pending'] = False
-                    actual = boost_velocity(speed, distance, de, row['scale'], row['limit'], ceiling)
+                    actual = boost_velocity(speed, distance, de, row['scale'], row['limit'], ceiling,
+                                            self.boost.get('turbo',False))
                     if actual != speed and actual > 0 and speed > 0:
                         if not getattr(self,'boost_moves',0):
                             self.boost_heads = set()
                             self.boost_saved = 0.
                             self.boost_moves = 0
+                        if extra == 1:
+                            self.outer_moves += 1
+                        elif extra == 2:
+                            self.top_moves += 1
                         self.boost_moves += 1
                         self.boost_heads.add(head)
                         self.boost_saved += distance/speed-distance/actual

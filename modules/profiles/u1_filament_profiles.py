@@ -297,15 +297,31 @@ def _apply_control(controller, fields):
         required = {'mode','job','head','limit','temp'}
     elif mode == 'heads':
         required = {'mode','job','heads'}
+        if 'turbo' in fields:
+            if type(fields['turbo']) is not bool:
+                raise ValueError('Invalid turbo selection')
+            required.add('turbo')
     elif mode == 'normal':
         required = {'mode','job'}
     else:
         raise ValueError('Unsupported adjustment')
+    if mode in ('heads','arm','boost') and 'surfaces' in fields:
+        if type(fields['surfaces']) is not int or fields['surfaces'] not in range(4):
+            raise ValueError('Invalid boost surfaces')
+        required.add('surfaces')
     if set(fields) != required:
         raise ValueError('Invalid fields')
     mutex = controller.gcode.get_mutex()
     if mutex.test() or controller.vsd.cmd_from_sd:
-        raise ValueError('Printer busy')
+        # A long U1 preparation macro can own the command mutex for minutes.
+        # Only queue a validated selection. No motion is changed in this callback.
+        if mode == 'heads' and controller.vsd.cmd_from_sd:
+            controller.arm_heads(fields, defer=True)
+        elif mode == 'normal' and controller.queued_heads:
+            controller.queued_heads = None
+        else:
+            raise ValueError('Printer busy')
+        return dict(controller.status(), directControls=True)
     with mutex:
         if controller.vsd.cmd_from_sd or controller.job != args.get('job'):
             raise ValueError('Job changed')

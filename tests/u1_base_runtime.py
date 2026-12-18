@@ -105,13 +105,18 @@ class CompanionOnBase(unittest.TestCase):
         machine.card.current_file.name = str(file)
         return adapter
 
-    def run_boost(self, lines=JOB, modal=20):
+    def run_boost(self, lines=JOB, modal=20, surfaces=None):
         adapter = self.connect(lines)
         speed = adapter.split_speed
 
         def arm():
-            result = profiles._apply_control(speed, dict(mode='arm', job=speed.job,
-                                             head=0, limit=42, temp=220))
+            control = dict(mode='arm', job=speed.job, head=0, limit=42, temp=220)
+            if surfaces is not None:
+                for invalid in (-1, 4, '3', True):
+                    with self.assertRaises(ValueError):
+                        profiles._apply_control(speed, dict(control, surfaces=invalid))
+                control['surfaces'] = surfaces
+            result = profiles._apply_control(speed, control)
             self.assertTrue(result['boost']['pending'])
 
         self.machine.subscribe('print_stats:start', arm)
@@ -129,6 +134,23 @@ class CompanionOnBase(unittest.TestCase):
             self.assertAlmostEqual(actual, expected)
         self.assertAlmostEqual(velocities[7], 42 * 10 / (math.pi * .875**2 * 5))
         self.assertEqual(velocities[8:], [20, 20])
+
+    def surface_speeds(self, mask):
+        # The first outer wall stays stock. Only the two explicitly selected
+        # features on the next layer can change, even next to a bridge.
+        lines = JOB.replace(';TYPE:Inner wall', ';TYPE:Outer wall', 1)
+        lines = lines.replace(';TYPE:Inner wall', ';TYPE:Top surface', 1)
+        lines = lines.replace(';TYPE:Sparse infill', ';TYPE:Overhang wall', 1)
+        return [round(v, 8) for v in self.run_boost(lines, surfaces=mask)[:7]]
+
+    def test_optional_outer_wall(self):
+        self.assertEqual(self.surface_speeds(1), [20, 20, 20, 70, 20, 20, 20])
+
+    def test_optional_top_surface(self):
+        self.assertEqual(self.surface_speeds(2), [20, 20, 70, 20, 20, 20, 20])
+
+    def test_both_visible_surfaces(self):
+        self.assertEqual(self.surface_speeds(3), [20, 20, 70, 70, 20, 20, 20])
 
     def test_compact_or_lowercase_direct_motion(self):
         lines = JOB.replace('G1 X21 E0.21', 'g1x21e0.21').replace('G1 X61 E0.51','N21 G1 X61 E0.51')
@@ -193,7 +215,7 @@ class CompanionOnBase(unittest.TestCase):
         self.task.resume_pressure_advance_reset.assert_called_once_with(adapter.OWNER)
         self.assertIsNone(adapter.plan)
 
-    def group(self, wrong_temp=False):
+    def group(self, wrong_temp=False, turbo=False):
         self.params['filament_exist'] = [True]*4
         extruder = self.machine.parts['toolhead'].get_extruder()
         def select(h):
@@ -211,13 +233,17 @@ class CompanionOnBase(unittest.TestCase):
                 for h,v in enumerate((42,30,28,15))]
         def arm():
             def request(plan):
-                return profiles._apply_control(speed, dict(mode='heads',job=speed.job,heads=plan))
+                return profiles._apply_control(speed, dict(mode='heads',job=speed.job,heads=plan,turbo=turbo))
+            for invalid in (1, 'true', None):
+                with self.assertRaises(ValueError):
+                    profiles._apply_control(speed, dict(mode='heads',job=speed.job,heads=rows,turbo=invalid))
             for invalid in ([rows[0],rows[0]], [rows[0],dict(rows[1],limit=56)],
                             [rows[0],dict(rows[1],hex='ffffff')]):
                 with self.assertRaises(ValueError):
                     request(invalid)
                 self.assertIsNone(speed.boost)
             result = request(rows)
+            self.assertIs(result['boost']['turbo'],turbo)
             self.assertTrue(result['boost']['pending'])
             self.assertEqual(len(result['boost']['heads']),4)
         self.machine.subscribe('print_stats:start',arm)
@@ -228,6 +254,15 @@ class CompanionOnBase(unittest.TestCase):
         self.assertEqual(speed.last_boost['heads'],[0,2,3] if wrong_temp else [0,1,2,3])
         self.assertGreater(speed.last_boost['saved'],0)
         return [round(v,5) for _,v in self.machine.moves]
+
+    def test_turbo_uses_flow_and_live_velocity_ceiling(self):
+        for velocity,expected in [(800,500),(175,175),(500,500)]:
+            self.assertEqual(profiles.boost_velocity(20,10,.1,3.5,42,velocity,True),expected)
+        self.assertAlmostEqual(profiles.boost_velocity(20,10,.5,3.5,42,500,True),42*10/(math.pi*.875**2*.5))
+        self.assertEqual(profiles.boost_velocity(20,10,0,3.5,42,500,True),20)
+        speeds = self.group(True, True)
+        self.assertEqual(speeds[:4], [20,20,500,20])
+        self.assertEqual(speeds[6:9], [20,20,20])
 
     def test_four_separate_spool_limits(self):
         self.assertEqual(self.group()[:10],[20,20,70,60,40,30,20,20,20,30])

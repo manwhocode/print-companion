@@ -15,7 +15,7 @@ let grant: Promise<string> | undefined
 let validUntil = 0
 
 type Reply<T> = Partial<Result<T>> & {challenge?:string;token?:string;renew?:boolean}
-async function exchange<T> (action: 'challenge'|'open'|'call', data: unknown, timeout: number, token = ''):Promise<Reply<T>> {
+async function exchange<T> (action: 'challenge'|'open'|'call'|'modules'|'integration', data: unknown, timeout: number, token = ''):Promise<Reply<T>> {
   const guard = new AbortController()
   const timer = setTimeout(() => guard.abort(),timeout)
   try {
@@ -27,7 +27,7 @@ async function exchange<T> (action: 'challenge'|'open'|'call', data: unknown, ti
     const body:unknown = await response.json()
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Invalid RPC reply')
     const reply = body as Reply<T>
-    if (response.status===401 && action==='call' && reply.renew===true) return {renew:true}
+    if (response.status===401 && (action==='call' || action==='integration' || action==='modules') && reply.renew===true) return {renew:true}
     if (!response.ok || reply.renew || (action==='call' && typeof reply.ok!=='boolean')) throw new Error('RPC '+response.status)
     return reply
   } finally { clearTimeout(timer) }
@@ -113,4 +113,30 @@ export function u1DataRequest<T> (operation:string, payload:unknown={}, timeoutM
   })
   reads.set(key,next)
   return next
+}
+
+// Integration credentials only travel over an authenticated HTTPS request.
+// Do not cache values or replay writes on a timeout or transport failure.
+export async function serviceRequest<T> (mode: 'modules'|'integration', data: object, timeout = 90000, connected = () => true): Promise<T> {
+  if ((mode === 'integration' || Object.keys(data).length) &&
+      (location.protocol !== 'https:' || !window.isSecureContext)) throw new Error('HTTPS required')
+  const initial = printerStream.session
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const auth = session()
+    const token = await auth
+    if (initial !== printerStream.session || !connected()) throw new Error('Connection changed')
+    const result = await exchange<T>(mode, data, timeout, token)
+    if (initial !== printerStream.session) throw new Error('Printer changed')
+    if (result.renew) {
+      if (grant === auth) grant = undefined
+      continue
+    }
+    if (!result.ok) throw new Error('Service unavailable')
+    return result.value as T
+  }
+  throw new Error('Session expired')
+}
+
+export function integrationRequest<T> (action: string, payload: unknown, connected?: () => boolean) {
+  return serviceRequest<T>('integration', { action, payload }, 90000, connected)
 }

@@ -1,0 +1,55 @@
+"""Run in a fresh interpreter, with only the chosen managed packages on sys.path."""
+from pathlib import Path
+import sys
+import tempfile
+from unittest.mock import patch, Mock
+
+files = Path(sys.argv[1])
+omitted = set(sys.argv[2:])
+sys.path.insert(0, str(files/'backend'))
+from pc_runtime import mount
+mount(files)
+from pc_features import Features
+import media
+
+with tempfile.TemporaryDirectory() as tmp, patch('threading.Thread.start'), \
+        patch('media.setup_socket'), patch('urllib.request.urlopen', side_effect=AssertionError), \
+        patch('subprocess.Popen', side_effect=AssertionError):
+    if 'camera' not in omitted:
+        import u1_camera
+        u1_camera.serve = Mock(return_value=True)
+    services = Features(tmp).start()
+    for key in ('camera', 'telegram', 'voice', 'assistant', 'notifications'):
+        expected = 'missing' if key in omitted else 'on'
+        assert services.state()[key] == expected, (key, services.state(), omitted)
+    if 'voice' not in omitted:
+        from b3_workflows import prepare
+        import voice
+        with patch.object(voice, 'configure', return_value=17):
+            assert media.settings(services, 'voice_public_state', {}, web_token='tab') == 17
+        assert services.announcements is not None
+    if 'assistant' not in omitted:
+        with patch('advisor.ask', return_value={'answer':'demo'}):
+            value = media.settings(services, 'advisor_ask', {'question':'demo'}, web_token='tab')
+            assert value['answer'] == 'demo', value
+    if 'camera' not in omitted:
+        gallery = services.gallery
+        gallery.camera.snapshot = Mock(return_value=b'\xff\xd8sample\xff\xd9')
+        gallery.change('settings', {'finishPhoto': True})
+        assert gallery.capture('finish', 'sample.gcode')['id']
+    if 'telegram' not in omitted:
+        import telegram_ui, u1_telegram_menu
+        from pc_node import NODE
+        assert NODE.is_file()
+        assert services.control_available
+        cfg = services.telegram.config()
+        actions = {cmd for _,cmd,_ in telegram_ui.main_actions(services.bot,cfg)}
+        assert 'status' in actions and 'calibrations' in actions
+        assert ('photo' in actions) == ('camera' not in omitted)
+        assert ('live' in actions) == ('camera' not in omitted)
+        cfg = media.settings(services, 'telegram_state', {}, web_token='tab')
+        assert cfg['cameraAvailable'] == ('camera' not in omitted)
+        assert 'botToken' not in cfg
+    from u1_dryer_service import Dryer
+    dryer = Dryer(lambda *_: {'status':{'u1_dryer':{'state':'idle'}}}, Path(tmp)/'dryer')
+    assert dryer.state()['state'] == 'idle'

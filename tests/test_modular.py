@@ -2,6 +2,9 @@
 import importlib.util
 import json
 import math
+import http.client
+import subprocess
+import shutil
 from pathlib import Path
 import tempfile
 import threading
@@ -261,5 +264,146 @@ class SharedRuntime(unittest.TestCase):
             self.assertNotIn('temperature-tower-', (ui/'index.html').read_text('utf8'))
             for name in ('temperature-tower', 'CalibrationLab', 'PrintChecks'):
                 self.assertEqual(len(list((ui/'assets').glob(name+'-*.js'))), 1)
+
+
+class IndependentServices(unittest.TestCase):
+    def test_isolated_packages(self):
+        probe = Path(__file__).with_name('optional_probe.py')
+        with tempfile.TemporaryDirectory() as tmp:
+            plugins = Path(tmp)
+            files = plugins/'print-companion/files'
+            for folder in B3.glob('*/files'):
+                dest = plugins/folder.parent.name/'files'
+                dest.mkdir(parents=True)
+                for name in ('runtime.json', 'module.json'):
+                    if (folder/name).is_file():
+                        shutil.copyfile(folder/name, dest/name)
+                if (folder/'backend').is_dir():
+                    shutil.copytree(folder/'backend', dest/'backend')
+            self.assertTrue((CORE/'runtime/node').is_file())
+            (files/'runtime').mkdir()
+            (files/'runtime/node').touch()
+            keys = ('camera','voice','assistant','telegram')
+            for key in keys:
+                manifest = json_at(B3/('print-companion-'+key)/'manifest.json')
+                self.assertIn('print-companion', {r['service'] for r in manifest['require']})
+                self.assertFalse({r['service'] for r in manifest['require']} &
+                                 {'print-companion-'+name for name in keys})
+            for group in [(), *((k,) for k in keys), *[tuple(k for k in keys if k != keep) for keep in keys], keys]:
+                with self.subTest(omitted=group):
+                    moved = []
+                    try:
+                        for key in group:
+                            src = plugins/('print-companion-'+key)
+                            src.rename(plugins/key)
+                            moved.append((src,plugins/key))
+                        result = subprocess.run([sys.executable,'-I','-B',str(probe),str(files),*group],
+                                                capture_output=True,timeout=20)
+                        self.assertEqual(result.returncode,0,result.stderr.decode('utf8','replace'))
+                    finally:
+                        for src, dst in moved:
+                            dst.rename(src)
+            subprocess.run([sys.executable,'-I','-B',str(probe),str(CLI/'files')],check=True,timeout=20)
+
+    def setUp(self):
+        from pc_features import Features
+        from u1_camera_telegram import TelegramPhotos
+        from u1_telegram_control import TelegramControl
+        from telegram_alerts import Alerts
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        f = self.features = Features(self.tmp.name)
+        f.installed.update(('camera','telegram','assistant','voice'))
+        f.gallery = camera.CameraGallery(Mock(),f.folder,notifications=f.notifications)
+        f.telegram = TelegramPhotos(f.folder,Mock(),autostart=False)
+        f.telegram.call = Mock()
+        f.bot = TelegramControl(f.telegram,f.gallery,moon=Mock(),enabled=f.enabled)
+        f.alerts = Alerts(f)
+        f.notifications.on('print.errors',f.alerts.observe)
+        f.notifications.on('photo.ready',f.enqueue)
+        f.telegram.save(dict(botToken='123456:'+'A'*35,chatId='7',enabled=True,
+                             controlEnabled=True,errorsEnabled=True))
+        f.gallery.change('settings',{'finishPhoto':True})
+
+    def switch(self, **changes):
+        return self.features.change_switch(dict(before=self.features.state(),changes=changes))
+
+    def test_text_without_camera_and_alert_switch(self):
+        import time
+        f = self.features
+        self.switch(camera=False)
+        f.change('telegram_test',{'caption':'OK'})
+        self.assertEqual(f.telegram.call.call_args.args[1], 'sendMessage')
+        f.telegram.call.reset_mock()
+        row = dict(time=time.time(),jobId='example',code='E01',source='observed')
+        f.notifications.observe([row,row])
+        self.assertEqual(f.alerts.pending.qsize(),1)
+        f.alerts.deliver(*f.alerts.pending.get_nowait())
+        self.assertEqual(f.telegram.call.call_count,1)
+        f.gallery.camera.snapshot.assert_not_called()
+        self.assertTrue(f.bot.active(f.telegram.config()))
+        self.assertFalse(f.bot.supports('photo'))
+        self.switch(notifications=False)
+        f.notifications.observe([{**row,'code':'E02'}])
+        self.assertTrue(f.alerts.pending.empty())
+
+    def test_gallery_and_accounts_survive_switches(self):
+        from pc_features import Features
+        f = self.features
+        original = f.telegram.config()
+        f.gallery.camera.snapshot.return_value = b'sample'
+        self.switch(telegram=False)
+        self.assertFalse(f.bot.active(original))
+        self.assertTrue(Features(self.tmp.name).enabled('notifications'))
+        self.assertIn('telegram',Features(self.tmp.name).disabled)
+        f.gallery.capture('finish','one.gcode')
+        self.assertEqual(len(f.gallery.entries()),1)
+        self.assertEqual(f.telegram.queue(),[])
+        self.switch(telegram=True,voice=False,assistant=False)
+        self.assertEqual(f.telegram.config(),original)
+        f.gallery.capture('finish','two.gcode')
+        self.assertEqual(len(f.telegram.queue()),1)
+        self.assertTrue(f.bot.supports('live'))
+        self.assertNotIn(original['botToken'],f.path.read_text())
+        self.assertTrue(f.bot.active(original))
+        self.switch(notifications=False)
+        f.gallery.capture('finish','three.gcode')
+        self.assertEqual(len(f.telegram.queue()),1)
+        self.assertEqual(len(f.gallery.entries()),3)
+
+    def test_service_api_is_scoped(self):
+        f = self.features
+        server = direct_api.LocalServer(Obj(store=Obj(features=f)),0)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        def request(mode,data,scheme='https',authenticated=True):
+            conn = http.client.HTTPConnection(*server.server_address,timeout=3)
+            origin = scheme+'://pc.invalid'
+            token = server.access.issue(server.access.live,origin,30) if authenticated else 'bad'
+            headers = {'Host':'pc.invalid','Origin':origin,'X-Companion-Scheme':scheme,
+                       'Content-Type':'application/json','X-Companion-Session':token,'X-Companion-Action':mode}
+            try:
+                conn.request('POST','/',json.dumps(data),headers)
+                reply=conn.getresponse()
+                return reply.status,json.loads(reply.read())
+            finally:
+                conn.close()
+        change = dict(before=f.state(), changes={'camera':False})
+        self.assertEqual(request('modules',change,authenticated=False)[0],401)
+        self.assertEqual(request('modules',change,'http')[0],403)
+        self.assertEqual(request('modules',{},'http')[1]['value'],f.state())
+        self.assertEqual(request('modules',change)[1]['value']['camera'],'off')
+        self.assertEqual(request('modules',change)[0],400)
+        for key in ('unknown','notifications'):
+            self.assertEqual(request('modules',dict(before=f.state(),changes={key:1}))[0],400)
+        value = dict(action='telegram_state',payload={})
+        self.assertEqual(request('integration',value,'http')[0],403)
+        self.assertEqual(request('integration',value,authenticated=False)[0],401)
+        self.assertEqual(request('integration',value)[1]['value']['cameraAvailable'],False)
+        for op in ('pc_prepare','pc_snapshot','module_switch','module_status','telegram_control','print_player_start','finish'):
+            self.assertEqual(request('integration',dict(action=op,payload={}))[0],400)
+        self.switch(telegram=False)
+        self.assertEqual(request('integration',value)[0],400)
 
 if __name__=='__main__':unittest.main()

@@ -55,8 +55,9 @@ def keyboard(buttons, items, paired):
 
 def main_actions(bot,config):
     from u1_telegram_control import MENU_COMMANDS
-    return [('↗  '+COMPANION[language(config)][0],'companion',None)]+decorate([(bot.text(config,label),cmd,None)
+    actions = [('↗  '+COMPANION[language(config)][0],'companion',None)]+decorate([(bot.text(config,label),cmd,None)
                      for cmd,label in MENU_COMMANDS+(('commands','commands'),)],config,True)+[(CLEAR[language(config)][0],'clear',None)]
+    return [item for item in actions if bot.supports(*item[1:])]
 
 
 def main_keyboard(bot,config):

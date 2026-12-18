@@ -1,4 +1,4 @@
-"""On-device Telegram setup for U1 when only HTTP is available. Run in an SSH terminal."""
+"""On-device Companion setup for U1 when only HTTP is available. Run in an SSH terminal."""
 import getpass
 import json
 from pathlib import Path
@@ -63,6 +63,19 @@ def main():
     if not sys.stdin.isatty():
         sys.exit("Use an interactive terminal on your U1.")
     warnings.filterwarnings("error", category=getpass.GetPassWarning)
+    if sys.argv[1:] == ["modules"]:
+        before = request("module_status")
+        print("  ".join(name + " " + state for name, state in before.items()))
+        name = input("Module name or Enter to exit > ").strip()
+        if not name:
+            return
+        if before.get(name) not in ("on", "off"):
+            sys.exit("Module unavailable.")
+        choice = input("Type on or off to apply, Enter to cancel > ").strip()
+        if choice in ("on", "off"):
+            result = request("module_switch", before=before, changes={name: choice == "on"})
+            print(name, result[name])
+        return
     if sys.argv[1:] == ["alexa"]:
         return alexa()
     if sys.argv[1:] == ["gpt"]:
@@ -92,8 +105,10 @@ def main():
         input("Press Enter after Start: ")
         print("Linked private chat", request("telegram_connect")["chatId"])
     language = input("Language [en]: ").strip() or "en"
-    finish = input("Send photos after completed prints? [y/N] ").strip().lower() == "y"
-    errors = input("Send errors with photos? [y/N] ").strip().lower() == "y"
+    state = request("telegram_state")
+    finish = (input("Send photos after completed prints? [y/N] ").strip().lower() == "y"
+              if state["cameraAvailable"] else state["enabled"])
+    errors = input("Send errors with a photo when available? [y/N] ").strip().lower() == "y"
     control = input("Allow printer control from the linked private chat? [y/N] ").strip().lower() == "y"
     request("telegram_settings", enabled=finish, errorsEnabled=errors, controlEnabled=control, controlLanguage=language)
     print("Saved.")

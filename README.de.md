@@ -6,7 +6,7 @@
 
 **Print Companion läuft direkt auf dem Snapmaker U1.** Verwalte Spulen, steuere Druckaufträge und behalte die Wartung am Handy oder Computer im Blick. Die inoffizielle Oberfläche basiert auf Snapmaker Fluidd und lokalen Python-Diensten. Die Grundfunktionen brauchen keinen zusätzlichen Server oder ständig eingeschalteten PC. Alexa, Telegram und GPT nutzen eigene Konten und Dienste.
 
-Beide Ausgaben nutzen denselben Quellcode. Diese lokale Entwicklungsversion 0.2.0-pre.3 erfordert noch einen Installationstest und einen Funktionstest am U1.
+Beide Ausgaben nutzen denselben Quellcode. Diese lokale Entwicklungsversion 0.2.0-pre.4 erfordert noch einen Installationstest und einen Funktionstest am U1.
 
 | Zweig | Installation | Zweck |
 | --- | --- | --- |
@@ -30,6 +30,12 @@ Druckprofile beim Start, Schichtpausen und das Heizen zum Trocknen brauchen in B
 - K-Kalibrierung, Profilvererbung, Düsen- und Betttemperaturen, Export von Verbrauch und Fehlern, Wartungserinnerungen, Nachtmodus der Deckellüfter und Trocknung auf dem Bett.
 - Alexa-Ansagen und GPT/Codex-Assistent mit getrennten Zugangsdaten und Bestätigung von Aktionen.
 - Oberfläche in 21 Sprachen.
+
+## Module verwalten
+
+Öffne **Einstellungen → Module verwalten** über eine vertrauenswürdige HTTPS-Verbindung. Wähle eine Voreinstellung oder passe die Schalter einzeln an und speichere die Auswahl. **Lite** behält die lokale Druckersteuerung, die Spulenverwaltung und die Wartung bei. **Standard** ergänzt Kamera, Telegram und automatische Benachrichtigungen. **Pro** aktiviert zusätzlich Alexa. **Full** ergänzt GPT. Nur installierte Dienste lassen sich aktivieren. Kontoverknüpfungen und Spulendaten bleiben gespeichert.
+
+Ohne Kamera kann Telegram den Drucker weiterhin steuern und Fehlermeldungen als Text senden. Bei ausgeschaltetem Telegram bleiben Galerie und Alexa verfügbar. Der Schalter für Benachrichtigungen pausiert automatische Telegram-Nachrichten und Alexa-Ansagen. Befehle bleiben verfügbar. Der Druckabschluss wartet nie auf ein Foto.
 
 ## Internetgeschwindigkeit des U1
 

@@ -35,7 +35,7 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
-          node node_modules/vitest/vitest.mjs run src/utils/u1UpdateClient.spec.ts src/utils/u1Polling.spec.ts src/utils/u1Panel.spec.ts src/utils/u1Live.spec.ts
+          node node_modules/vitest/vitest.mjs run src/utils/u1UpdateClient.spec.ts src/utils/u1Polling.spec.ts src/utils/u1Panel.spec.ts src/utils/u1Live.spec.ts src/utils/u1Modules.spec.ts
           npm run build
       - name: Build and verify both targets offline
         run: |

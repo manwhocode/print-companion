@@ -32,7 +32,7 @@
 <script lang="ts">
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { mediaFetch } from '@/utils/b3Media'
+import { integrationRequest } from '@/utils/u1DataClient'
 interface Plan { id:string; action:string; filename:string }
 @Component
 export default class B3SingleQuestion extends Vue {
@@ -101,15 +101,7 @@ export default class B3SingleQuestion extends Vue {
     } catch { this.failed = true } finally { this.busy = false }
   }
   async post (action:string,body:string) {
-    const base = '/print-companion/camera/?action='
-      const session = await mediaFetch(base + 'session_state', {credentials:'same-origin'})
-      if (!session.ok) throw new Error()
-      const { token } = await session.json() as {token:string}
-      if (typeof token !== 'string' || !token || !this.$el.isConnected) throw new Error()
-      const response = await mediaFetch(base + action, {credentials:'same-origin',method:'POST',
-        headers:{'Content-Type':'application/json','X-U1-Camera-Token':token},body})
-      if (!response.ok) throw new Error()
-      return await response.json() as {answer?:string;plan?:Plan;message?:string}
+    return integrationRequest<{answer?:string;plan?:Plan;message?:string}>(action, JSON.parse(body), () => this.$el.isConnected)
   }
 }
 </script>

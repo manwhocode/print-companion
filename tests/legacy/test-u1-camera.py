@@ -64,15 +64,19 @@ class CameraTests(unittest.TestCase):
     def test_telegram_test_takes_new_lit_frame_and_restores_light(self):
         gallery = CameraGallery(self.camera, Path(self.folder.name) / 'gallery')
         gallery.capture = Mock(return_value={'id': 'new-frame'})
-        gallery.telegram.test = Mock(return_value={'ok': True})
+        from pc_features import Features
+        services = Features(gallery.folder.parent)
+        services.gallery = gallery
+        services.installed.update(('camera', 'telegram'))
+        services.telegram = Mock()
         def moon(path, payload=None):
             if 'led%20' in path: return {'status': {'led cavity_led': {'color_data': [[0, 0, 0, 0]]}}}
             if 'print_stats' in path: return {'status': {'print_stats': {'filename': 'model.gcode'}}}
             return {}
         with patch('u1_camera.moon', side_effect=moon) as api, patch('u1_camera.time.time', return_value=100):
-            gallery.change('telegram_test', {'caption': 'Test photo'})
+            services.change('telegram_test', {'caption': 'Test photo'})
         gallery.capture.assert_called_once_with(filename='model.gcode', after=101.2)
-        gallery.telegram.test.assert_called_once_with({'id': 'new-frame'}, 'Test photo')
+        services.telegram.test.assert_called_once_with({'id': 'new-frame'}, 'Test photo')
         scripts=[call.args[1]['script'] for call in api.call_args_list if len(call.args)>1]
         self.assertEqual(scripts,['SET_LED LED=cavity_led WHITE=1','SET_LED LED=cavity_led WHITE=0.000000'])
 

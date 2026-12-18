@@ -6,7 +6,7 @@
 
 **Print Companion runs directly on the Snapmaker U1.** Check your spools, manage a print and track maintenance from a phone or computer. This unofficial interface builds on Snapmaker Fluidd and local Python services. Core functions work without an extra server or always-on PC. Alexa, Telegram and GPT use their own accounts and services.
 
-Two editions share one codebase. This is a local development build, 0.2.0-pre.3. The installer and the modular suite still need physical U1 qualification.
+Two editions share one codebase. This is a local development build, 0.2.0-pre.4. The installer and the modular suite still need physical U1 qualification.
 
 | Branch | Distribution | Purpose |
 | --- | --- | --- |
@@ -30,6 +30,12 @@ In Bespok3d, automatic print profiles, layer pauses and dryer heating also depen
 - Filament K calibration, profile inheritance, nozzle/bed temperatures, usage/error export, maintenance reminders, cover-fan night mode and bed drying.
 - Optional Alexa voice notifications and GPT/Codex assistant, with separately stored credentials and configurable action confirmation.
 - Print Companion translations in 21 supported UI languages.
+
+## Modules
+
+Open **Settings → Modules** over trusted HTTPS. Select a preset or change individual switches, then save. **Lite** keeps local printer controls, spools and maintenance. **Standard** adds the camera, Telegram and automatic notifications. **Pro** also enables Alexa. **Full** adds GPT. Only installed services can be enabled. Existing account links and spool records stay on the printer.
+
+Without a camera, Telegram still supports printer controls and sends text alerts. Turning off Telegram leaves the local gallery and Alexa available. The notifications switch pauses automatic Telegram delivery and Alexa announcements while commands remain available. Print completion never waits for a photo.
 
 ## U1 internet speed test
 

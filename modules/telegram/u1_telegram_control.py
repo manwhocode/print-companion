@@ -12,6 +12,7 @@ from u1_camera_telegram import write
 MESSAGES = json.loads(Path(__file__).with_name('u1_telegram_control_messages.json').read_text(encoding='utf-8'))
 QUERY = '/printer/objects/query?webhooks&print_stats&virtual_sdcard&heater_bed&extruder&extruder1&extruder2&extruder3&exception_manager'
 
+CAMERA_COMMANDS = {'camera', 'photo', 'light_on', 'light_off', 'finish_on', 'finish_off', 'live', 'stoplive'}
 MENU_COMMANDS = (
     ('status', 'status'), ('photo', 'photo'), ('pause', 'pause'), ('resume', 'resume'),
     ('stop', 'stop'), ('pause_lower', 'lower'), ('repeat', 'repeat'), ('files', 'files'),
@@ -51,11 +52,12 @@ def apply_control(store, ident, request):
 
 
 class TelegramControl:
-    def __init__(self, sender, gallery, moon=None, clock=time.time, ai=None):
+    def __init__(self, sender, gallery, moon=None, clock=time.time, ai=None, enabled=lambda name: True):
         if moon is None:
             from b3_moon import Moonraker
             moon = Moonraker()
         self.sender, self.gallery, self.moon, self.clock = sender, gallery, moon, clock
+        self.enabled = enabled
         self.path = sender.folder / 'telegram-control.json'
         self.lock = threading.RLock()
 
@@ -68,8 +70,22 @@ class TelegramControl:
         except FileNotFoundError: return {'offset': 0, 'ledger': [], 'menus': {}, 'pending': None}
         except (OSError, ValueError): raise ValueError('Telegram command ledger unavailable') from None
 
+    def modules_changed(self, name):
+        if not self.enabled(name):
+            telegram_live.close(self)
+        if name == 'telegram':
+            with self.lock:
+                state = self.state()
+                state.update(pending=None, menus={}, resumeAfter=int(self.clock()))
+                write(self.path, state)
+
+    def supports(self, cmd, arg=None):
+        if cmd in CAMERA_COMMANDS or (cmd == 'module_status' and arg == 'camera'):
+            return self.gallery is not None and self.enabled('camera')
+        return True
+
     def active(self, config):
-        return config.get('controlEnabled') is True and config.get('botToken') and str(config.get('chatId', '')).isdigit() and int(config['chatId']) > 0
+        return self.enabled('telegram') and config.get('controlEnabled') is True and config.get('botToken') and str(config.get('chatId', '')).isdigit() and int(config['chatId']) > 0
 
     def text(self, config, key):
         lang = config.get('controlLanguage', 'en')
@@ -107,7 +123,7 @@ class TelegramControl:
         if actions is None:
             keys = MENU_COMMANDS + (('commands', 'commands'),)
             actions = [(('✅ ' if command.endswith('_on') else '❌ ' if command.endswith('_off') else '') + self.text(config, label), command, None) for command, label in keys]
-        actions = telegram_ui.decorate(actions, config, default)
+        actions = [item for item in telegram_ui.decorate(actions, config, default) if self.supports(*item[1:])]
         items = [[command, value] for _, command, value in actions]
         fixed = self.fixed_menu(items)
         with self.lock:
@@ -140,15 +156,17 @@ class TelegramControl:
     def show_commands(self, config):
         commands = [('commands', 'commands')]
         if config.get('controlEnabled') is True:
-            commands.extend(TELEGRAM_COMMANDS)
+            commands.extend(pair for pair in TELEGRAM_COMMANDS if self.supports(pair[0]))
         telegram = ['/' + name + ' · ' + self.text(config, label) for name, label in commands]
         if config.get('controlEnabled') is True:
             telegram.append('/clear · '+telegram_ui.CLEAR[telegram_ui.language(config)][0])
             telegram.append('/companion · '+telegram_ui.COMPANION[telegram_ui.language(config)][0])
-            live = telegram_live.COPY[telegram_ui.language(config)]
-            telegram.extend(('/live · '+live[0], '/stoplive · '+live[3]))
+            if self.supports('live'):
+                live = telegram_live.COPY[telegram_ui.language(config)]
+                telegram.extend(('/live · '+live[0], '/stoplive · '+live[3]))
         alexa = ['“Alexa, open printer helper”', *ALEXA_COMMAND_EXAMPLES]
-        self.say(config, 'Telegram\n' + '\n'.join(telegram) + '\n\nAlexa (English)\n' + '\n'.join(alexa))
+        appendix = '\n\nAlexa (English)\n' + '\n'.join(alexa) if self.enabled('voice') else ''
+        self.say(config, 'Telegram\n' + '\n'.join(telegram) + appendix)
 
     def status(self, config):
         status = self.moon.api(QUERY)['status']; stats = status.get('print_stats', {})
@@ -190,6 +208,10 @@ class TelegramControl:
         else:self.say(config,self.text(config,'accepted'))
 
     def dispatch(self, config, command, argument=None):
+        if not self.enabled('telegram'): return
+        if not self.supports(command, argument):
+            self.say(config, self.text(config, 'blocked'))
+            return
         if command == 'commands':
             self.show_commands(config)
             return
@@ -337,10 +359,13 @@ class TelegramControl:
             if type(ident) is not int or ident < state['offset']: continue
             with self.lock:
                 state = self.state(); state['offset'] = ident + 1; write(self.path, state)
+            if update.get('message', {}).get('date', 0) <= state.get('resumeAfter', -1) and not update.get('callback_query'):
+                continue
             self.handle(update, config)
 
     def run(self):
         while True:
-            try: self.poll()
+            try:
+                if self.enabled('telegram'): self.poll()
             except Exception: pass
             time.sleep(2)

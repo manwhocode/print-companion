@@ -120,7 +120,7 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(self.sender.call.call_args.args[1],'sendMessage')
 
     def test_command_menu_advertises_only_available_providers(self):
-        bot = TelegramControl(self.sender, self.gallery)
+        bot = TelegramControl(self.sender, self.gallery, enabled=lambda name: name != "assistant")
         cfg = self.sender.save(dict(controlEnabled=True))
         self.assertIn("controlEnabled", cfg)
         config = self.sender.config()
@@ -130,6 +130,10 @@ class MediaTests(unittest.TestCase):
         self.assertIn("Alexa",text)
         self.assertIn("eight digits",text)
         self.assertNotIn("/gpt",text)
+        TelegramControl(self.sender, self.gallery, enabled=lambda name: name != "voice").show_commands(config)
+        assistant_menu = self.sender.call.call_args.args[2]["text"]
+        self.assertIn("/gpt reset", assistant_menu)
+        self.assertNotIn("Alexa", assistant_menu)
         self.assertTrue(dispatch(bot,config,"calibrations",None))
 
     def test_language_buttons_persist_without_rebinding(self):

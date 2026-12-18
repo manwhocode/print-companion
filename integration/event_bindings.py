@@ -1,3 +1,10 @@
+def sd_print_hooks(printer):
+    """The SD owner publishes an optional, versioned set of registrations."""
+    card = printer.lookup_object('virtual_sdcard', None)
+    hooks = getattr(card, 'print_hooks', None)
+    return hooks if getattr(hooks, 'api_version', None) == 1 else None
+
+
 def bind_events(port, owner, bindings):
     """Validate a whole group. Leave inert callbacks even on ports without undo."""
     if getattr(port, 'api_version', None) != 1:
@@ -9,13 +16,18 @@ def bind_events(port, owner, bindings):
     undo = []
 
     def gated(name, callback):
+        # File dispatch is hot. Avoid packing arguments on every line and move.
+        if name == 'register_line_filter':
+            def filter_line(line):
+                return callback(line) if active else line
+            return filter_line
+        if name == 'register_motion_filter':
+            def move(line, origin, target, speed):
+                return callback(line, origin, target, speed) if active else speed
+            return move
         def invoke(*args, **kwargs):
             if active:
                 return callback(*args, **kwargs)
-            if name == 'register_line_filter':
-                return args[0] if args else kwargs['line']
-            if name == 'register_motion_filter':
-                return args[3] if args else kwargs['speed']
         return invoke
 
     try:

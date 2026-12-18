@@ -112,14 +112,14 @@ class Lifecycle(unittest.TestCase):
     def test_partial_ports_and_rollback(self):
         for cls, methods in [(U1Dryer,['register_start_guard','register_temperature_observer']),
                              (U1MagnetPause,['register_after_layer','register_after_pause',
-                                            'register_before_resume','register_after_resume'])]:
+                                            'register_before_restore','register_after_resume'])]:
             for missing in methods + [None]:
                 undo = Mock()
                 port = Obj(api_version=1, **{m:Mock(return_value=undo) for m in methods if m != missing})
                 if not missing:
                     getattr(port,methods[-1]).side_effect = RuntimeError('busy')
                 obj = object.__new__(cls)
-                obj.printer = Obj(lookup_object=lambda name,d:port)
+                obj.printer = Obj(lookup_object=lambda name,d:Obj(print_hooks=port))
                 obj.plan, obj.sensor_name = {}, 'test'
                 obj.bind()
                 self.assertFalse(getattr(obj,'ready_for_heat',False) or getattr(obj,'available',False))

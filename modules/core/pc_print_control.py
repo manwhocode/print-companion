@@ -119,9 +119,11 @@ class PrintControl:
                     self.snapshot(display=display,manual=True,acknowledge_fault=True);can_ack_fault=True
                 except Exception:pass
         progress=s.get('virtual_sdcard',{}).get('progress',0)
+        if not reason and not getattr(self,'start_supported',True) and stats.get('state') in ('standby','complete','cancelled'):
+            reason = 'Companion requires Tornado to start a print.'
         result = {'ready':ready,'state':stats.get('state','unknown'),'filename':stats.get('filename',''),
                 'progress':min(1,max(0,progress)) if numeric(progress) else 0,'duration':stats.get('print_duration',0),'currentJob':identity,'reason':reason,
-                'canStart':ready and stats.get('state') in ('standby','complete','cancelled') and machine.get('main_state') in (0,'IDLE') and machine.get('action_code') in (0,'IDLE'),
+                'canStart':getattr(self,'start_supported',True) and ready and stats.get('state') in ('standby','complete','cancelled') and machine.get('main_state') in (0,'IDLE') and machine.get('action_code') in (0,'IDLE'),
                 'canPause':safe and stats.get('state')=='printing',
                 'canResume':safe and stats.get('state')=='paused' and s.get('pause_resume',{}).get('is_paused') is True and set('xyz').issubset(s.get('toolhead',{}).get('homed_axes','')),
                 'canAcknowledgeBed':can_ack_bed,

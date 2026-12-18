@@ -89,7 +89,7 @@ class Packaging(unittest.TestCase):
             data={'edition':'bespok3d','version':'1','modules':[dict(id='x',optional=True)]}
             def write():(files/'runtime.json').write_text(json.dumps(data))
             write()
-            with patch.object(sys,'path',list(sys.path)):
+            with patch.object(sys,'path',list(sys.path)), patch('pc_runtime.packages',None):
                 self.assertEqual(mount(files),[])
                 data['modules'][0]['optional']=False
                 write()
@@ -107,6 +107,7 @@ class Packaging(unittest.TestCase):
         self.assertIsNone(profiles.SplitPrintSpeed.attach(printer,None,None))
         dryer=object.__new__(U1Dryer)
         dryer.printer=printer
+        dryer.sensor_name='chamber'
         dryer.bind()
         with self.assertRaises(ValueError):dryer.guard(True)
         with self.assertRaises(ValueError):FeederSettings(None,None).apply({})
@@ -172,6 +173,10 @@ class Packaging(unittest.TestCase):
         config=Mock()
         hook=photos.CameraFinishHook(config)
         hook.connect()
+        stats = config.get_printer().lookup_object().get_status
+        stats.return_value = dict(filename='cube.gcode', state='printing')
+        hook.events.start()
+        stats.return_value['state'] = 'complete'
         started,release,done=threading.Event(),threading.Event(),threading.Event()
         def slow(*args):
             started.set()
@@ -179,10 +184,10 @@ class Packaging(unittest.TestCase):
             done.set()
         hook.capture=Mock(side_effect=slow)
         try:
-            hook.finish()
+            hook.events.stop()
             self.assertTrue(started.wait(1))
             self.assertFalse(done.is_set())
-            hook.finish()
+            hook.events.stop()
             hook.capture.assert_called_once()
         finally:
             release.set()

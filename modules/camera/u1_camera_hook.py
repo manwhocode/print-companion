@@ -17,19 +17,20 @@ class CameraFinishHook:
         self.printer.register_event_handler('klippy:ready', self.connect)
 
     def connect(self):
-        self.stats = self.printer.lookup_object('print_stats')
-        self.printer.register_event_handler('print_stats:complete', self.finish)
+        self.events = PrintEnd(self.printer, self.finished)
         self.status['installed'] = True
 
     def get_status(self, eventtime=None):
         return dict(self.status)
 
-    def finish(self, *args):
+    def finished(self, state, filename):
+        if state == 'complete' and filename:
+            self.finish(filename)
+
+    def finish(self, name):
         if not self.busy.acquire(False):
             return
         try:
-            now = self.printer.get_reactor().monotonic()
-            name = self.stats.get_status(now).get('filename', '')
             threading.Thread(target=self.capture, args=(name, time.time()+7), daemon=True).start()
         except Exception:
             self.busy.release()

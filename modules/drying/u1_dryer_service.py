@@ -48,16 +48,20 @@ class Dryer:
    if payload.get('confirmed') is not True:raise ValueError('Проверьте размещение и термостойкость катушки.')
    if calibrating(store) or store.scheduler.active:raise ValueError('Сначала отмените расписание печати или дождитесь калибровки.')
    if night_active(store):raise ValueError('Выключите ночной режим и дождитесь штатного управления крышкой.')
+  current=self.state()
+  if action in ('start','resume'):
+   if current.get('available') is not True:
+    raise ValueError('Сушка недоступна. Требуется защита старта печати и контроль температуры камеры в u1-base.')
    queue=self.api('/server/job_queue/status')
    if queue.get('queued_jobs') or queue.get('queue_state') not in ('paused','ready'):raise ValueError('В штатной очереди есть задания.')
-  if self.state().get('commandVersion',0)<2:raise ValueError('Модуль сушки требует обновления команд. Обновление разрешено только после окончания печати.')
+  if current.get('commandVersion',0)<2:raise ValueError('Модуль сушки требует обновления команд. Обновление разрешено только после окончания печати.')
   script=DRYER_COMMAND_PREFIX+action.upper()
   if action=='start':
    temp,seconds,limit=payload.get('temperature'),payload.get('seconds'),payload.get('limit');validate(temp,seconds,limit)
    mode=payload.get('mode','bed');chamber=payload.get('chamberTarget',0)
    if mode not in ('bed','chamber'):raise ValueError('Invalid drying mode')
    if mode=='chamber':
-    if self.state().get('commandVersion',0)<3:raise ValueError('Модуль сушки требует обновления команд. Обновление разрешено только после окончания печати.')
+    if current.get('commandVersion',0)<3:raise ValueError('Модуль сушки требует обновления команд. Обновление разрешено только после окончания печати.')
     if type(chamber) not in (int,float) or not math.isfinite(chamber) or not 25<=chamber<=min(55,limit-3):raise ValueError('Chamber target must be 25–55 °C and below the safety limit by 3 °C')
    script+=' TEMP=%g SECONDS=%g LIMIT=%g CONFIRM=1 MODE=%s CHAMBER=%g'%(temp,seconds,limit,mode,chamber)
   elif action=='resume':script+=' CONFIRM=1'

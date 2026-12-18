@@ -1,13 +1,10 @@
 class U1Dryer(DryerController):
     def bind(self):
         port = self.printer.lookup_object('pc_print_events', None)
-        self.ready_for_heat = False
-        if port is None or getattr(port, 'api_version', 0) != 1:
-            return
-        # Both registrations must succeed before the command can request heat.
-        port.register_start_guard('print-companion-drying', self.check_print)
-        port.register_temperature_observer('print-companion-drying', self.sensor_name, self.sample)
-        self.ready_for_heat = True
+        self.ready_for_heat = bind_events(port, 'print-companion-drying', [
+            ('register_start_guard', self.check_print),
+            ('register_temperature_observer', self.sample, self.sensor_name),
+        ])
 
     def sample(self, *args):
         self.last_chamber_sample = self.reactor.monotonic()

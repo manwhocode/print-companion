@@ -11,8 +11,17 @@ def digest(value):
 def numeric(value, low=0, high=1e12):
     return type(value) in (float,int) and math.isfinite(value) and low <= value <= high
 
+def websocket_client():
+    # Probe in the service interpreter, not Moonraker's environment.
+    try:
+        from tornado.websocket import websocket_connect
+    except (ImportError, OSError) as exc:
+        raise RuntimeError('Companion requires Tornado for WebSocket connections') from exc
+    return websocket_connect
+
+
 async def _native_start(filename, options):
-    from tornado.websocket import websocket_connect
+    websocket_connect = websocket_client()
     socket = await websocket_connect('ws://127.0.0.1:7125/websocket',connect_timeout=8,max_message_size=4*1024*1024)
     try:
         await socket.write_message(json.dumps({'jsonrpc':'2.0','id':1,'method':'server.files.start_local_print','params':{'path':filename,'options':options}}))

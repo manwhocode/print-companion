@@ -132,6 +132,8 @@ class Handler(BaseHTTPRequestHandler):
             from media import settings
             import hashlib
             owner = hashlib.sha256(h['X-Companion-Session'].encode()).hexdigest()
+            if hasattr(broker.store.features, 'refresh_packages'):
+                broker.store.features.refresh_packages()
             value = settings(broker.store.features, data['action'], data['payload'], web_token=owner)
             return self.respond(200, {'ok':True, 'value':value})
         if mode != 'call' or set(data) != {'id','operation','payload','timeoutMs'}:

@@ -1,22 +1,16 @@
 """Version information and user-defined model groups. No printer commands."""
-import json,time,uuid,urllib.request,threading
+import json,uuid
 import re
-from pathlib import Path
 from pc_json import atomic
 from pc_version import VERSION, EDITION
 
 REPO='https://github.com/manwhocode/print-companion'
-_published_at = 0
-def poll(store):
-    global _published_at
-    if _published_at and time.monotonic()-_published_at<15:return
-    state=info()
-    store.put('b3_print_companion','u1_companion_update_v1',{**state,'updatedAt':time.time()})
-    _published_at=time.monotonic()
 
 def info(force=False):
-    return dict(installed=VERSION, latest=VERSION, edition=EDITION, updateAvailable=False,
-                checkFailed=False, checking=False, repository=REPO)
+    # The browser checks the public release channel. The worker knows only its own version.
+    return dict(installed=VERSION, latest=None, edition=EDITION, updateAvailable=None,
+                checked=False, checkFailed=False, checking=False, repository=REPO)
+
 
 def models(store,operation,payload):
     path=store.folder/'favorite-models.json'

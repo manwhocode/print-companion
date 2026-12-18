@@ -40,9 +40,14 @@ def night_active(store):
 def calibrating(store):
     if store.calibration_jobs is not None:
         return store.calibration_jobs.active
-    if 'calibration' in getattr(store, 'failed_services', ()):
-        raise ValueError('Check calibration state before continuing')
-    return False
+    folder = getattr(store,'folder',None)
+    if folder is None:
+        return False
+    # An absent plugin cannot attest to an idle printer. Keep a pending job
+    # protected without disabling unrelated operations for a clean install.
+    return saved(folder/'calibration-jobs').get('state') in {
+        'starting','loading','calibrating','saving','finishing'
+    }
 
 
 def bind(store, execute, start):
@@ -52,19 +57,28 @@ def bind(store, execute, start):
     api, folder = store.api, store.folder
     store.filament_unload = FilamentUnload(api, execute)
     store.installed_services = set()
-    store.failed_services = set()
+    from pc_runtime import packages
+    store.failed_services = {key for key, issue in (packages.issues if packages else {}).items()
+                             if key in SERVICES and issue != 'missing'}
     # Instant print and manual pause always have the same safety checks and ledgers.
     schedule = None
-    if find_spec('u1_scheduler'):
+    if 'schedule' not in store.failed_services and find_spec('u1_scheduler'):
         try:
             schedule = import_module('u1_scheduler')
         except Exception:
             store.failed_services.add('schedule')
             logging.warning('Cannot load scheduler. Automatic starts disabled.')
     if schedule:
-        store.installed_services.add('schedule')
-    store.scheduler = (schedule.Scheduler if schedule else PrintStart)(api, folder / 'schedule', start=start)
-    store.timed_pause = (schedule.TimedPause if schedule else PrintControl)(api, folder / 'timed-pause')
+        try:
+            store.scheduler = schedule.Scheduler(api, folder/'schedule', start=start)
+            store.timed_pause = schedule.TimedPause(api, folder/'timed-pause')
+            store.installed_services.add('schedule')
+        except Exception:
+            store.failed_services.add('schedule')
+            logging.warning('Cannot initialize scheduler. Automatic starts disabled.')
+    if 'schedule' not in store.installed_services:
+        store.scheduler = PrintStart(api, folder/'schedule', start=start)
+        store.timed_pause = PrintControl(api, folder/'timed-pause')
     factories = {
         'calibration': ('calibration_jobs', lambda m: m.CalibrationJobs(api, folder/'calibration-jobs', execute)),
         'maintenance': ('maintenance', lambda m: m.Maintenance(api)),
@@ -78,7 +92,7 @@ def bind(store, execute, start):
             continue
         if key in factories:
             setattr(store, factories[key][0], None)
-        if not find_spec(name):
+        if key in store.failed_services or not find_spec(name):
             continue
         try:
             module = import_module(name)

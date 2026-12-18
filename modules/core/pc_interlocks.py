@@ -4,6 +4,8 @@ import json
 
 
 def require_allowed(self, operation, payload):
+    if operation == 'dryer_action' and payload.get('action') in ('cancel','pause'):
+        return  # Removing heat must remain possible during an interlock.
     if operation.startswith('quiet_'):
         operation = 'feeder_' + operation[6:]
     if operation in (

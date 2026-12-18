@@ -27,6 +27,11 @@ def render(p, out, edition):
         shutil.copyfile(p,out)
         return
     t=p.read_text('utf8')
+    # Klipper copies each extra alone. Inline shared integration helpers at build time.
+    if p.name in ('u1_camera_hook.py','u1_magnet_pause.py'):
+        t += '\n\n' + (ROOT/'integration/job_end.py').read_text('utf8')
+    if edition=='bespok3d' and p.name in ('u1_dryer.py','u1_magnet_pause.py','u1_filament_profiles.py'):
+        t += '\n\n' + (ROOT/'integration/event_bindings.py').read_text('utf8')
     if p.name=='u1_filament_profiles.py':
         # Klipper loads one extra. Include the same job policies in either adapter
         # without touching the Python search path on the printer.
@@ -82,7 +87,9 @@ def payload(files,k,edition):
         shutil.copytree(ASSETS/'files/licenses',files/'licenses',
                         ignore=shutil.ignore_patterns('node-license.txt','Node.js-LICENSE.txt'))
         save(files/'runtime.json',dict(version=VERSION,edition=edition,modules=[
-             dict(id=plugin(key),optional=key in OPTIONAL) for key in MODULES if key not in ('core','home')]))
+             dict(id=plugin(key),optional=key in OPTIONAL,
+                  backend=sorted(path.name for path in (ROOT/'modules'/key).glob('*.py')))
+             for key in MODULES if key not in ('core','home')]))
         save(files/'backend/pc_version.py',f'VERSION = {VERSION!r}\nEDITION = {edition!r}\n')
     elif k=='runtime':
         extract_runtime(files/'runtime', True)
@@ -213,10 +220,14 @@ def validate_package(z,source):
             n=row['path']=row['path'].replace('\\','/')
             if n.startswith('/') or '..' in n.split('/') or not n.startswith(('files/','doc/')):
                 raise ValueError(n)
-            if n=='files/runtime/node': row['mode']='755'
+            if n=='files/runtime/node':
+                if os.name=='nt': row['mode']='755'
+                elif row['mode']!='755': raise ValueError('Node must be executable before signing')
             if sha(f.read(n))!=row['sha256'] or sha((source/m['name']/n).read_bytes())!=row['sha256']:
                 raise ValueError(n)
         if set(f.namelist())!={v['path'] for v in m['files']}|{'manifest.json'}:raise ValueError(z)
+        if os.name!='nt':
+            return  # Keep the Linux builder output byte-for-byte intact.
         tmp=z.with_suffix('.tmp')
         with zipfile.ZipFile(tmp,'w',compression=zipfile.ZIP_DEFLATED) as out:
             for n in f.namelist():

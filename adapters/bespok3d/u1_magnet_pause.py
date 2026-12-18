@@ -1,15 +1,14 @@
 class U1MagnetPause(MagnetController):
     def bind(self):
         port = self.printer.lookup_object('pc_print_events', None)
-        if port is None or getattr(port, 'api_version', 0) != 1:
+        self.available = bind_events(port, 'print-companion-magnets', [
+            ('register_after_layer', self.layer_changed),
+            ('register_after_pause', self.paused),
+            ('register_before_resume', self.resume_guard),
+            ('register_after_resume', self.resumed),
+        ])
+        if not self.available:
             self.plan.update(state='unsupported', message='Waiting for u1-base pause and layer events')
-            return
-        owner = 'print-companion-magnets'
-        port.register_after_layer(owner, self.layer_changed)
-        port.register_after_pause(owner, self.paused)
-        port.register_before_resume(owner, self.resume_guard)
-        port.register_after_resume(owner, self.resumed)
-        self.available = True
 
     def paused(self):
         self.cycle += 1

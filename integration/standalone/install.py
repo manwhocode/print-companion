@@ -51,7 +51,19 @@ def query(keys):
     with urllib.request.urlopen('http://127.0.0.1:7125/printer/objects/query?'+keys,timeout=4) as r:
         return json.load(r)['result']['status']
 
-def preflight():
+def check_machine(rollback=False):
+    if rollback:
+        # A configuration error at startup can leave no queryable objects.
+        # Never treat shutdown, a timeout or a disconnected host as idle.
+        with urllib.request.urlopen('http://127.0.0.1:7125/printer/info',timeout=4) as response:
+            info=json.load(response)['result']
+        if info['state']=='error' and Path(info.get('config_file','')).resolve()==(CONFIG/'printer.cfg').resolve():
+            return
+        if info['state']!='ready':
+            raise ValueError('Cannot confirm Klipper is idle or failed at startup')
+    check_idle(query('webhooks&print_stats&idle_timeout&machine_state_manager&exception_manager&print_task_config&extruder&extruder1&extruder2&extruder3&heater_bed'))
+
+def preflight(rollback=False):
     if not hasattr(os,'geteuid') or os.geteuid()!=0 or not Path('/oem/.debug').exists():
         raise ValueError('Requires U1 SSH, persistent system changes enabled and root')
     if any(B3.glob('print-companion*')) or Path('/etc/init.d/S98u1-spool-accounting').exists():
@@ -62,7 +74,7 @@ def preflight():
         source=(EXTRAS.parent if k=='gcode' else EXTRAS)/(k+'.py')
         if digest(source.read_bytes())!=h:
             raise ValueError('Unsupported Klipper version: '+k)
-    check_idle(query('webhooks&print_stats&idle_timeout&machine_state_manager&exception_manager&print_task_config&extruder&extruder1&extruder2&extruder3&heater_bed'))
+    check_machine(rollback)
     for sub,states in {'schedule':['armed','starting'],'timed-pause':['armed','pausing','waiting_pause','resuming','checking_resume'],
                        'drying':['heating','running','paused','interrupted'],'magnet-pauses':['armed','active','pausing','waiting_insertion'],
                        'calibration-jobs':['starting','loading','calibrating','saving','finishing']}.items():
@@ -110,15 +122,24 @@ def reload_services():
     run('nginx','-s','reload')
     run('/etc/init.d/S60klipper','restart')
 
-def restore(journal):
+def restore(journal,manual=False):
+    if any(p.is_symlink() for p in (BASE, journal.parent, journal)):
+        raise ValueError('Unexpected recovery link')
     rows=json.loads(journal.read_text())
     allowed={CONFIG/'printer.cfg',SITE,INIT,CONFIG/'print-companion-cli.cfg'}|{EXTRAS/(k+'.py') for k in NAMES}
-    if set(Path(v['path']) for v in rows)!=allowed:raise ValueError('Invalid recovery journal')
+    if len(rows)!=len(allowed) or set(Path(v['path']) for v in rows)!=allowed:raise ValueError('Invalid recovery journal')
     for i,r in enumerate(rows):
         p=Path(r['path'])
         actual=digest(p.read_bytes()) if p.is_file() else None
         if p.is_symlink() or actual not in (r['before'],r['after']):raise ValueError('Modified since install: '+str(p))
-        if r['before'] and digest((journal.parent/str(i)).read_bytes())!=r['before']:raise ValueError('Invalid backup')
+        if (p in (CONFIG/'printer.cfg',SITE)) != bool(r['before']):
+            raise ValueError('Invalid recovery target')
+        if r['before']:
+            backup=journal.parent/str(i)
+            if backup.is_symlink() or digest(backup.read_bytes())!=r['before']:
+                raise ValueError('Invalid backup')
+    if manual:
+        preflight(rollback=True)
     if INIT.exists():run(INIT,'stop')
     for i,r in reversed(list(enumerate(rows))):
         p=Path(r['path'])
@@ -134,30 +155,42 @@ def install(plan):
     if shutil.disk_usage(BASE.parent).free<sum(p.stat().st_size for p in BUNDLE.rglob('*') if p.is_file())+64*1024**2:
         raise ValueError('Insufficient free space')
     if BASE.exists():raise ValueError('Existing installation. Review the saved backup first')
-    BASE.mkdir(mode=0o755)
-    backup=BASE/'backup';backup.mkdir(mode=0o700)
-    journal=backup/'manifest.json'
-    rows=[]
-    for i,(p,data) in enumerate(plan.items()):
-        meta=None;before=None
-        if p.exists():
-            st=p.stat();meta=[st.st_mode&0o777,st.st_uid,st.st_gid]
-            raw=p.read_bytes()
-            (backup/str(i)).write_bytes(raw)
-            before=digest(raw)
-        rows.append(dict(path=str(p),before=before,after=digest(data),owner=meta))
-    journal.write_text(json.dumps(rows,indent=2))
-    shutil.copytree(BUNDLE,BASE/'current')
-    verify(BASE/'current')
-    for p in (BASE/'current').rglob('*'):
-        p.chmod(0o755 if p.is_dir() or p.name=='node' else 0o644)
-    (BASE/'current').chmod(0o755)
-    BASE.chmod(0o755)
-    if not DATA.exists():
-        DATA.mkdir(mode=0o700)
-        os.chown(DATA,lava.pw_uid,lava.pw_gid)
-    preflight()
-    if planned()!=plan:raise ValueError('Configuration changed during staging')
+    # Stage on the target filesystem. A failed copy cannot reserve the live
+    # installation path, modify stock files or trigger a service restart.
+    with tempfile.TemporaryDirectory(prefix='.companion-stage-',dir=BASE.parent) as tmp:
+        staged=Path(tmp)/'install'
+        staged.mkdir(mode=0o700)
+        backup=staged/'backup';backup.mkdir(mode=0o700)
+        journal=backup/'manifest.json'
+        rows=[]
+        for i,(p,data) in enumerate(plan.items()):
+            meta=None;before=None
+            if p.exists():
+                st=p.stat();meta=[st.st_mode&0o777,st.st_uid,st.st_gid]
+                raw=p.read_bytes()
+                (backup/str(i)).write_bytes(raw)
+                before=digest(raw)
+            rows.append(dict(path=str(p),before=before,after=digest(data),owner=meta))
+        journal.write_text(json.dumps(rows,indent=2))
+        shutil.copytree(BUNDLE,staged/'current')
+        verify(staged/'current')
+        for p in (staged/'current').rglob('*'):
+            p.chmod(0o755 if p.is_dir() or p.name=='node' else 0o644)
+        (staged/'current').chmod(0o755)
+        staged.chmod(0o755)
+        if not DATA.exists():
+            DATA.mkdir(mode=0o700)
+            try:
+                os.chown(DATA,lava.pw_uid,lava.pw_gid)
+            except BaseException:
+                DATA.rmdir()
+                raise
+        preflight()
+        if planned()!=plan:raise ValueError('Configuration changed during staging')
+        if BASE.is_symlink() or BASE.exists():
+            raise ValueError('Concurrent install')
+        staged.rename(BASE)
+    journal=BASE/'backup/manifest.json'
     try:
         for (p,data),row in zip(plan.items(),rows):
             if (digest(p.read_bytes()) if p.exists() else None)!=row['before']: raise ValueError('Concurrent edit')
@@ -193,10 +226,11 @@ def main():
     action=parser.parse_args().action
     print('Verified',verify(BUNDLE),'files')
     if action=='verify':return
-    preflight()
     if action=='rollback':
-        restore(BASE/'backup/manifest.json')
+        preflight(rollback=True)
+        restore(BASE/'backup/manifest.json',manual=True)
         return
+    preflight()
     if BASE.exists():raise ValueError('Already installed. Review rollback before a fresh install')
     plan=planned()
     print('Targets',*[str(p) for p in plan],sep='\n')

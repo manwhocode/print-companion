@@ -1,4 +1,4 @@
-"""One release tag identifies a single package. CI never signs or promotes a release."""
+"""Validate edition and package selection before QA or a manual release build."""
 from pathlib import Path
 import hashlib, json, os, sys
 

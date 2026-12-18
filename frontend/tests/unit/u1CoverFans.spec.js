@@ -1,6 +1,33 @@
-import { expect, it } from 'vitest'
-import { coverCommand } from '@/utils/u1CoverFans'
-const cover={power_detected:true,mode:1,desired_chamber_temp:42,critical_chamber_temp:45,inner_fan:{speed:0,delay:0},exhaust_fan:{speed:.6,speed_threshold:.6}}
-it('zero keeps dynamic protection',()=>{expect(coverCommand(cover,'exhaust',0)).toBe('SET_PURIFIER_MODE MODE=1 DESIRE_TEMP=42 ALARM_TEMP=45 FAN_SPEED=0 DYNAMIC_FAN_CONTROL=1')})
-it('only lid fans without configuration writes',()=>{expect(coverCommand(cover,'inner',0)).toBe('SET_PURIFIER FAN=inner SPEED=0');expect(coverCommand({...cover,mode:0},'exhaust',50)).toBe('SET_PURIFIER FAN=exhaust SPEED=0.5')})
-it('rejects unavailable or unsafe modes and input',()=>{for(const p of [{...cover,power_detected:false},{...cover,mode:2},{...cover,desired_chamber_temp:NaN}])expect(()=>coverCommand(p,'exhaust',0)).toThrow();for(const n of [-1,101,NaN,1.5])expect(()=>coverCommand(cover,'inner',n)).toThrow()})
+import { afterEach, expect, it, vi } from 'vitest'
+import { setCoverFan } from '@/utils/u1CoverFans'
+import { printerApi } from '@/utils/u1PrinterApi'
+vi.mock('@/utils/u1PrinterApi', () => ({printerApi:{fan:vi.fn()}}))
+vi.mock('@/plugins/i18n', () => ({u1t:s=>s}))
+const cover = {power_detected:true, mode:1, desired_chamber_temp:42, critical_chamber_temp:45,
+  inner_fan:{speed:0,delay:0}, exhaust_fan:{speed:.6,speed_threshold:.6}}
+const ready = {purifier:cover, webhooks:{state:'ready'}, exception_manager:{exceptions:[]},
+  'temperature_sensor cavity':{temperature:35}}
+afterEach(() => vi.resetAllMocks())
+
+it('zero only changes exhaust speed after checking dynamic protection', async () => {
+  printerApi.fan.mockResolvedValue({state:'success'})
+  await setCoverFan(ready,'exhaust',0)
+  expect(printerApi.fan.mock.calls).toEqual([['exhaust',0]])
+})
+it('sends only lid fan and percent without configuration writes', async () => {
+  printerApi.fan.mockResolvedValue({state:'success'})
+  await setCoverFan(ready,'inner',0)
+  await setCoverFan({...ready,purifier:{...cover,mode:0}},'exhaust',50)
+  expect(printerApi.fan.mock.calls).toEqual([['inner',0],['exhaust',50]])
+})
+it('rejects unsafe modes, invalid temperatures, faults and input before calling the printer', async () => {
+  for (const p of [{power_detected:false},{mode:2},{desired_chamber_temp:NaN},{critical_chamber_temp:42}]) {
+    await expect(setCoverFan({...ready,purifier:{...cover,...p}},'exhaust',0)).rejects.toThrow()
+  }
+  for (const t of [undefined,0,42,45,NaN]) {
+    await expect(setCoverFan({...ready,'temperature_sensor cavity':{temperature:t}},'exhaust',0)).rejects.toThrow()
+  }
+  await expect(setCoverFan({...ready,exception_manager:{exceptions:[{}]}},'inner',0)).rejects.toThrow()
+  for (const n of [-1,101,NaN,1.5]) await expect(setCoverFan(ready,'inner',n)).rejects.toThrow()
+  expect(printerApi.fan).not.toHaveBeenCalled()
+})

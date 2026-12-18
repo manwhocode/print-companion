@@ -1,10 +1,10 @@
 class U1MagnetPause(MagnetController):
     def bind(self):
-        port = self.printer.lookup_object('pc_print_events', None)
+        port = sd_print_hooks(self.printer)
         self.available = bind_events(port, 'print-companion-magnets', [
             ('register_after_layer', self.layer_changed),
             ('register_after_pause', self.paused),
-            ('register_before_resume', self.resume_guard),
+            ('register_before_restore', self.resume_guard),
             ('register_after_resume', self.resumed),
         ])
         if not self.available:

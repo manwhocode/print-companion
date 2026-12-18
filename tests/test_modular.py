@@ -306,7 +306,8 @@ class ProfileCapabilities(unittest.TestCase):
         vsd = Obj(work_timer=None,current_file=Obj(name=str(self.file)),file_position=0,
                   cmd_from_sd=False,is_cmd_from_sd=lambda:True)
         settings = {n:dict(max_temp=300) for n in ('extruder','extruder1','extruder2','extruder3','heater_bed')}
-        objects = {'pc_print_events':port, 'virtual_sdcard':vsd, 'print_task_config':task,
+        vsd.print_hooks = port
+        objects = {'virtual_sdcard':vsd, 'print_task_config':task,
                    'gcode':Mock(), 'webhooks':Mock(), 'print_stats':Obj(state='printing'),
                    'configfile':Obj(get_status=lambda t:dict(settings=settings)),
                    'toolhead':Obj(get_extruder=lambda:Obj(get_name=lambda:'extruder',

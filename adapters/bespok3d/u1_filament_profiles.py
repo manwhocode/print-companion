@@ -1,13 +1,10 @@
-"""Integration proposal v1. No stock method reassignment or command replacement."""
+"""Consume the optional u1-base SD, command and motion registrations."""
 def supports(owner, *methods):
     return all(callable(getattr(owner, method, None)) for method in methods)
 
 
 def print_events(printer):
-    # Local contract for testing. Activate only complete, versioned lifecycle support.
-    events = printer.lookup_object('pc_print_events', None)
-    if getattr(events, 'api_version', None) != 1:
-        return None
+    events = sd_print_hooks(printer)
     if not supports(events, 'register_before_resume', 'register_line_filter', 'register_end'):
         return None
     return events
@@ -24,6 +21,9 @@ class SplitPrintSpeed(SpeedPolicy):
     def bind(self):
         # Enrol motion with the lifecycle group so it cannot outlive a failed bind.
         pass
+
+    def wants_move(self, line):
+        return self.pending is not None and self.pending == line
 
     def motion(self, line, origin, target, speed):
         pending, self.pending = self.pending, None
@@ -42,7 +42,7 @@ class U1FilamentProfiles(ProfileController):
                     ('register_line_filter', self.filter_line),
                     ('register_end', self.release)]
         if self.split_speed and self.split_speed.motion_enabled:
-            bindings.append(('register_motion_filter', self.split_speed.motion))
+            bindings.append(('register_motion_filter', self.split_speed.motion, self.split_speed.wants_move))
         if not bind_events(port, self.OWNER, bindings):
             self.split_speed = None
             self.status.update(state='unsupported', message='Waiting for u1-base print lifecycle and line filter')

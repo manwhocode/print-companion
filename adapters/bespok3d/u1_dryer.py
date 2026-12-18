@@ -1,6 +1,6 @@
 class U1Dryer(DryerController):
     def bind(self):
-        port = self.printer.lookup_object('pc_print_events', None)
+        port = sd_print_hooks(self.printer)
         self.ready_for_heat = bind_events(port, 'print-companion-drying', [
             ('register_start_guard', self.check_print),
             ('register_temperature_observer', self.sample, self.sensor_name),

@@ -37,7 +37,7 @@
 <script lang="ts">
 import Vue from 'vue'
 import { Component, Prop } from 'vue-property-decorator'
-import { readU1Item } from '@/utils/u1DataClient'
+import { readU1Item } from '@/utils/u1PrinterApi'
 import translations from '@/locales/pc-feedback.json'
 @Component
 export default class B3Feedback extends Vue {

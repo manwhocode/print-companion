@@ -52,7 +52,7 @@
 import Vue from 'vue'
 import { Component, Prop, Watch } from 'vue-property-decorator'
 import { mdiRocketLaunchOutline } from '@mdi/js'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 import text from '@/utils/flowText.json'
 interface Context {
   heads:({id:string;name:string;manufacturer:string;hex:string;material:string}|null)[]

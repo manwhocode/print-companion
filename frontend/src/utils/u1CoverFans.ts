@@ -1,5 +1,5 @@
 import { u1t } from '@/plugins/i18n'
-import { httpClientActions as http } from '@/api/httpClientActions'
+import { printerApi } from './u1PrinterApi'
 
 export type Fan = 'exhaust' | 'inner'
 type Level = {speed:number; delay:number; speed_threshold:number}
@@ -11,7 +11,7 @@ export interface Cover {
   exhaust_fan:Level
   inner_fan:Level
 }
-interface Status {
+export interface CoverStatus {
   purifier:Cover
   'temperature_sensor cavity'?:{temperature:number}
   webhooks?:{state:string}
@@ -19,17 +19,14 @@ interface Status {
 }
 
 export async function coverStatus () {
-  const {data} = await http.get<{result:{status:Status}}>(
-    '/printer/objects/query?purifier&temperature_sensor%20cavity=temperature&webhooks=state&exception_manager=exceptions',
-    {timeout:3500})
-  const status = data.result.status
+  const status = await printerApi.cover()
   if (!status.purifier || status.webhooks?.state!=='ready') throw new Error(u1t('Нет готового соединения с принтером'))
   return status
 }
 
 // U1's native control/purifier accepts integer percent, not a 0..1 duty cycle.
 // Do not change the mode, delay, work counter, minimum fan speed or thermal limits.
-export async function setCoverFan (status:Status, fan:Fan, percent:number) {
+export async function setCoverFan (status:CoverStatus, fan:Fan, percent:number) {
   const p = status.purifier
   if (!p.power_detected) throw new Error(u1t('Крышка не подключена.'))
   if (!['inner','exhaust'].includes(fan) || !Number.isInteger(percent) || percent<0 || percent>100) {
@@ -48,7 +45,6 @@ export async function setCoverFan (status:Status, fan:Fan, percent:number) {
     if (typeof t!=='number' || !Number.isFinite(t) || !Number.isFinite(desired) || !Number.isFinite(alarm) ||
         t<=0 || t>=desired || desired>=alarm) throw new Error(u1t('Не подтверждены температурные защиты камеры.'))
   }
-  const {data} = await http.post<{result:{state:string}}>('/printer/control/purifier',
-    { fan, speed:percent },{timeout:4500})
-  if (data.result?.state!=='success') throw new Error('Rejected')
+  const result = await printerApi.fan(fan, percent)
+  if (result?.state!=='success') throw new Error('Rejected')
 }

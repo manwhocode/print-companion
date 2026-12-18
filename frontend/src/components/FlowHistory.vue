@@ -30,8 +30,7 @@
 <script lang="ts">
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { httpClientActions as http } from '@/api/httpClientActions'
-import { readU1Item } from '@/utils/u1DataClient'
+import { readU1Item, printerApi } from '@/utils/u1PrinterApi'
 import type { UsageRecord, UsageRow } from '@/utils/u1SpoolStats'
 import FlowResult from './FlowResult.vue'
 import copy from '@/utils/calibrationCopy.json'
@@ -70,7 +69,7 @@ export default class FlowHistory extends Vue {
       const [usage,inventory,history]=await Promise.all([
         readU1Item<Usage>('u1_spool_usage_v1').then(r=>r.data.result.value).catch(()=>null),
         readU1Item<{spools:Spool[]}>('u1_spool_inventory_v1').then(r=>r.data.result.value).catch(()=>null),
-        http.get<{result:{jobs:Job[]}}>('/server/history/list?limit=50&order=desc',{timeout:6000}).then(r=>r.data.result.jobs).catch(()=>null)
+        printerApi.history<Job>().catch(()=>null)
       ])
       this.inventory=inventory?.spools||[]
       const archived=new Set(usage?.archivedRecords||[])

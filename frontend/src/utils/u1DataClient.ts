@@ -1,3 +1,4 @@
+import { printerStream } from './u1Live'
 import { localizeU1Result } from '@/utils/u1LocaleMessages'
 import { u1t } from '@/plugins/i18n'
 import { invalidateItemReads } from './u1ItemReads'
@@ -33,9 +34,12 @@ async function exchange<T> (action: 'challenge'|'open'|'call', data: unknown, ti
 }
 
 async function authorize () {
+  const initial = printerStream.session
   const {challenge} = await exchange('challenge',{},5000)
   if (typeof challenge!=='string' || !/^[0-9a-f]{64}$/.test(challenge)) throw new Error('Invalid challenge')
+  if (initial !== printerStream.session) throw new Error('Printer connection changed')
   await http.post('/server/database/item',{namespace:'b3_pc_grants',key:challenge,value:1},{timeout:6000})
+  if (initial !== printerStream.session) throw new Error('Printer connection changed')
   const {token} = await exchange('open',{challenge},6000)
   if (typeof token!=='string' || !/^[0-9a-f]{64}$/.test(token)) throw new Error('Invalid session')
   return token as string
@@ -44,13 +48,15 @@ async function authorize () {
 function session () {
   if (!grant || Date.now() >= validUntil) {
     validUntil = Date.now()+540000
-    grant = authorize().catch(error => { grant=undefined; throw error })
+    const pending = authorize().catch(error => { if (grant === pending) grant=undefined; throw error })
+    grant = pending
   }
   return grant
 }
 
 async function request<T> (operation: string, payload: unknown, timeoutMs: number, expiresAt?: number): Promise<T> {
   const id = uuid()
+  const initial = printerStream.session
   const deadline = Math.min(Date.now()+timeoutMs, expiresAt===undefined ? Infinity : expiresAt*1000)
   const unavailable = () => new Error(u1t("Сервис пока не ответил. Обновите данные перед повторной записью. Запрос ") + id)
   for (let attempt=0;attempt<2;attempt++) {
@@ -59,9 +65,10 @@ async function request<T> (operation: string, payload: unknown, timeoutMs: numbe
     try {
       const token = await auth
       const remaining = Math.min(operation==='recovery_resume' ? 1800000 : 300000, Math.floor(deadline-Date.now()))
-      if (remaining<=0) throw unavailable()
+      if (remaining<=0 || initial !== printerStream.session) throw unavailable()
       result = await exchange<T>('call',{id,operation,payload,timeoutMs:remaining},remaining,token)
     } catch { throw unavailable() }
+    if (initial !== printerStream.session) throw unavailable()
     // A verified, pre-dispatch 401 is the only replay-safe response.
     if (result.renew===true) {
       if (grant===auth) grant=undefined
@@ -78,10 +85,18 @@ const reads = new Map<string,Promise<unknown>>()
 const shared = new Set(['print_player_state','flow_state','night_state','calibration_run_state',
   'filament_unload_state','schedule_state','dryer_state','maintenance_state','companion_info',
   'timed_pause_state','magnet_state','recovery_state'])
-function invalidateReads () {
+export function invalidateReads () {
   reads.clear()
   invalidateItemReads()
 }
+printerStream.subscribe(changes => {
+  if (changes.has('reset')) {
+    grant = undefined
+    invalidateReads()
+  } else if (changes.has('job') || changes.has('connected')) {
+    reads.clear()
+  }
+})
 export function u1DataRequest<T> (operation:string, payload:unknown={}, timeoutMs=90000, expiresAt?:number):Promise<T> {
   const shape = shared.has(operation) ? JSON.stringify(payload) : null
   const panel = operation === 'print_player_state' && shape === '{"panel":true}'

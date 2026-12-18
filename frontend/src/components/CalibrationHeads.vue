@@ -8,7 +8,7 @@
 <script lang="ts">
 import Vue from 'vue'
 import { Component, Prop } from 'vue-property-decorator'
-import { httpClientActions as http } from '@/api/httpClientActions'
+import { printerApi, printerStream } from '@/utils/u1PrinterApi'
 import { assignedHeadSpool } from '@/utils/u1HeadSpool'
 import type { TaskConfig } from '@/utils/u1Filament'
 import type U1SpoolInventory from './U1SpoolInventory.vue'
@@ -30,43 +30,63 @@ export default class CalibrationHeads extends Vue {
   get assigned () {
     return this.heads?.map((head,i)=>assignedHeadSpool(head,i,this.inventory)) || []
   }
+  stopStream: (() => void) | null = null
+  change = 0
   mounted () {
+    this.stopStream = printerStream.subscribe(changes => {
+      if (!changes.has('reset') && !changes.has('heads') && !changes.has('connected')) return
+      this.change++
+      if (changes.has('reset')) { this.heads=null; this.inventory=null; return }
+      if (document.hidden) return
+      const task = printerStream.status.print_task_config
+      if (task && this.heads && this.valid(task)) this.show(task)
+      void this.refresh()
+    })
     document.addEventListener('visibilitychange',this.refresh)
     void this.refresh()
   }
   beforeDestroy () {
     this.stopped=true
+    this.stopStream?.()
     window.clearTimeout(this.timer)
     document.removeEventListener('visibilitychange',this.refresh)
   }
+  valid (t:TaskConfig) {
+    return [t?.filament_exist,t?.filament_type,t?.filament_color_rgba].every(v => Array.isArray(v) && v.length===4)
+  }
+  show (t:TaskConfig) {
+    this.heads=Array.from({length:4},(_,i)=>{
+      const loaded=t.filament_exist[i]===true
+      const material=loaded ? (t.filament_type?.[i]||'').trim().toUpperCase() : ''
+      const rgb=loaded ? (t.filament_color_rgba?.[i]||'').slice(0,6).toUpperCase() : ''
+      const hex=/^[0-9A-F]{6}$/.test(rgb)?'#'+rgb:''
+      return {loaded,material,hex,liveMaterial:material,liveHex:hex}
+    })
+  }
   async refresh () {
     window.clearTimeout(this.timer)
-    if(this.stopped || this.busy || document.hidden)return
+    if (this.stopped || this.busy || document.hidden) return
     this.busy=true
+    const generation=this.change
     try {
-      const [result,inventory]=await Promise.all([
-        http.get<{result:{status:{print_task_config:TaskConfig}}}>('/printer/objects/query?print_task_config=filament_type,filament_color_rgba,filament_exist'),
+      const live=printerStream.status.print_task_config
+      const [t,inventory]=await Promise.all([
+        live && this.valid(live) ? live : printerApi.headMaterials().then(s=>s.print_task_config),
         this.readInventory().catch(()=>null)
       ])
-      if(this.stopped)return
-      const t=result.data.result.status.print_task_config
-      if(!Array.isArray(t.filament_exist) || t.filament_exist.length!==4)throw Error('Missing head state')
-      this.heads=Array.from({length:4},(_,i)=>{
-        const loaded=t.filament_exist[i]===true
-        const material=loaded ? (t.filament_type?.[i]||'').trim().toUpperCase() : ''
-        const rgb=loaded ? (t.filament_color_rgba?.[i]||'').slice(0,6).toUpperCase() : ''
-        const hex=/^[0-9A-F]{6}$/.test(rgb)?'#'+rgb:''
-        return {loaded,material,hex,liveMaterial:material,liveHex:hex}
-      })
+      if (this.stopped || generation!==this.change) return
+      if (!this.valid(t)) throw Error('Missing head state')
+      this.show(t)
       this.inventory=inventory
       this.failed=false
     } catch {
+      if (generation!==this.change) return
       this.heads=null
       this.inventory=null
       this.failed=true
     } finally {
       this.busy=false
-      if(!this.stopped && !document.hidden)this.timer=window.setTimeout(this.refresh,5000)
+      if (!this.stopped && !document.hidden) this.timer=window.setTimeout(this.refresh,generation===this.change?5000:100)
     }
   }
 }

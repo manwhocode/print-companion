@@ -23,10 +23,9 @@
   </section>
 </template>
 <script lang="ts">
+import { u1DataRequest, printerApi } from '@/utils/u1PrinterApi'
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
-import { SocketActions } from '@/api/socketActions'
 const copy={
   ru:{about:'Тише при печати и перемещениях. Сравни текущие значения с предлагаемыми. Профиль ограничивает скорость и ускорение, в том числе при бусте.',on:'Тихий режим включён',off:'Тихий режим выключен',pending:'Ожидается перезапуск Klipper',speed:'Скорость, мм/с',accel:'Ускорение, мм/с²',z:'Ускорение Z, мм/с²',corner:'На углах, мм/с',note:'999999 включает StealthChop на всех скоростях. В SHAKE_Z меняется только возврат ускорения Z. Токи моторов и экструдеры сохраняются.',warn:'Печать может идти дольше. StealthChop может снизить крутящий момент и точность. После перезапуска освободи стол и проверь парковку осей перед печатью.',confirm:'Стол свободен. Разрешаю сохранить профиль и перезапустить Klipper.',restart:'Применить сохранённое',enable:'Создать копию и включить',restore:'Вернуть прежние значения',refresh:'Обновить',idle:'Дождись завершения печати и выключения нагрева.',unsupported:'Текущая конфигурация не подходит для этого профиля.',read:'Нет доступа на запись в printer.cfg.',error:'Не удалось подтвердить настройки. Обнови состояние и проверь printer.cfg.',done:'Запрошен перезапуск Klipper. После подключения проверь состояние.'},
   en:{about:'Quieter printing and travel. Compare current and proposed settings. Motion limits also apply to boost.',on:'Quiet mode enabled',off:'Quiet mode disabled',pending:'Klipper restart pending',speed:'Speed, mm/s',accel:'Acceleration, mm/s²',z:'Z acceleration, mm/s²',corner:'Corner speed, mm/s',note:'999999 keeps StealthChop on at all speeds. Only the final Z acceleration reset changes in SHAKE_Z. Motor currents and extruders stay unchanged.',warn:'Printing can take longer. StealthChop may reduce torque and accuracy. Clear the plate and test homing after restart before printing.',confirm:'The plate is clear. Save settings and restart Klipper.',restart:'Apply saved settings',enable:'Back up and enable',restore:'Restore previous values',refresh:'Refresh',idle:'Wait until the printer is idle and heating is off.',unsupported:'Current configuration is incompatible.',read:'printer.cfg is read-only.',error:'Could not verify settings. Refresh and check printer.cfg.',done:'Klipper restart requested. Check status after reconnecting.'},
@@ -68,7 +67,7 @@ export default class QuietMotion extends Vue {
     try {
       const plan=saved.pending?saved:await u1DataRequest<{hash:string}>('quiet_apply',{hash:saved.hash,enabled:!saved.enabled,confirm:true},12000)
       await u1DataRequest('quiet_restart_check',{hash:plan.hash,confirm:true},8000)
-      await SocketActions.printerRestart()
+      await printerApi.restart()
       this.message=this.t.done
     } catch {this.message=this.t.error}
     finally {this.busy=false}

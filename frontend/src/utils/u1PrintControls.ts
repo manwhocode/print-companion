@@ -1,6 +1,4 @@
-import { httpClientActions as http } from '@/api/httpClientActions'
-import { SocketActions } from '@/api/socketActions'
-import { Waits } from '@/globals'
+import { printerApi } from './u1PrinterApi'
 import { u1t } from '@/plugins/i18n'
 import { u1DataRequest } from './u1DataClient'
 
@@ -17,12 +15,11 @@ export function stockControls (profile?: ProfileStatus) {
 }
 
 async function directAdjust (payload: Record<string, unknown>) {
-  const {data} = await http.post<{result:{state:string;speed?:SplitSpeed}}>(
-    '/printer/control/print_companion', payload, {timeout:4500})
-  if (data.result?.state !== 'success' || !data.result.speed) {
+  const result = await printerApi.adjust(payload)
+  if (result?.state !== 'success' || !result.speed) {
     throw new Error(u1t('Дождитесь завершения штатной операции принтера.'))
   }
-  return data.result.speed
+  return result.speed
 }
 
 // Transport selection is made before sending. A timeout must never replay a command.
@@ -38,10 +35,8 @@ export async function adjustHeat (profile: SplitSpeed, zone: HeatZone, op: HeatA
     status = await directAdjust({mode:'heat',job,zone,head:v.head,from:v.target,locked,action:op})
   } else {
     const command = 'PC_PRINT_HEAT JOB='+job+' ZONE='+zone+' HEAD='+v.head+' FROM='+v.target+' LOCKED='+locked+' ACTION='+op
-    await SocketActions.printerGcodeScript(command, {wait:Waits.onSetSpeed})
-    const response = await http.get<{result:{status:{u1_filament_profiles?:ProfileStatus}}}>(
-      '/printer/objects/query?u1_filament_profiles=state,split_speed')
-    status = response.data.result.status.u1_filament_profiles?.split_speed
+    await printerApi.adjustScript(command)
+    status = (await printerApi.profiles(true)).u1_filament_profiles?.split_speed
   }
   const next = status?.heat?.[zone]
   if (!next || status?.heat?.job !== job || next.head !== v.head || next.target !== v.target+delta ||
@@ -63,5 +58,5 @@ export async function adjustSpeed (
   const job = profile?.job
   if (!job || !/^[a-f0-9]{24}$/.test(job)) throw new Error('Invalid job')
   if (profile.directControls) return directAdjust({mode,job,previous,delta})
-  await SocketActions.printerGcodeScript('PC_ADJUST_PRINT_SPEED MODE='+mode+' DELTA='+delta+' JOB='+job, {wait:Waits.onSetSpeed})
+  await printerApi.adjustScript('PC_ADJUST_PRINT_SPEED MODE='+mode+' DELTA='+delta+' JOB='+job)
 }

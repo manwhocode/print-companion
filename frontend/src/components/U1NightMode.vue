@@ -15,7 +15,7 @@ import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 interface State { revision: string; mode: string; start: string; end: string; zone: string; message: string }
 @Component
 export default class U1NightMode extends Vue {

@@ -80,14 +80,13 @@
 </template>
 
 <script lang="ts">
+import { u1DataRequest, printerApi } from '@/utils/u1PrinterApi'
 import { u1t } from '@/plugins/i18n'
 
 import InternetSpeed, { speedTitle } from '@/components/InternetSpeed.vue'
 import Vue from 'vue'
 import { mdiWrenchOutline } from '@mdi/js'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
-import { SocketActions } from '@/api/socketActions'
 interface FeederState {
   canWrite: boolean
   swap12: boolean
@@ -209,7 +208,7 @@ export default class U1ProgramSettings extends Vue {
         await u1DataRequest('feeder_restart_check', { hash: this.state.hash })
         if (Date.now() - checkedAt > 10000) throw new Error(u1t("Проверка перед перезапуском устарела. Обновите настройки и повторите применение."))
         // Physical restart is never persisted as a queued task or retried.
-        await SocketActions.printerRestart()
+        await printerApi.restart()
         this.message = u1t("Перезапуск Klipper запрошен. После восстановления соединения нажмите «Обновить настройки» и проверьте значения.")
       } else this.message = u1t("Настройки уже применены.")
     } catch (error) {

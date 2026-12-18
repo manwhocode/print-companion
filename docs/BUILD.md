@@ -5,7 +5,7 @@ Python 3.11+, Node 24, npm and the Bespok3d builder at commit `6a3c75ed4c743dbb0
 ```sh
 cd frontend
 npm ci
-node node_modules/vitest/vitest.mjs run src/utils/u1UpdateClient.spec.ts src/utils/u1Polling.spec.ts src/utils/u1Panel.spec.ts
+node node_modules/vitest/vitest.mjs run src/utils/u1UpdateClient.spec.ts src/utils/u1Polling.spec.ts src/utils/u1Panel.spec.ts src/utils/u1Live.spec.ts
 npm run build
 cd ..
 python3 -B tools/check_channel.py
@@ -22,6 +22,10 @@ Omit `--edition both` to use the branch default in EDITION. Both targets use the
 For additional regression tests, set COMPANION_FIXTURES to the local reference outputs (including test-deps) and PC_READY_DIR to the reference tower set, then run `python3 -B tests/legacy_suite.py out/standalone`. Those machine-specific fixtures are not published. No test should need printer access.
 
 ## Shared modules
+
+Companion views use `u1PrinterApi.ts` for direct printer calls, file reads, local RPC and database reads. The existing Fluidd subscription forwards accepted initial state and updates to `u1Live.ts`. Do not subscribe a second time on the same connection. Read-only displays can follow partial updates. Commands must validate current preconditions separately. The service retains the job and command checks.
+
+The player reconciles after job changes and periodically while visible. With current telemetry the normal intervals after a response are 10 seconds during a job and 20 seconds while idle. Missing telemetry falls back to 1.5 and 3.5 seconds respectively. The mounted-player test in `u1Live.spec.ts` exercises both the active feed and a disconnect without sending real printer commands.
 
 Add a feature handler to its owning folder under `modules/`. Register its operations in `core/pc_routes.py` and explicitly classify internal-only operations. Keep common exclusions in `core/pc_interlocks.py`. The HTTP and voice transports share the dispatch queue. The accounting service is the single writer. Drain queued commands only between transactions. Keep the expiry, recovery and revision checks in place.
 

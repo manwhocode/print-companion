@@ -1,3 +1,4 @@
+import { printerStream } from './u1Live'
 import axios from 'axios'
 import { httpClientActions as http } from '@/api/httpClientActions'
 import { u1t } from '@/plugins/i18n'
@@ -32,11 +33,12 @@ export function readU1Item<T> (key: string): Promise<Awaited<ReturnType<typeof f
   return request
 }
 async function fetchU1Item<T> (key: string) {
+  const initial = printerStream.session
   const before = await control()
   if (before && before.state !== 'ready') throw new Error(u1t("Восстановление данных ещё выполняется. Повторите чтение позже."))
   const result = await http.serverDatabaseItemGet<T>('b3_print_companion', key)
   const after = await control()
-  if (before?.revision !== after?.revision) throw new Error(u1t("Данные обновились во время чтения. Обновите список."))
+  if (initial !== printerStream.session || before?.revision !== after?.revision || (after && after.state !== 'ready')) throw new Error(u1t("Данные обновились во время чтения. Обновите список."))
   return result
 }
 

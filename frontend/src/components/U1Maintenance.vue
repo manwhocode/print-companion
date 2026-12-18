@@ -96,12 +96,10 @@
 <script lang="ts">
 import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
-
-
 import Vue from 'vue'
 import { mdiDeleteOutline, mdiTarget, mdiWrenchOutline } from '@mdi/js'
 import { Component, Watch } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 interface Period { enabled: boolean; hours: number | null; days: number | null; months: number | null; prints: number | null }
 interface Marker { time: number; seconds: number; completed: number }
 interface State {

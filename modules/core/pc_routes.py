@@ -57,7 +57,7 @@ GROUPS = {
         'export backups load_backup preview import '
     ).split(),
     'pc_inventory_api': (
-        'calibration_mode library inventory calibration review '
+        'calibration_mode library inventory calibration review snapmaker_catalog '
     ).split(),
 }
 ROUTES = {op: module for module, ops in GROUPS.items() for op in ops}

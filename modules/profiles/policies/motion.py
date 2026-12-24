@@ -49,7 +49,9 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
         self.boost_moves = 0
         self.outer_moves = self.top_moves = 0
         self.boost_heads = set()
+        self.boost_vendors = {}
         self.checked_head = self.rejected_head = None
+        self.single_identity = None
         self.boost_reason = ''
         self.file = self.job = self.pending = None
         self.model = self.wiping = False
@@ -125,11 +127,15 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
                     and settings.get('spiral_mode','').strip()=='0'):
                 if len(kinds)==1:
                     self.boost_type = kinds[0]
-                elif (len(kinds)==4 and len(set(kinds))==1 and len(vector(settings,'nozzle_diameter'))==4
+                elif (len(kinds)==4 and len(vector(settings,'nozzle_diameter'))==4
                         and 0<len(diameters)==len(flows)<4 and len(table)>=len(flows)):
-                    # Orca exports four physical nozzle settings even for one or two materials.
-                    # Only an unambiguous common type is usable here. Ignore padded table slots.
-                    self.boost_types={h:kinds[0] for h in self.flow_limits}
+                    # Orca exports four nozzle slots even for a shorter filament list.
+                    # Ignore padding. On remap, require agreement between the slicer
+                    # slot and physical head for every filament assigned to that head.
+                    active=table[:len(flows)]
+                    if all(type(h) is int and h in range(4) for h in active):
+                        self.boost_types={h:kinds[h] for h in self.flow_limits
+                                          if all(kinds[i]==kinds[h] for i,v in enumerate(active) if v==h)}
                 elif len(kinds)==len(diameters)==len(flows)==len(vector(settings,'nozzle_diameter')) and len(table)>=len(kinds):
                     # U1 pads its map to 32 slots. Exclude ambiguous tool assignments.
                     mapped={}
@@ -148,12 +154,17 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
     def status(self):
         travel = bool(self.available())
         boost_job = self.boost_job()
+        # A pause suspends motion, but resume keeps this file's plan. Never grant a new arm token here.
+        paused_plan = (self.stats.state == 'paused' and self.file is not None
+                       and self.vsd.current_file is self.file)
         return {'motionAvailable':self.motion_enabled, 'job': self.job if travel else None, 'travelAvailable': travel,
                 'printAvailable': travel and bool(self.flow_limits), 'boostType':self.boost_type, 'gain':round(self.gain,2),
                 'boostTypes':{str(k):v for k,v in self.boost_types.items()},
                 'caps':{str(k):round(v*math.pi*.875**2,3) for k,v in self.flow_limits.items()},
                 'heat':self.heat_status(),'boostJob':boost_job,'beforeSecond':self.layers<2,
-                'boost':self.boost_status() if boost_job else None,
+                # Retain this ID until the pause ends so clients can confirm a delayed cancellation.
+                'boostOffJob':self.job if paused_plan else None,
+                'boost':self.boost_status() if boost_job or paused_plan else None,
                 'groupAvailable':True, 'surfaceBoost':self.motion_enabled, 'turboAvailable':self.motion_enabled,
                 'outerMoves':self.outer_moves, 'topMoves':self.top_moves, 'boostReason':self.boost_reason, 'rejectedHead':self.rejected_head,
                 'boostSaved':round(self.boost_saved,2), 'lastBoost':getattr(self,'last_boost',None),
@@ -269,6 +280,21 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
                     row = self.group_profile(head, extruder)
                 else:
                     row = self.boost if self.boost['head'] == head else None
+                    if row and self.checked_head != head:
+                        try:
+                            if self.single_spool(head) != self.single_identity:
+                                raise ValueError('Spool changed')
+                            if not self.nozzle_matches(head, extruder):
+                                self.boost = None
+                                self.boost_reason = 'nozzle'
+                                self.rejected_head = head
+                                return speed
+                            self.checked_head = head
+                        except Exception:
+                            self.boost = None
+                            self.boost_reason = 'material'
+                            self.rejected_head = head
+                            return speed
                     if row and not self.boost_ready(extruder):
                         self.boost = None
                         self.boost_reason = 'temperature'
@@ -277,8 +303,7 @@ class SpeedPolicy(TemperatureControls, BoostPolicy):
                 extra = self.SURFACE_FLAGS.get(self.role, 0)
                 if row and (self.role in self.BOOST_ROLES or (extra & self.boost.get('surfaces',0))):
                     row['pending'] = self.boost['pending'] = False
-                    actual = boost_velocity(speed, distance, de, row['scale'], row['limit'], ceiling,
-                                            self.boost.get('turbo',False))
+                    actual = boost_velocity(speed, distance, de, row['limit'], ceiling)
                     if actual != speed and actual > 0 and speed > 0:
                         if not getattr(self,'boost_moves',0):
                             self.boost_heads = set()

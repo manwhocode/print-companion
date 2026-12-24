@@ -298,7 +298,7 @@ def _apply_control(controller, fields):
     elif mode == 'heads':
         required = {'mode','job','heads'}
         if 'turbo' in fields:
-            if type(fields['turbo']) is not bool:
+            if fields['turbo'] is not True:
                 raise ValueError('Invalid turbo selection')
             required.add('turbo')
     elif mode == 'normal':
@@ -390,6 +390,10 @@ class ProfileController(PressureAdvanceController):
             return
         if self.vsd.current_file is None:
             return
+        # A spool can change during a pause without a new T command. Recheck
+        # the active head on its first eligible move, keeping the other limits.
+        if self.vsd.file_position != 0 and self.split_speed is not None:
+            self.split_speed.checked_head = None
         if self.vsd.file_position == 0:
             if self.split_speed is not None:
                 self.split_speed.start(self.vsd.current_file)

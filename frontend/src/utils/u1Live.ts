@@ -15,7 +15,7 @@ type Telemetry = Omit<Partial<HeadStatus>, 'print_stats'> & {
   u1_filament_profiles?: ProfileStatus
   webhooks?: {state?: string}
 }
-type Topic = 'reset' | 'connected' | 'newJob' | 'job' | 'progress' | 'profile' | 'fans' | 'heads' | 'pressure' | 'sensors'
+type Topic = 'reset' | 'connected' | 'newJob' | 'restart' | 'job' | 'progress' | 'profile' | 'fans' | 'heads' | 'pressure' | 'sensors'
 type Listener = (changes: ReadonlySet<Topic>) => void
 const jobFields: Record<string, string[]> = {
   print_stats: ['state', 'filename', 'exception'],
@@ -28,6 +28,7 @@ const jobFields: Record<string, string[]> = {
 }
 const feed = ['filament_type', 'filament_edit', 'filament_color_rgba', 'filament_exist', 'filament_vendor']
 const hasAny = (fields: string[], patch: object) => fields.some(key => Object.prototype.hasOwnProperty.call(patch, key))
+const activePrint = (state?: string) => state === 'printing' || state === 'paused'
 
 /**
  * Follow the existing Fluidd subscription. One event per accepted Moonraker frame.
@@ -37,6 +38,8 @@ export class PrinterStream {
   private listeners = new Set<Listener>()
   private lastFrame = -Infinity
   private data: Telemetry = {}
+  // Lifecycle consumers must not pair a new state with the previous file (or vice versa).
+  printPatch?: Readonly<Stats>
   private online = false
   private conditions = new Map<string,unknown>()
   session = 0
@@ -60,6 +63,7 @@ export class PrinterStream {
     this.online = false
     this.conditions.clear()
     this.data = {}
+    this.printPatch = undefined
     this.session++
     this.notify(new Set(['reset']))
   }
@@ -74,8 +78,9 @@ export class PrinterStream {
   update (frame: object, initial = false) {
     if (!this.online) return
     this.lastFrame = performance.now()
+    this.printPatch = (frame as Telemetry).print_stats
     const changed = new Set<Topic>()
-    const oldFile = this.data.print_stats?.filename
+    const previous = this.data.print_stats
     if (initial) changed.add('connected')
     for (const [key, patch] of Object.entries(frame) as Array<[string, Record<string, unknown>]>) {
       if (!patch || typeof patch !== 'object') continue
@@ -92,8 +97,11 @@ export class PrinterStream {
         }
       }
       if (key === 'print_stats') {
-        const old = this.data.print_stats?.print_duration
-        if (typeof old === 'number' && typeof patch.print_duration === 'number' && patch.print_duration < old) changed.add('newJob')
+        const old = previous?.print_duration
+        if (activePrint(previous?.state) && typeof old === 'number' && typeof patch.print_duration === 'number' && patch.print_duration < old) {
+          changed.add('restart')
+          changed.add('newJob')
+        }
         changed.add('progress')
       } else if (key === 'virtual_sdcard') {
         changed.add('progress')
@@ -117,8 +125,12 @@ export class PrinterStream {
       const objects = this.data as Record<string, object>
       objects[key] = {...objects[key], ...patch}
     }
-    if (!initial && oldFile !== this.data.print_stats?.filename) changed.add('newJob')
-    if (changed.has('newJob')) {
+    const stats = this.data.print_stats
+    if (!initial && previous?.filename !== stats?.filename) changed.add('newJob')
+    // A completed print's timer can reset several frames after the next start.
+    const starting = !initial && !activePrint(previous?.state) && activePrint(stats?.state)
+    if (starting || changed.has('newJob')) {
+      if (stats && this.printPatch?.print_duration === undefined) delete stats.print_duration
       changed.add('job')
       if (!('virtual_sdcard' in frame)) delete this.data.virtual_sdcard
       if (!changed.has('profile')) delete this.data.u1_filament_profiles
@@ -134,8 +146,7 @@ export function displayProgress (
   live: Readonly<Telemetry>
 ) {
   const stats = live.print_stats
-  if (!stats || stats.filename !== current.filename || stats.state !== current.state ||
-      (stats.state !== 'printing' && stats.state !== 'paused')) return null
+  if (!stats || stats.filename !== current.filename || stats.state !== current.state || !activePrint(stats.state)) return null
   const p = live.virtual_sdcard?.progress
   const t = stats.print_duration
   return {

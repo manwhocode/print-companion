@@ -1,5 +1,5 @@
 """File preflight, manual start and the persistent job ledger, also used by the scheduler."""
-from pc_services import calibrating
+from pc_services import calibrating, drying_recorded
 import copy
 import hashlib
 import json
@@ -64,10 +64,8 @@ class PrintStart:
         if not getattr(self,'start_supported',True):
             raise ValueError('Companion requires Tornado to start a print.')
         if calibrating(store):raise ValueError('Выполняется калибровка.')
-        for name in ('drying','dryer'):
-            file=store.folder/name/'state.json'
-            if file.exists() and json.loads(file.read_text()).get('state') in ('running','heating','paused','cooling','starting','interrupted'):
-                raise ValueError('Активна сушка. Отложенный старт отменён.')
+        if drying_recorded(store.folder):
+            raise ValueError('Активна сушка. Отложенный старт отменён.')
         status=self.api(QUERY+'&heater_bed')['status']
         require_idle(status,cover=True)
         if any(status.get(name,{}).get('target',1)!=0 for name in ('extruder','extruder1','extruder2','extruder3','heater_bed')):

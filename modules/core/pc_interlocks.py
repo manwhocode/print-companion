@@ -1,6 +1,5 @@
 """Cross-feature exclusions. Run before dispatch for every transport."""
-from pc_services import calibrating
-import json
+from pc_services import calibrating, drying_recorded
 
 
 def require_allowed(self, operation, payload):
@@ -22,8 +21,7 @@ def require_allowed(self, operation, payload):
     )
     night_start = operation == 'night_configure' and payload.get('mode') != 'off'
     if exclusive or night_start:
-        state_file = self.folder / 'drying' / 'state.json'
-        if state_file.exists() and json.loads(state_file.read_text()).get('state') in ('heating', 'running', 'paused'):
+        if drying_recorded(self.folder):
             if night_start:
                 raise ValueError('Ночной режим недоступен во время сушки.')
             raise ValueError('Сначала отмените сушку.')

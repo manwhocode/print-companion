@@ -18,6 +18,7 @@ class Maintenance:
     def __init__(self, api):
         self.api = api
         self.last_poll = -math.inf
+        self.checked_bed_job = None
         self.health = {'checkedAt':0,'message':'Данные ещё не обновлены.'}
 
     def poll(self, store, force=False):
@@ -28,6 +29,7 @@ class Maintenance:
             native_before = self.api('/server/history/totals')['job_totals'] if original is None else None
             start = 0
             active_keys = set()
+            candidate = None
             while True:
                 jobs = self.api('/server/history/list?limit=100&order=desc&start='+str(start))['jobs']
                 known_page = bool(original) and bool(jobs)
@@ -47,6 +49,12 @@ class Maintenance:
                         current = start == 0 and job is jobs[0] and (not number(wall) or abs(time.time()-timestamp-wall) < 30)
                         if current and stats.get('filename') == job.get('filename') and stats.get('state') in ('printing','paused') and number(stats.get('print_duration')):
                             seconds = max(seconds, stats['print_duration'])
+                            if number(wall):
+                                candidate = (key, timestamp, time.time(), (stats.get('info') or {}).get('current_layer'))
+                    elif (start == 0 and job is jobs[0] and job.get('status') in ('completed', 'cancelled')
+                          and number(job.get('end_time')) and 0 <= time.time()-job['end_time'] <= 90):
+                        # A short print can finish between two accounting polls.
+                        candidate = (key, timestamp, job['end_time'], None)
                     data['jobs'][key] = {'seconds':max(old['seconds'],seconds), 'completed':old['completed'] or job.get('status') == 'completed'}
                 if len(jobs) < 100 or known_page: break
                 start += len(jobs)
@@ -59,8 +67,12 @@ class Maintenance:
                 # Native totals contain finished jobs; live job is not in the total yet.
                 active = sum(data['jobs'][key]['seconds'] for key in active_keys)
                 data['baseSeconds'] = max(0, native-(totals(data)[0]-active))
+            if candidate:
+                self.observe_bed(data, *candidate)
             validate(data)
             if data != original: store.put('b3_print_companion',KEY,data)
+            if candidate and data['bed'] and data['bed']['time'] >= candidate[1]:
+                self.checked_bed_job = candidate[0]
             self.publish_status(store, data)
             self.health = {'checkedAt':time.time(),'message':''}
             self.last_poll = time.monotonic()
@@ -79,6 +91,45 @@ class Maintenance:
         return {**(view(data) if data else {'value':None}), **health,
                 'bedCalibration': job if job.get('kind') == 'bed' else None,
                 'calibrationActive': bool(jobs and jobs.active)}
+
+    def observe_bed(self, data, key, start, end, layer):
+        # A previous mesh stays loaded even after an aborted probe. Require a
+        # fresh firmware completion response within this exact job as well.
+        ident = 'print-bed-' + key
+        if key == self.checked_bed_job or (data['bed'] and data['bed']['time'] >= start):
+            return
+        if len(data['history']) >= 10000 or any(row['id'] == ident for row in data['history']):
+            return
+        try:
+            mesh = self.api('/printer/objects/query?bed_mesh=progress,profile_name,probed_matrix')['status']['bed_mesh']
+            if mesh['progress']['probe_state'] != 'completed' or mesh['profile_name'] != 'default':
+                return
+            matrix = mesh['probed_matrix']
+            if (not isinstance(matrix, list) or len(matrix) < 3 or
+                    any(not isinstance(row, list) or len(row) < 3 or len(row) != len(matrix[0])
+                        or any(type(v) not in (int, float) or not math.isfinite(v) for v in row)
+                        for row in matrix)):
+                return
+            logs = self.api('/server/gcode_store?count=1000')['gcode_store']
+            stamp = max((row['time'] for row in logs if row.get('type') == 'response'
+                         and number(row.get('time')) and start <= row['time'] <= end
+                         and row.get('message', '').strip() == '// Mesh Bed Leveling Complete'), default=None)
+        except Exception:
+            # Optional telemetry must never prevent time accounting. Retry next poll.
+            return
+        if stamp is None:
+            # Do not keep fetching the log for an old mesh once the model is printing.
+            if number(layer) and layer >= 1:
+                self.checked_bed_job = key
+            return
+        seconds, completed = totals(data)
+        # Exclude this print from the baseline, including short completed jobs.
+        current = data['jobs'][key]
+        marker = dict(time=stamp, seconds=max(0, seconds-current['seconds']),
+                      completed=completed-int(current['completed']), zone='UTC')
+        data['bed'] = marker
+        data['history'].append(dict(id=ident, kind='bed', **marker))
+        data['revision'] = str(uuid.uuid4())
 
     def record_bed(self, store, ident):
         # Only the worker drains a verified native job; use the normal durable ledger.

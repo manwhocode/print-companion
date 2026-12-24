@@ -13,7 +13,7 @@ SERVICES = {
     'feeders': 'pc_feeders_api', 'models': 'pc_models_api', 'speedtest': 'pc_speedtest_api',
 }
 ROUTE_OWNER = {'pc_' + key + '_api': key for key in SERVICES}
-DRYING = {'heating', 'running', 'paused', 'starting', 'cooling', 'interrupted'}
+DRYER_IDLE = ('idle', 'done', 'complete', 'completed', 'cancelled')
 
 
 def saved(folder):
@@ -26,10 +26,18 @@ def saved(folder):
     return data
 
 
+def drying_recorded(folder):
+    for key in ('drying', 'dryer'):
+        path = folder / key
+        if (path / 'state.json').exists() and saved(path).get('state') not in DRYER_IDLE:
+            return True
+    return False
+
+
 def cooling_or_drying(store):
     if store.dryer is not None:
-        return store.dryer.state().get('state') in DRYING
-    return any(saved(store.folder / key).get('state') in DRYING for key in ('drying', 'dryer'))
+        return store.dryer.state().get('state') not in DRYER_IDLE
+    return drying_recorded(store.folder)
 
 
 def night_active(store):
@@ -55,7 +63,6 @@ def bind(store, execute, start):
     from pc_print_control import PrintControl
     from u1_filament_unload import FilamentUnload
     api, folder = store.api, store.folder
-    store.filament_unload = FilamentUnload(api, execute)
     store.installed_services = set()
     from pc_runtime import packages
     store.failed_services = {key for key, issue in (packages.issues if packages else {}).items()
@@ -103,6 +110,10 @@ def bind(store, execute, start):
         except Exception:
             store.failed_services.add(key)
             logging.warning('Cannot initialize %s. Saved state left in place.', key)
+
+    # Distinguish an intentionally omitted service from a failed or unreachable one.
+    absent = 'drying' not in store.failed_services and not find_spec(SERVICES['drying'])
+    store.filament_unload = FilamentUnload(api, execute, folder if absent else None)
 
 
 class ModuleBusy(ValueError):

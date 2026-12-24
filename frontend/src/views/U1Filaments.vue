@@ -69,7 +69,7 @@
 
         <v-btn v-if="moduleOn('assistant')" outlined class="main-gpt-button px-0" title="GPT" :aria-label="$u1t('Открыть чат GPT')"
                aria-haspopup="dialog" :aria-expanded="gptOpen" @click="openGpt">GPT</v-btn>
-        <u1-printer-camera v-if="moduleOn('camera')" /></div><small class="b3-channel">{{ edition }}</small></div>
+        <u1-printer-camera v-if="moduleOn('camera') && !inlineCamera" @dialog="cameraPlacement = $event" /></div><small class="b3-channel">{{ edition }}</small></div>
       </div>
       <u1-calibration ref="calibrations" hide-launcher @saved="reloadUserData" /><u1-maintenance v-if="moduleOn('maintenance') || moduleOn('calibration') || moduleOn('models')" :key="String(moduleOn('maintenance')) + String(moduleOn('calibration')) + String(moduleOn('models'))" ref="maintenance" @runtime="runtimeSeconds = $event" @reset-calibrations="calibrationSection = null">
         <template #calibrations>
@@ -98,7 +98,26 @@
       </v-card>
     <v-dialog v-if="moduleOn('assistant')" v-model="gptOpen" max-width="880" scrollable content-class="u1-dialog u1-unified-dialog"><v-card><u1-dialog-close @close="gptOpen = false" /><v-card-title>GPT</v-card-title><v-card-text><b3-advisor v-if="gptOpen" /></v-card-text></v-card></v-dialog>
     <div v-show="showsUsage" class="overview-grid">
-      <u1-print-player ref="printPlayer" :race-style="raceStyle" :accent-color="accentColor" @timer="openPauseTimer">
+      <u1-print-player ref="printPlayer" :flow-session="flowSession" :race-style="raceStyle" :accent-color="accentColor" @timer="openPauseTimer">
+        <template #monitor>
+          <u1-printer-camera v-if="inlineCamera && moduleOn('camera')" inline @dialog="cameraPlacement = $event" />
+        </template>
+        <template #supplies>
+          <div class="phone-supplies">
+            <button type="button" class="phone-spool" @click="navigate('heads')">
+              <span>{{ $u1t('Головка') }} {{ activeHead >= 0 ? activeHead + 1 : '—' }}</span>
+              <strong v-if="activeSpool"><i :style="{ background: validColor(activeSpool.hex) }" />{{ activeSpool.material }} · {{ activeSpool.grams.toLocaleString($i18n.locale, { maximumFractionDigits: 1 }) }} {{ $u1t('г') }}</strong>
+              <strong v-else>{{ shortNav('heads', $u1t('Печатные головки')) }} →</strong>
+              <small v-if="activeSpool">{{ activeSpool.name }}</small>
+              <v-progress-linear v-if="spoolPercent !== null" :value="spoolPercent" :color="accentColor" height="4" rounded />
+            </button>
+            <div class="phone-chamber">
+              <span>{{ $t('app.general.table.header.chamber_temp') }}</span>
+              <strong>{{ chamberTemperature }}</strong>
+              <small v-if="exhaustPercent !== null">{{ $u1t('Вытяжка') }} · {{ exhaustPercent }}%</small>
+            </div>
+          </div>
+        </template>
         <div class="maintenance-tools"><u1-scheduler v-if="moduleOn('schedule')" /><u1-timed-pause v-if="moduleOn('schedule')" ref="pauseTimer" /><u1-recovery v-if="moduleOn('recovery')" /></div>
       </u1-print-player>
       <v-card dark outlined class="runtime-card">
@@ -122,7 +141,7 @@
       <v-card v-show="showsLibrary" dark outlined class="workspace-section">
         <h2><v-icon>{{ icons.library }}</v-icon>{{ $u1t("Библиотека") }}</h2>
         <div class="library-actions">
-          <u1-filament-library ref="library" class="library-controls" @error-history="openErrorHistory('color', $event)" @calibration="openCalibration('color', $event)" @select="selectLibraryPreset" @write-tag="writeTag" @read-tag="readTag(null)" @entries="colors = $event" />
+          <u1-filament-library ref="library" class="library-controls" @palette="palette = $event" @error-history="openErrorHistory('color', $event)" @calibration="openCalibration('color', $event)" @select="selectLibraryPreset" @write-tag="writeTag" @read-tag="readTag(null)" @entries="colors = $event" />
           <u1-spool-inventory ref="spools" class="library-controls" @error-history="openErrorHistory('spool', $event)" @calibration="openCalibration('spool', $event)" :colors="colors" :totals="usageTotals" :head-options="spoolHeadOptions" @inventory="spoolInventory = $event" @write-tag="writeTag" @choose="chooseHeadSpool" />
           <v-btn class="catalog-tile" @click="openCatalog"><v-icon>{{ icons.cube }}</v-icon>{{ $u1t("Каталог Snapmaker") }}</v-btn>
           <u1-filament-stock />
@@ -180,6 +199,8 @@
           </div>
           <p v-if="assignedSpools[slot] && head.loaded">{{ $u1t("Привязана катушка «") }}{{ assignedSpools[slot].name }}» · {{ assignedSpools[slot].grams }} {{ $u1t("г") }}</p>
           <p>{{ assignedSpools[slot] ? savedCalibration(slot) : $u1t("Сохранённая калибровка: выберите катушку") }} {{ $u1t("(текущая") }} {{ livePressureAdvance[slot] ?? $u1t("нет данных") }})</p>
+          <head-turbo-limit v-if="assignedSpools[slot]"
+            :key="flowKeys[slot]" :head="slot" :spool="assignedSpools[slot]" :session="flowSession" />
           <p v-if="selectedSpools[slot]">{{ $u1t("Выбрана катушка «") }}{{ selectedSpools[slot].name }}{{ $u1t("» · подтвердите через «Проверить и применить»") }}</p>
           <div class="head-spool-picker">
             <button type="button" class="head-spool-trigger" aria-haspopup="dialog" :disabled="busy || !!pending" @click="openHeadSpoolPicker(slot)">
@@ -307,6 +328,14 @@
 
 
     </div>
+    <nav v-if="phone" class="phone-dock" aria-label="Print Companion">
+      <button v-for="item in phoneItems" :key="item.id" type="button"
+        :aria-current="activeSection === item.id ? 'page' : undefined"
+        @click="phoneNavigate(item.id)">
+        <v-icon size="21">{{ item.icon }}</v-icon>
+        <span>{{ shortNav(item.id, String(item.label)) }}</span>
+      </button>
+    </nav>
   </div>
 </template>
 
@@ -327,6 +356,8 @@ import U1FilamentLibrary, { type Entry } from '@/components/U1FilamentLibrary.vu
 import U1Nfc from '@/components/U1Nfc.vue'
 import U1SpoolInventory, { remainingGrams } from '@/components/U1SpoolInventory.vue'
 import U1PrinterCamera from '@/components/U1PrinterCamera.vue'
+import HeadTurboLimit from '@/components/HeadTurboLimit.vue'
+import { FlowSession } from '@/utils/temporaryFlow'
 import U1FilamentStock from '@/components/U1FilamentStock.vue'
 import U1SpoolUsage from '@/components/U1SpoolUsage.vue'
 import OrcaGuide from '@/components/OrcaGuide.vue'
@@ -335,7 +366,7 @@ import CalHelp from '@/components/CalHelp.vue'
 import { helpCopy } from '@/utils/calHelp'
 import U1Calibration from '@/components/U1Calibration.vue'
 import CalibrationHeads from '@/components/CalibrationHeads.vue'
-import { mdiBugOutline, mdiLightbulbOutline } from '@mdi/js'
+import { mdiBugOutline, mdiLightbulbOutline, mdiNfc } from '@mdi/js'
 import { modules } from '@/utils/u1Modules'
 import U1ProgramSettings from '@/components/U1ProgramSettings.vue'
 import U1Dryer from '@/components/U1Dryer.vue'
@@ -375,6 +406,7 @@ interface UnloadState {
 }
 interface UnloadPlan { planId: string; heads: number[] }
 @Component({ components: {
+  HeadTurboLimit,
   U1PrinterCamera,
   U1FilamentStock,
   U1FavoriteModels,
@@ -404,6 +436,16 @@ interface UnloadPlan { planId: string; heads: number[] }
   U1Recovery
 } })
 export default class U1Filaments extends Vue {
+  flowSession = new FlowSession()
+  get flowKeys () {
+    return this.assignedSpools.map(s => s && JSON.stringify([s.id, s.colorId, s.hex, s.material, s.manufacturer, s.name]))
+  }
+  @Watch('flowKeys')
+  checkFlowBindings (keys: (string | undefined)[], previous: (string | undefined)[]) {
+    for (const row of this.flowSession.rows) {
+      if (keys[row.head] !== previous[row.head]) this.flowSession.set(row.head)
+    }
+  }
   readonly edition = document.documentElement.dataset.companion === 'standalone' ? 'Standalone · CLI' : 'Bespok3d · Staging'
   get calLabels () { return helpCopy(this.$i18n.locale) }
   calibrationSection: number | null = null
@@ -461,6 +503,34 @@ export default class U1Filaments extends Vue {
     ]
   }
 
+  get phone () { return this.$vuetify.breakpoint.width <= 600 }
+  // Keep the dialog and its download mounted until the user closes it.
+  cameraPlacement: boolean | null = null
+  get inlineCamera () { return this.cameraPlacement ?? (this.phone && this.showsUsage) }
+  get phoneItems () {
+    const [home, library, , heads, settings] = this.navItems
+    return [home, { id: 'nfc', icon: mdiNfc, label: 'NFC' }, library, heads, settings]
+  }
+  phoneNavigate (id: string) {
+    if (id === 'nfc') { this.readTag(null); return }
+    this.navigate(id)
+    if (id !== 'settings') this.$el.scrollIntoView({ block: 'start' })
+  }
+  get activeSpool () { return this.assignedSpools[this.activeHead] }
+  get spoolPercent () {
+    const s = this.activeSpool
+    if (!s) return null
+    const grams = s.purchaseWeight ?? this.colors.find(c => c.id === s.colorId)?.purchaseWeight
+    return grams && grams > 0 ? Math.min(100, 100 * s.grams / grams) : null
+  }
+  get chamberTemperature () {
+    const value = this.$typedState.printer.printer['temperature_sensor cavity']?.temperature
+    return this.printerReady && typeof value === 'number' && Number.isFinite(value) ? Math.round(value) + ' °C' : '—'
+  }
+  get exhaustPercent () {
+    const speed = (this.$typedState.printer.printer as { purifier?: { exhaust_fan?: { speed?: number } } }).purifier?.exhaust_fan?.speed
+    return this.printerReady && typeof speed === 'number' && speed >= 0 && speed <= 1 ? Math.round(speed * 100) : null
+  }
   navigate (section: string) {
     if (section === 'settings') {
       void (this.$refs.programSettings as U1ProgramSettings).open()
@@ -1335,6 +1405,19 @@ export default class U1Filaments extends Vue {
 
 <style scoped>
 @media(max-width:600px){
+  .filament-page { padding-bottom:calc(86px + env(safe-area-inset-bottom)); scroll-margin-top:68px }
+  .phone-dock { position:fixed; z-index:5; bottom:calc(6px + env(safe-area-inset-bottom)); left:8px; right:8px; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:2px; padding:5px; background:#0b1829f5; border:1px solid #405b72; border-radius:20px; box-shadow:0 5px 25px #0008 }
+  .phone-dock button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:5px 0; min-height:51px; font-size:clamp(10px,2.7vw,12px); line-height:1.15; color:#dae6f0; border-radius:15px }
+  .phone-dock button[aria-current] { color:var(--companion-accent); background:color-mix(in srgb,currentColor 12%,transparent) }
+  .phone-dock .v-icon { color:inherit }
+  .phone-dock span { max-width:100%; overflow-wrap:anywhere }
+  .phone-supplies { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+  .phone-spool,.phone-chamber { display:flex; flex-direction:column; gap:5px; padding:10px; text-align:left; color:#fff; background:#122638; border:1px solid #415870; border-radius:12px; min-width:0 }
+  .phone-supplies span,.phone-supplies small { font-size:11px; color:#bbcede; line-height:1.3 }
+  .phone-supplies strong { font-size:15px; line-height:1.3; font-variant-numeric:tabular-nums }
+  .phone-spool i { display:inline-block; width:13px; height:13px; vertical-align:middle; border-radius:50%; margin-right:6px; border:1px solid #ffffff70 }
+  .phone-spool small { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .phone-spool .v-progress-linear { margin-top:auto; flex:none }
   .heads-toolbar .head-short { flex-direction: column; gap: 4px }
   .filament-page .companion-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:4px}
   .companion-rail .rail-nav{display:grid;padding:0;gap:2px;min-width:0;overflow:visible}

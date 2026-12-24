@@ -5,6 +5,7 @@ import logging
 import time
 import uuid
 
+from pc_services import DRYER_IDLE, drying_recorded
 from pc_filament_checks import QUERY, loaded, require_idle, signature
 
 
@@ -16,7 +17,8 @@ FLEX_ERROR = 'Гибкий филамент из головки {p0} выгру�
 
 
 class FilamentUnload:
-    def __init__(self, api, execute):
+    def __init__(self, api, execute, no_dryer_folder=None):
+        self.no_dryer_folder = no_dryer_folder
         self.api = api
         self.execute = execute
         self.lock = RLock()
@@ -34,6 +36,15 @@ class FilamentUnload:
     def snapshot(self):
         return self.api(QUERY + '&heater_bed&virtual_sdcard=is_active&u1_dryer=state')['status']
 
+    def dryer_idle(self, status):
+        if 'u1_dryer' in status:
+            dryer = status['u1_dryer']
+            return isinstance(dryer, dict) and dryer.get('state') in DRYER_IDLE
+        if self.no_dryer_folder is None or drying_recorded(self.no_dryer_folder):
+            return False
+        objects = self.api('/printer/objects/list').get('objects')
+        return isinstance(objects, list) and 'print_stats' in objects and 'u1_dryer' not in objects
+
     def status(self):
         status = self.snapshot()
         try:
@@ -41,7 +52,7 @@ class FilamentUnload:
         except ValueError as error:
             raise ValueError(IDLE_ERROR) from error
         if (status.get('virtual_sdcard', {}).get('is_active') is not False
-                or status.get('u1_dryer', {}).get('state') not in ('idle', 'done', 'complete')
+                or not self.dryer_idle(status)
                 or any(status.get(heater, {}).get('target') != 0 for heater in HEATERS)):
             raise ValueError(IDLE_ERROR)
         return status
@@ -119,7 +130,7 @@ class FilamentUnload:
                     or status.get('print_stats', {}).get('state') not in ('standby', 'complete', 'cancelled')
                     or status.get('virtual_sdcard', {}).get('is_active') is not False
                     or status.get('exception_manager', {}).get('exceptions', [True])
-                    or status.get('u1_dryer', {}).get('state') not in ('idle', 'done', 'complete')
+                    or not self.dryer_idle(status)
                     or machine.get('main_state') not in (0, 'IDLE', 10, 'AUTO_UNLOAD')
                     or machine.get('action_code') not in (0, 'IDLE', 640, 'AUTO_UNLOADING')
                     or any(status.get(heater, {}).get('target') != 0 for heater in HEATERS if heater != heated_tool)

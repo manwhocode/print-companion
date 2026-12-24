@@ -56,7 +56,8 @@ class Moves(base):
     def setUp(self):
         super().setUp()
         self.heater=obj(target_temp=220,smoothed_temp=218.)
-        self.control.toolhead.get_extruder=lambda:obj(get_name=lambda:'extruder',get_heater=lambda:self.heater)
+        self.nozzle=lambda t:dict(nozzle_diameter=.4,nozzle_volume_type='high_flow')
+        self.control.toolhead.get_extruder=lambda:obj(get_name=lambda:'extruder',get_heater=lambda:self.heater,get_status=self.nozzle)
         self.control.boost_type='high_flow'
     def boost(self,rate=40,mode='boost',**kw):
         cfg=dict(JOB=self.control.job,MODE=mode,HEAD=0,LIMIT=rate,TEMP=220)
@@ -64,6 +65,77 @@ class Moves(base):
         self.vsd.cmd_from_sd=False
         try:self.control.adjust(obj(get=cfg.get,get_int=cfg.get,get_float=cfg.get,error=ValueError))
         finally:self.vsd.cmd_from_sd=True
+    def test_pause_keeps_plan_visible_without_allowing_new_boost(self):
+        self.boost(rate=35, mode='arm')
+        self.stats.state='paused'
+        status=self.control.status()
+        self.assertIsNone(status['boostJob'])
+        self.assertFalse(status['printAvailable'])
+        self.assertEqual(status['boost']['limit'],35)
+        self.assertEqual(status['boostOffJob'],self.control.job)
+        self.stats.state='printing'
+        self.assertEqual(self.control.status()['boost']['limit'],35)
+        self.stats.state='paused'
+        with self.assertRaises(ValueError):
+            self.direct(mode='normal',job='f'*24)
+        self.assertIsNone(self.direct(mode='normal')['boost'])
+        self.assertEqual(self.control.status()['boostOffJob'],self.control.job)
+        self.assertIsNone(self.control.status()['boostJob'])
+        with self.assertRaises(ValueError):
+            self.direct(mode='arm',head=0,temp=220,limit=35)
+
+    def test_vendor_change_before_handoff_and_after_pause(self):
+        import contextlib
+        c=self.control
+        task=dict(scope['task'](),filament_vendor=['A']*4,filament_exist=[True]*4)
+        c.task.get_status=lambda:task
+        fields=dict(job=c.job,heads=[dict(head=0,mode='high_flow',limit=35,temp=220,material='PLA',hex='000000')])
+        mutex=contextlib.nullcontext()
+        mutex.test=lambda:False
+        c.gcode.get_mutex=lambda:mutex
+        c.arm_heads(fields,defer=True)
+        task['filament_vendor'][0]='B'
+        c.accept_queued_heads()
+        self.assertIsNone(c.boost)
+        self.assertEqual(c.boost_reason,'material')
+        self.assertEqual(c.rejected_head,0)
+        for group in (True,False):
+            task['filament_vendor'][0]='A'
+            if group:c.arm_heads(fields)
+            else:self.boost(35,mode='arm')
+            c.layers=2
+            c.role='inner wall'
+            def move():return c.move_speed([0,0,0,0],[10,0,0,.1],100)
+            self.assertGreater(move(),100)
+            c.checked_head=None
+            task['filament_vendor'][0]='B'
+            self.assertEqual(move(),100)
+            self.assertIsNone(c.boost)
+            self.assertEqual(c.boost_reason,'material')
+            with self.assertRaises(ValueError):c.arm_heads(fields)
+            with self.assertRaises(ValueError):self.boost(35,mode='arm')
+            c.layers=0
+
+    def test_nozzle_rechecked_at_handoff(self):
+        import contextlib
+        c=self.control
+        c.task.get_status=lambda:dict(scope['task'](),filament_exist=[True]*4)
+        nozzle=dict(nozzle_diameter=.4,nozzle_volume_type='high_flow')
+        ext=c.toolhead.get_extruder()
+        ext.get_status=lambda t:nozzle
+        c.toolhead.get_extruder=lambda:ext
+        mutex=contextlib.nullcontext()
+        mutex.test=lambda:False
+        c.gcode.get_mutex=lambda:mutex
+        for field,value in [('nozzle_diameter',.6),('nozzle_volume_type','standard')]:
+            c.arm_heads(dict(job=c.job,heads=[dict(head=0,mode='high_flow',limit=35,temp=220,material='PLA',hex='000000')]),defer=True)
+            previous=nozzle[field]
+            nozzle[field]=value
+            c.accept_queued_heads()
+            self.assertIsNone(c.boost)
+            self.assertEqual((c.rejected_head,c.boost_reason),(0,'nozzle'))
+            nozzle[field]=previous
+
     def test_arm_in_warmup(self):
         for hot in (False,True):
             self.control.start(self.file)
@@ -81,7 +153,7 @@ class Moves(base):
             for layer in (1,2):
                 self.control.prepare(';LAYER_CHANGE')
                 self.control.prepare(';TYPE:Inner wall')
-                self.assertEqual(self.simulate([10,0,0,.1]),200 if hot and layer==2 else 100)
+                self.assertEqual(self.simulate([10,0,0,.1]),400 if hot and layer==2 else 100)
             if hot:self.assertFalse(self.control.status()['boost']['pending'])
             else:self.assertIsNone(self.control.boost)
             self.control.start(self.file)
@@ -129,7 +201,7 @@ class Moves(base):
         s=self.simulate([10,0,0,.5],feed=180)
         self.assertAlmostEqual(s*.5*math.pi*.875**2/10,40)
         self.assertGreater(self.control.gain,0)
-        self.assertEqual(self.simulate([10,0,0,.1]),200)
+        self.assertEqual(self.simulate([10,0,0,.1]),400)
         self.assertEqual(self.simulate([10,0,0,0]),100)
         for tag in ('Outer wall','Top surface','Bridge','Overhang wall','Support'):
             self.control.prepare(';TYPE:'+tag)
@@ -169,7 +241,7 @@ class Moves(base):
                         if hf:
                             self.heater.target_temp=self.heater.smoothed_temp=fb.TEMPS['high_flow'][material]
                             ext='extruder'+(str(head) if head else '')
-                            self.control.toolhead.get_extruder=lambda:obj(get_name=lambda:ext,get_heater=lambda:self.heater)
+                            self.control.toolhead.get_extruder=lambda:obj(get_name=lambda:ext,get_heater=lambda:self.heater,get_status=self.nozzle)
                             self.boost(41.4,HEAD=head,TEMP=self.heater.target_temp)
                             self.assertAlmostEqual(self.control.boost['limit'],41.4)
     def test_orca_242_per_head(self):
@@ -182,7 +254,7 @@ class Moves(base):
 ; nozzle_volume_type = high_flow,standard,standard,standard
 ; spiral_mode = 0
 """
-        self.control.task.get_status=lambda:dict(extruder_map_table=[0,1,2,3]+[0]*28)
+        self.control.task.get_status=lambda:dict(scope['task'](),extruder_map_table=[0,1,2,3]+[0]*28)
         f=Path(tmp.name)/'shapr3d_export.gcode'
         self.vsd.current_file=obj(name=str(f))
         def load(data):
@@ -190,7 +262,21 @@ class Moves(base):
             self.control.start(self.vsd.current_file)
             return self.control.status()
         two=raw.replace('1.75,1.75,1.75,1.75','1.75,1.75').replace('12,12,12,12','20,20')
+        self.assertEqual(load(two)['boostTypes'],{'0':'high_flow','1':'standard'})
+        puzzle=two.replace('high_flow,standard,','high_flow,high_flow,').replace('20,20','12,12')
+        speed=load(puzzle)
+        self.assertTrue(speed['boostJob'])
+        self.assertEqual(speed['boostTypes'],{'0':'high_flow','1':'high_flow'})
+        self.boost(41.4,mode='arm')
+        self.assertTrue(self.control.boost['turbo'])
+        self.assertNotIn('scale', self.control.boost)
+        self.control.task.get_status=lambda:dict(extruder_map_table=[2,1]+[0]*30)
+        self.assertEqual(load(puzzle)['boostTypes'],{'1':'high_flow'})
+        self.control.task.get_status=lambda:dict(extruder_map_table=[2,3]+[0]*30)
+        self.assertFalse(load(puzzle)['boostJob'])
+        self.control.task.get_status=lambda:dict(extruder_map_table=[0,0]+[0]*30)
         self.assertFalse(load(two)['boostJob'])
+        self.control.task.get_status=lambda:dict(extruder_map_table=[0,1,2,3]+[0]*28)
         pair=load(two.replace('high_flow,','standard,'))
         self.assertEqual(pair['caps'],{'0':20,'1':20})
         self.assertEqual(pair['boostTypes'],{'0':'standard','1':'standard'})
@@ -198,24 +284,25 @@ class Moves(base):
         with self.assertRaises(ValueError):self.boost(40,mode='arm')
         self.control.task.get_status=lambda:dict(extruder_map_table=[3,1]+[0]*30)
         self.assertEqual(load(two.replace('standard','high_flow'))['boostTypes'],{'3':'high_flow','1':'high_flow'})
-        self.control.task.get_status=lambda:dict(extruder_map_table=[0,1,2,3]+[0]*28)
+        self.control.task.get_status=lambda:dict(scope['task'](),extruder_map_table=[0,1,2,3]+[0]*28)
         speed=load(raw)
         self.assertEqual(speed['boostTypes'],{'0':'high_flow','1':'standard','2':'standard','3':'standard'})
         self.assertTrue(speed['boostJob'])
         self.boost(41.4,mode='arm')
         self.assertAlmostEqual(self.control.boost['limit'],41.4)
-        self.assertAlmostEqual(self.control.boost['scale'],3.45)
+        self.assertTrue(self.control.boost['turbo'])
+        self.assertNotIn('scale', self.control.boost)
         self.assertEqual(self.control.status()['caps']['0'],12)
         self.boost(41.4,mode='arm')
         for layer in (1,2):
             self.control.prepare(';LAYER_CHANGE')
             self.control.prepare(';TYPE:Inner wall')
-            self.assertAlmostEqual(self.simulate([10,0,0,.1]),100 if layer==1 else 345)
+            self.assertAlmostEqual(self.simulate([10,0,0,.1]),100 if layer==1 else 400)
         self.boost(mode='normal')
         self.assertEqual(self.simulate([10,0,0,.1]),100)
         self.boost(42)
-        self.assertAlmostEqual(self.simulate([10,0,0,.1]),350)
-        self.assertAlmostEqual(self.simulate([10,0,0,.1],feed=50),175)
+        self.assertAlmostEqual(self.simulate([10,0,0,.1]),400)
+        self.assertAlmostEqual(self.simulate([10,0,0,.1],feed=50),400)
         self.assertAlmostEqual(self.simulate([10,0,0,.1],feed=130),400)
         area=math.pi*.875**2
         e=12*10/(100*area)
@@ -223,7 +310,7 @@ class Moves(base):
         self.assertAlmostEqual(self.simulate([10,0,0,.7])*.7*area/10,42)
         self.boost(mode='normal')
         self.boost(9)
-        self.assertAlmostEqual(self.simulate([10,0,0,.1]),75)
+        self.assertAlmostEqual(self.simulate([10,0,0,.1]),90/(area*.1))
         for bad in [raw.replace('= 1,1','= 1,0'),raw.replace('fitting = 0','fitting = 0,1')]:
             self.assertIsNone(load(bad)['boostJob'])
         self.control.task.get_status=lambda:dict(extruder_map_table=[1,0,2,3])
@@ -257,7 +344,7 @@ class Storage(unittest.TestCase):
         self.assertEqual(len(fb.handle(store,'flow_state',{})['items']),2)
         with self.assertRaises(ValueError):fb.handle(store,'flow_save',p)
         job='a'*24
-        cmd=dict(head=0,job=job,enabled=True,confirmedLimit=41.4,id='s',revision=db[fb.KEY]['revision'],inventory='r',mode='high_flow')
+        cmd=dict(head=0,job=job,enabled=True,turbo=True,confirmedLimit=41.4,id='s',revision=db[fb.KEY]['revision'],inventory='r',mode='high_flow')
         with self.assertRaises(ValueError):fb.handle(store,'flow_boost',cmd)
         db['u1_spool_usage_v1']['tracked']=r
         sent=[]
@@ -269,44 +356,56 @@ class Storage(unittest.TestCase):
             with self.assertRaises(ValueError):fb.handle(store,'flow_boost',dict(cmd,**field))
         self.assertFalse(sent)
         with self.assertRaises(ValueError):fb.handle(store,'flow_boost',cmd)
+        speed=live['u1_filament_profiles']['split_speed']
+        speed.update(caps={'0':12}, turboAvailable=True, directControls=True, groupAvailable=True)
+        live['extruder'].update(nozzle_diameter=.4,nozzle_volume_type='high_flow')
         def api(path,data=None):
             if not data:return {'status':live}
-            line=data['script']
-            import re
-            parts=re.compile('([A-Z_]+|[A-Z*/])').split(line.upper())
-            self.assertEqual(parts[1]+parts[2].strip(),'PC_ADJUST_PRINT_SPEED')
-            sent.append(line)
-            live['u1_filament_profiles']['split_speed']['boost']=None if 'MODE=normal' in line else dict(head=0,temp=220,limit=41.4)
+            self.assertEqual(path,'/printer/control/print_companion')
+            sent.append(data)
+            speed['boost']=None if data['mode']=='normal' else dict(data['heads'][0],turbo=data['turbo'])
+            return {'state':'success'}
         store.api=api
+        with self.assertRaises(ValueError):fb.handle(store,'flow_boost',dict(cmd,temp=210))
+        with self.assertRaises(ValueError):fb.handle(store,'flow_boost',dict(cmd,turbo=False))
+        with self.assertRaises(ValueError):fb.handle(store,'flow_boost',{k:v for k,v in cmd.items() if k!='turbo'})
+        r['rows'].append(dict(head=0,spoolId='different'))
+        with self.assertRaises(ValueError):fb.handle(store,'flow_boost',cmd)
+        r['rows'].pop()
+        self.assertFalse(sent)
         fb.handle(store,'flow_boost',cmd)
-        self.assertIn('HEAD=0 LIMIT=41.400000 TEMP=220',sent[-1])
-        fb.handle(store,'flow_boost',dict(cmd,enabled=False))
-        live['u1_filament_profiles']['split_speed'].update(job=None,printAvailable=False,boostJob=job,beforeSecond=True)
+        self.assertEqual(sent[-1]['heads'][0]['limit'],41.4)
+        live['extruder']['nozzle_diameter']=.6
+        with self.assertRaises(ValueError):fb.handle(store,'flow_boost',cmd)
+        live['extruder']['nozzle_diameter']=.4
+        fb.handle(store,'flow_boost',dict(job=job,enabled=False))
+        speed.update(job=None,printAvailable=False,boostJob=job,beforeSecond=True)
         live['extruder'].update(target=140,temperature=112)
         fb.handle(store,'flow_boost',cmd)
-        self.assertIn('MODE=arm',sent[-1])
-        speed=live['u1_filament_profiles']['split_speed']
-        speed.update(caps={'0':12})
+        self.assertTrue(sent[-1]['turbo'])
         self.assertEqual(speed['boost']['limit'],41.4)
         n=len(sent)
         self.assertTrue(fb.handle(store,'flow_boost',cmd)['ok'])
+        row=dict(speed['boost'])
+        speed['boost']['heads']=[row]
+        self.assertTrue(fb.handle(store,'flow_boost',cmd)['ok'])
+        for rows in ([row,dict(row,head=1)], [dict(row,temp=210)], [dict(row,head=False)],
+                     [dict(row,limit=41.4005)], [None], []):
+            speed['boost']['heads']=rows
+            with self.assertRaises(ValueError):fb.handle(store,'flow_boost',cmd)
+        speed['boost'].pop('heads')
         self.assertEqual(len(sent),n)
-        fb.handle(store,'flow_boost',dict(cmd,enabled=False))
-        self.assertIn('MODE=normal',sent[-1])
+        fb.handle(store,'flow_boost',dict(job=job,enabled=False))
+        self.assertEqual(sent[-1]['mode'],'normal')
         once=dict(cmd,once=True,temp=220,confirmedLimit=40)
         before=repr(db[fb.KEY])
+        live['extruder']['nozzle_diameter']=.6
         with self.assertRaises(ValueError):fb.handle(store,'flow_boost',once)
-        live['extruder'].update(nozzle_diameter=.4,nozzle_volume_type='high_flow')
+        live['extruder']['nozzle_diameter']=.4
         with self.assertRaises(ValueError):fb.handle(store,'flow_boost',dict(once,confirmedLimit=56))
         with self.assertRaises(ValueError):fb.handle(store,'flow_boost',dict(once,mode='standard'))
-        def temporary(path,data=None):
-            if data:
-                sent.append(data['script'])
-                speed['boost']=dict(head=0,temp=220,limit=40)
-            return {'status':live}
-        store.api=temporary
         self.assertTrue(fb.handle(store,'flow_boost',once)['ok'])
-        self.assertIn('HEAD=0 LIMIT=40.000000 TEMP=220',sent[-1])
+        self.assertEqual(sent[-1]['heads'][0]['limit'],40)
         self.assertEqual(repr(db[fb.KEY]),before)
         speed['boost']=None
         def slow(path,data=None):
@@ -321,14 +420,14 @@ class Storage(unittest.TestCase):
             self.assertEqual(path,'/printer/control/print_companion')
             direct.append(data)
             if len(direct)==1:raise TimeoutError()
-            speed['boost']=None if data['mode']=='normal' else dict(head=0,temp=220,limit=41.4)
+            speed['boost']=None if data['mode']=='normal' else dict(head=0,temp=220,limit=41.4,turbo=True)
             return {'state':'success'}
         store.api=direct_api
         self.assertTrue(fb.handle(store,'flow_boost',cmd)['waiting'])
         self.assertEqual(len(direct),1)
         self.assertTrue(fb.handle(store,'flow_boost',cmd)['ok'])
-        self.assertEqual(direct[-1],dict(mode='arm',head=0,temp=220,limit=41.4,job=job))
-        self.assertTrue(fb.handle(store,'flow_boost',dict(cmd,enabled=False))['ok'])
+        self.assertEqual(direct[-1],dict(mode='heads',heads=[dict(head=0,temp=220,limit=41.4,mode='high_flow',material='PLA',hex='FFFFFF')],job=job,turbo=True))
+        self.assertTrue(fb.handle(store,'flow_boost',dict(cmd,enabled=False,turbo=False))['ok'])
         self.assertEqual(direct[-1],dict(mode='normal',job=job))
 
 if __name__=='__main__':unittest.main(verbosity=2)

@@ -276,9 +276,11 @@ class DispatchTests(unittest.TestCase):
         module, vsd = self.attach()
         vsd.do_resume()
         plan = module.plan
+        module.split_speed = SimpleNamespace(checked_head=0)
         vsd.file_position = 100
         self.mirror.write_text('{}')
         vsd.do_resume()
+        self.assertIsNone(module.split_speed.checked_head)
         self.assertIs(module.plan, plan)
         self.assertEqual(self.resumes, 2)
 

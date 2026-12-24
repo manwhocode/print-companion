@@ -1,6 +1,7 @@
 """Read-only local counters. No background polling or printer I/O in the SD loop."""
 from pathlib import Path
 from shutil import disk_usage
+from pc_version import VERSION
 
 
 def resources():
@@ -29,8 +30,7 @@ def snapshot(store):
         pass
     features = store.features
     result['services'] = features.state()
-    packages = getattr(features,'packages',None)
-    result['version'] = getattr(packages,'version','')
+    result['version'] = VERSION
     try:
         status = store.api('/printer/objects/query?webhooks=state&print_stats=state&'
                            'u1_filament_profiles=capabilities,split_speed&'

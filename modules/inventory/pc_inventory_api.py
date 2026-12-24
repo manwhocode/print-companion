@@ -11,6 +11,11 @@ from u1_data_store import (
 
 
 def dispatch(self, ident, operation, payload):
+    if operation == 'snapmaker_catalog':
+        from pc_snapmaker_catalog import Catalog
+        if not hasattr(self, 'snapmaker_catalog'):
+            self.snapmaker_catalog = Catalog(self.folder)
+        return self.snapmaker_catalog.request(payload)
     current_raw = self.raw()
     current = state_from_raw(current_raw)
     if operation == 'calibration_mode':

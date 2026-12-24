@@ -34,15 +34,16 @@ printerStream.subscribe(changes => {
   if (changes.has('reset') || changes.has('connected')) invalidateFileReads()
 })
 
-function sharedFile<T> (path:string):Promise<T> {
-  const old = files.get(path)
+function sharedFile<T> (path:string, fresh = false):Promise<T> {
+  const old = !fresh && files.get(path)
   if (old) return old as Promise<T>
   const session = printerStream.session
   const pending = http.get<{result:T}>(path, {timeout:30000}).then(({data}) => {
     if (session !== printerStream.session) throw new Error('Printer connection changed')
     return data.result
   }).finally(() => { if (files.get(path) === pending) files.delete(path) })
-  files.set(path, pending)
+  // A fresh ETA read must not replace the ordinary in-flight read for this path.
+  if (!fresh) files.set(path, pending)
   return pending
 }
 
@@ -91,6 +92,6 @@ export const printerApi = {
     const filter = includeShort ? /\.(gcode|gco|g)$/i : /\.gcode$/i
     return paths.map(item => item.path).filter(path => filter.test(path))
   },
-  metadata: <T = {estimated_time?:number}>(filename:string) =>
-    sharedFile<T>('/server/files/metadata?filename=' + encodeURIComponent(filename))
+  metadata: <T = {estimated_time?:number}>(filename:string, { fresh = false } = {}) =>
+    sharedFile<T>('/server/files/metadata?filename=' + encodeURIComponent(filename), fresh)
 }

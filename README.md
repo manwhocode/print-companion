@@ -6,7 +6,7 @@
 
 **Print Companion runs directly on the Snapmaker U1.** Check your spools, manage a print and track maintenance from a phone or computer. This unofficial interface builds on Snapmaker Fluidd and local Python services. Core functions work without an extra server or always-on PC. Alexa, Telegram and GPT use their own accounts and services.
 
-This experimental Staging submission shares code with the CLI edition. The proposed [U1 hooks](https://github.com/Bespok3d/u1-base/issues/10) are separate. The managed camera uses a recent frame without moving the printer.
+This experimental Staging submission shares code with the CLI edition. The proposed [U1 hooks](https://github.com/Bespok3d/u1-base/pull/11) are separate. The managed camera uses a recent frame without moving the printer.
 
 | Branch | Distribution | Purpose |
 | --- | --- | --- |
@@ -22,6 +22,8 @@ In Bespok3d, automatic print profiles, layer pauses and dryer heating also depen
 [Installation](INSTALL.md) · [User guide](docs/guide/README.md) · [Alexa](alexa-skill/README.md) · [Build](docs/BUILD.md)
 
 ## Features
+
+In **Library → Snapmaker catalog**, pick a store region and choose **Update library**. The printer checks Snapmaker first. If the store limits requests or the connection fails, Companion can use the [daily public catalog](https://github.com/manwhocode/print-companion/tree/catalog-data). It keeps the last usable copy and shows the source date. Your spools stay on the U1. EU store links include a referral code.
 
 - **[U1 internet speed test](docs/guide/README.md#u1-internet-speed-test)**
 - Color library and physical spool inventory, manufacturers/materials, empty-spool tare weights, remaining filament and cost accounting.

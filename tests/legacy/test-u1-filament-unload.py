@@ -77,6 +77,45 @@ class FilamentUnloadTests(TestCase):
         self.assertEqual(result['state'], 'error')
         self.assertEqual(self.printer.commands, ['AUTO_FEEDING EXTRUDER=2 UNLOAD=1', 'AUTO_FEEDING EXTRUDER=0 UNLOAD=1'])
 
+    @patch('u1_filament_unload.Thread', InlineThread)
+    def test_terminal_dryer_states_allow_unload_through_completion(self):
+        for state, target in [('completed', 'all'), ('cancelled', 0)]:
+            p = Printer()
+            p.status['u1_dryer']['state'] = state
+            unload = FilamentUnload(p.api, p.execute)
+            self.assertEqual(unload.start(unload.prepare(target)['planId'])['state'], 'completed')
+
+    def test_omitted_dryer_requires_clean_record_and_object_list(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        del self.printer.status['u1_dryer']
+        objects = ['print_stats']
+        def api(path):
+            return {'objects':objects} if path == '/printer/objects/list' else self.printer.api(path)
+        with TemporaryDirectory() as tmp:
+            unload = FilamentUnload(api, self.printer.execute, Path(tmp))
+            self.assertEqual(unload.prepare(0)['heads'], [1])
+            objects.append('u1_dryer')
+            with self.assertRaises(ValueError):
+                unload.prepare(0)
+            objects.pop()
+            path = Path(tmp)/'drying/state.json'
+            path.parent.mkdir()
+            path.write_text('{"state":"interrupted"}')
+            with self.assertRaises(ValueError):
+                unload.prepare(0)
+        self.assertEqual(self.printer.commands, [])
+
+    def test_unknown_or_active_dryer_stays_blocked(self):
+        for state in ('running', 'heating', 'cooling', 'starting', 'paused', 'interrupted', 'unknown', None):
+            self.printer.status['u1_dryer'] = {'state': state}
+            with self.assertRaises(ValueError):
+                self.unload.prepare('all')
+        del self.printer.status['u1_dryer']
+        with self.assertRaises(ValueError):
+            self.unload.prepare(0)
+        self.assertEqual(self.printer.commands, [])
+
     def test_printing_or_flexible_material_refused_without_commands(self):
         plan = self.unload.prepare(0)
         self.printer.status['print_stats']['state'] = 'printing'

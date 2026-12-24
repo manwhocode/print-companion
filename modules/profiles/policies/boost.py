@@ -6,7 +6,26 @@ class BoostPolicy:
                 and math.isclose(self.move.speed_factor*60,1,abs_tol=self.EPSILON)):
             return self.job
 
-    def arm_heads(self, fields, *, defer=False):
+    @staticmethod
+    def spool_vendor(task, head):
+        vendors = task.get('filament_vendor')
+        return vendors[head].strip().casefold() if vendors is not None else None
+
+    def nozzle_matches(self, head, extruder=None):
+        if extruder is None:
+            extruder = self.toolhead.get_extruder()
+            if self.HEADS.get(extruder.get_name()) != head:
+                printer = getattr(self, 'heat_printer', None)
+                if printer is None:
+                    return True  # Checked again when this tool becomes active.
+                extruder = printer.lookup_object('extruder'+(str(head) if head else ''))
+        if not hasattr(extruder, 'get_status'):
+            return False
+        status = extruder.get_status(0)
+        mode = self.boost_types.get(head, self.boost_type)
+        return status.get('nozzle_diameter') == .4 and status.get('nozzle_volume_type') == mode
+
+    def arm_heads(self, fields, *, defer=False, queued=None):
         # Validate before acknowledging the request, and again on SD handoff.
         rows = fields['heads']
         if (self.boost or self.queued_heads or self.boost_job() != fields['job'] or self.factors['print'] != 100
@@ -20,26 +39,36 @@ class BoostPolicy:
             head, rate, temp = row['head'], row['limit'], row['temp']
             if type(head) is not int or head not in range(4) or head in plan or head not in self.flow_limits:
                 raise ValueError('Check head mapping')
+            if queued is not None:
+                self.rejected_head = head
             mode = self.boost_types.get(head, self.boost_type)
             file_rate = self.flow_limits[head] * (math.pi * .875**2)
             cap = {'standard':32, 'high_flow':55}.get(mode, 0)
             if (row['mode'] != mode or type(rate) not in (int,float) or not 1 <= rate <= cap
                     or type(temp) is not int or not 150 <= temp <= 300 or not 0 < file_rate < rate
-                    or not math.isfinite(rate / file_rate) or not self.matches_task(task, row)):
+                    or not self.matches_task(task, row)):
                 raise ValueError('Check nozzle, spool and flow')
-            plan[head] = dict(row, scale=rate/file_rate, pending=True)
-        request = {'heads':plan, 'pending':True, 'turbo':fields.get('turbo',False), 'surfaces':fields.get('surfaces',0)}
+            vendor = self.spool_vendor(task, head)
+            if self.boost_vendors.get(head,vendor) != vendor or (queued is not None and queued[head]['vendor'] != vendor):
+                raise ValueError('Spool changed')
+            if not self.nozzle_matches(head):
+                if queued is not None:
+                    self.boost_reason = 'nozzle'
+                raise ValueError('Nozzle changed')
+            plan[head] = dict(row, pending=True, vendor=vendor)
+        request = {'heads':plan, 'pending':True, 'turbo':True, 'surfaces':fields.get('surfaces',0)}
         if defer:
             # One request per print, separate from the plan used by the current move.
             self.queued_heads = (copy.deepcopy(fields), request)
         else:
             self.boost = request
-        self.checked_head = None
+        self.boost_vendors.update({head:row['vendor'] for head,row in plan.items()})
+        self.checked_head = self.rejected_head = None
         self.boost_reason = ''
 
     def accept_queued_heads(self):
         # Entered by the SD filter before dispatch, never from a nested move.
-        fields, _ = self.queued_heads
+        fields, request = self.queued_heads
         if fields['job'] != self.boost_job() or self.factors['print'] != 100:
             self.queued_heads = None
             self.boost_reason = 'speed'
@@ -50,11 +79,11 @@ class BoostPolicy:
         self.queued_heads = None
         try:
             with mutex:
-                self.arm_heads(fields)
+                self.arm_heads(fields, queued=request['heads'])
         except Exception:
             # A stale spool or unavailable sensor must never interrupt stock printing.
             self.boost = None
-            self.boost_reason = 'material'
+            self.boost_reason = self.boost_reason or 'material'
 
     @staticmethod
     def matches_task(task, row):
@@ -68,17 +97,22 @@ class BoostPolicy:
         if not row:
             self.checked_head = None
             return
+        failure = 'material'
         try:
             if self.checked_head != head:
-                if not self.matches_task(self.task.get_status(), row):
+                task = self.task.get_status()
+                if not self.matches_task(task, row) or self.spool_vendor(task, head) != row['vendor']:
                     raise ValueError('Spool changed')
+                if not self.nozzle_matches(head, extruder):
+                    failure = 'nozzle'
+                    raise ValueError('Nozzle changed')
                 self.checked_head = head
             heater = extruder.get_heater()
             if heater.target_temp == row['temp'] and abs(heater.smoothed_temp-row['temp']) <= 5:
                 return row
             self.boost_reason = 'temperature'
         except Exception:
-            self.boost_reason = 'material'
+            self.boost_reason = failure
         # No automatic rearm on a mismatch, even on a later tool change.
         del plan[head]
         self.checked_head = None
@@ -91,10 +125,17 @@ class BoostPolicy:
         if not plan or 'heads' not in plan:
             return dict(plan) if plan else None
         active = self.HEADS.get(self.toolhead.get_extruder().get_name())
-        rows = [{key:row[key] for key in ('head','limit','temp','scale','pending')}
+        rows = [{key:row[key] for key in ('head','limit','temp','pending')}
                 for row in plan['heads'].values()]
         focus = next((r for r in rows if r['head']==active), rows[0])
-        return dict(focus, heads=rows, activeHead=active, pending=plan['pending'], turbo=plan.get('turbo',False), surfaces=plan.get('surfaces',0))
+        return dict(focus, heads=rows, activeHead=active, pending=plan['pending'], turbo=True, surfaces=plan.get('surfaces',0))
+
+    def single_spool(self, head):
+        task = self.task.get_status()
+        if 'filament_exist' in task and not task['filament_exist'][head]:
+            raise ValueError('Missing filament')
+        return (task['filament_type'][head], task['filament_color_rgba'][head][:6].upper(),
+                self.spool_vendor(task, head))
 
     def boost_ready(self, extruder):
         try:
@@ -134,23 +175,31 @@ class BoostPolicy:
             raise gcmd.error('Select the active head')
         # flow_limits stores filament mm/s, while the spool limit is in cubic mm/s.
         file_rate = self.flow_limits[head] * (math.pi * .875**2)
-        if not math.isfinite(file_rate) or file_rate <= 0 or not math.isfinite(rate/file_rate):
+        if not math.isfinite(file_rate) or file_rate <= 0:
             raise gcmd.error('Invalid G-code volume limit')
         self.boost_reason = ''
-        self.boost={'surfaces':surfaces,'head':head,'limit':rate,'scale':rate/file_rate,'temp':temp,'pending':self.layers<2}
+        try:
+            identity = self.single_spool(head)
+            if self.boost_vendors.get(head,identity[2]) != identity[2] or not self.nozzle_matches(head):
+                raise ValueError('Spool or nozzle changed')
+            self.single_identity = identity
+        except Exception:
+            raise gcmd.error('Check spool')
+        self.checked_head = None
+        self.boost={'surfaces':surfaces,'head':head,'limit':rate,'turbo':True,'temp':temp,'pending':self.layers<2}
         if not arming and not self.boost_ready(extruder):
             self.boost=None
             raise gcmd.error('Check nozzle temperature')
+        self.boost_vendors[head] = identity[2]
+        self.rejected_head = None
         return
 
 
-def boost_velocity(speed, distance, extruded, scale, limit, velocity_limit, turbo=False):
+def boost_velocity(speed, distance, extruded, limit, velocity_limit):
     """E is the effective positive 1.75 mm filament feed after flow correction."""
     if not (0 < speed < math.inf and 0 < distance < math.inf and 0 < extruded < math.inf
-            and 0 < scale < math.inf and 0 < limit < math.inf and 0 < velocity_limit < math.inf):
+            and 0 < limit < math.inf and 0 < velocity_limit < math.inf):
         return speed
     ceiling = limit * distance / (math.pi * .875**2 * extruded)
-    if turbo:
-        # Keep the effective E/XY ratio. U1's live limit may be below its rated speed.
-        return min(ceiling, velocity_limit, 500.0)
-    return min(speed * scale, velocity_limit, ceiling)
+    # Keep E/XY unchanged. The slicer's nominal feed never scales the target.
+    return min(ceiling, velocity_limit, 500.0)

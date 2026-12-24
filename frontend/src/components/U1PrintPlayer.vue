@@ -6,6 +6,18 @@
       <v-icon v-else size="42">{{ icons.model }}</v-icon>
     </div>
     <div class="player-body">
+      <div v-show="phone" class="phone-monitor">
+        <slot name="monitor" />
+        <div v-if="phone" class="phone-model">
+          <img v-if="thumbnail" :src="thumbnail" alt="" @error="missingThumbnail = thumbnail">
+          <v-icon v-else size="36">{{ icons.model }}</v-icon>
+          <v-progress-circular :value="percent" :size="66" :width="5" :color="paused ? '#ffb864' : accentColor"
+            :aria-label="$u1t('Прогресс печати')">
+            <b>{{ telemetryAvailable && state ? Math.round(percent)+'%' : '—' }}</b>
+          </v-progress-circular>
+          <span>{{ $u1t('Осталось') }} · {{ remaining }}</span>
+        </div>
+      </div>
       <div class="player-track">
         <div class="player-track-info">
           <span class="player-label">{{ $u1t("Управление печатью") }}</span>
@@ -14,7 +26,7 @@
         </div>
         <div class="player-buttons" role="group" :aria-label="$u1t('Управление печатью')">
           <u1-cover-fans />
-          <v-btn icon class="player-secondary" :disabled="busy || !state?.canStart" :aria-label="$u1t('Выбрать файл для печати')" :title="$u1t('Выбрать файл для печати')" @click="openStart"><v-icon>$folder</v-icon></v-btn>
+          <v-btn icon class="player-secondary" :disabled="busy || !state?.canStart" :aria-label="$u1t('Выбрать файл для печати')" :title="$u1t('Выбрать файл для печати')" @click="openStart()"><v-icon>$folder</v-icon></v-btn>
           <v-btn fab depressed color="primary" class="player-play" :disabled="busy || (!state?.canStart && !state?.canResume && !state?.canAcknowledgeFault && !state?.canAcknowledgeBed)" :loading="action === 'resume' || action === 'start'" :aria-label="paused ? $u1t('Продолжить печать') : $u1t('Запустить печать')" :title="paused ? $u1t('Продолжить печать') : $u1t('Запустить печать')" @click="play"><v-icon large>$play</v-icon></v-btn>
           <v-btn icon class="player-secondary" :disabled="busy || !state?.canPause" :loading="action === 'pause'" :aria-label="$u1t('Пауза печати')" :title="$u1t('Пауза печати')" @click="send('pause')"><v-icon>$pause</v-icon></v-btn>
           <v-btn icon class="player-secondary" :disabled="busy || !state?.canCancel" :loading="action === 'cancel'" :aria-label="$u1t('Отменить текущую печать')" :title="$u1t('Отменить текущую печать')" @click="confirm('cancel')"><v-icon>$stop</v-icon></v-btn>
@@ -26,6 +38,7 @@
         <v-progress-linear :value="percent" height="8" rounded :color="paused ? '#ffb864' : accentColor" background-color="#7590ac" :background-opacity="0.28" :aria-label="$u1t('Прогресс печати')" />
         <strong>{{ percent.toLocaleString($i18n.locale) }}%</strong>
       </div>
+      <slot v-if="phone" name="supplies" />
       <div class="player-telemetry">
         <div v-for="zone in heatZones" :key="zone" class="pc-heat">
           <v-icon small>{{ icons[zone] }}</v-icon>
@@ -57,7 +70,7 @@
       </div>
     </div>
   </div>
-  <boost-panel :state="state" :speed="splitSpeed" @refresh="load"/>
+  <boost-panel :state="state" :speed="splitSpeed" :temporary="flowSession?.rows" @refresh="load"/>
   <u1-magnet-pause v-if="moduleOn('magnets')"><slot /></u1-magnet-pause>
   <div v-else class="independent-tools"><slot /></div>
   <v-alert v-if="connectionError || error" dense type="error" class="mt-3 mb-0">{{ connectionError || error }}</v-alert>
@@ -78,12 +91,12 @@
           <div>{{ reviewModel.material }} · {{ $u1t("Головка") }} {{ reviewModel.tools.map(t=>t+1).join(', ') }} · 0.4 mm · PEI</div>
           <p v-if="!state?.canStart">{{ state?.reason || stateLabel }}</p>
         </div>
-        <v-autocomplete v-else v-model="filename" :items="files" :label="$u1t('G-code на принтере')" outlined dense :loading="filesLoading" :disabled="busy" @change="resetPlan" />
-        <v-row v-if="!reviewModel" dense><v-col v-for="(_, i) in mapping" :key="i" cols="6" sm="3"><v-select v-model="mapping[i]" :items="heads" :label="$u1t('Филамент T') + (i + 1)" outlined dense :disabled="busy" @change="resetPlan" /></v-col></v-row>
-        <v-checkbox v-model="bedLevel" :label="$u1t('Штатное выравнивание стола перед печатью')" :disabled="busy" @change="resetPlan" />
-        <v-checkbox v-model="flowCalibration" :label="$u1t('Штатная калибровка K перед печатью')" :disabled="busy" @change="resetPlan" />
-        <v-btn v-if="!reviewModel || !plan" outlined :disabled="busy || !filename || !state?.canStart" :loading="action === 'prepare'" @click="prepare">{{ $u1t("Проверить файл и катушки") }}</v-btn>
-        <template v-if="plan">
+        <v-autocomplete v-else v-model="filename" :items="files" :label="$u1t('G-code на принтере')" outlined dense :loading="filesLoading" :disabled="filesLoading || busy" @change="resetPlan" />
+        <v-row v-if="!reviewModel" dense><v-col v-for="(_, i) in mapping" :key="i" cols="6" sm="3"><v-select v-model="mapping[i]" :items="heads" :label="$u1t('Филамент T') + (i + 1)" outlined dense :disabled="filesLoading || busy" @change="resetPlan" /></v-col></v-row>
+        <v-checkbox v-model="bedLevel" :label="$u1t('Штатное выравнивание стола перед печатью')" :disabled="filesLoading || busy" @change="resetPlan" />
+        <v-checkbox v-model="flowCalibration" :label="$u1t('Штатная калибровка K перед печатью')" :disabled="filesLoading || busy" @change="resetPlan" />
+        <v-btn v-if="!reviewModel || !plan" outlined :disabled="filesLoading || busy || !filename || !state?.canStart" :loading="action === 'prepare'" @click="prepare">{{ $u1t("Проверить файл и катушки") }}</v-btn>
+        <template v-if="plan && plan.filename === filename">
           <v-card outlined class="pa-3 mt-3">
             <strong v-if="!reviewModel">{{ plan.filename }}</strong>
             <p v-for="row in plan.rows" :key="row.logical" class="mb-1 mt-2">T{{ row.logical + 1 }} {{ $u1t("→ головка") }} {{ row.head + 1 }} · {{ row.name }} · {{ row.material }} {{ row.hex }}<br>{{ $u1t("Нужно") }} {{ grams(row.required) }} {{ $u1t("г · осталось") }} {{ grams(row.remaining) }} {{ $u1t("г") }}</p>
@@ -123,6 +136,7 @@ import { mdiChevronDown, mdiChevronUp, mdiClockOutline, mdiCubeOutline, mdiHeati
 import FilesMixin from '@/mixins/files'
 import FlowRace from './FlowRace.vue'
 import BoostPanel from './BoostPanel.vue'
+import type { FlowSession } from '@/utils/temporaryFlow'
 import { modules } from '@/utils/u1Modules'
 import U1MagnetPause from '@/components/U1MagnetPause.vue'
 import U1CoverFans from '@/components/U1CoverFans.vue'
@@ -135,6 +149,7 @@ interface Plan { token: string; filename: string; rows: { logical: number; head:
 export default class U1PrintPlayer extends Mixins(FilesMixin) {
   moduleOn = modules.on
   @Prop({type:String}) readonly raceStyle!:string
+  @Prop() readonly flowSession?: FlowSession
   @Prop({ type: String, default: '#bbf928' }) readonly accentColor!: string
   icons = {
     model: mdiCubeOutline, nozzle: mdiThermometer, bed: mdiHeatingCoil,
@@ -177,11 +192,15 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
 
   get remaining () {
     if (!this.telemetryAvailable || (!this.printing && !this.paused)) return '—'
+    const layer = this.$typedGetters['printer/getPrintLayer']
+    // A missing layer counter can persist for the entire print. Ignore only startup progress.
+    const progress = this.phone ? this.phoneProgress : (this.state?.progress ?? 0)
+    if (layer <= 0 && (!(this.state && this.state.duration > 0) || progress < 0.01)) return '0:00'
     if(this.phone){
       const total=this.phoneEstimate?.key===this.estimateKey ? this.phoneEstimate.seconds : 0
       if(!total)return '—'
       // The U1 reports Orca M73 progress. Never extrapolate warm-up time from file bytes.
-      const left=Math.round(total*(1-this.phoneProgress))
+      const left=Math.round(total*(1-progress))
       if(left<=0)return '—'
       const locale=this.$i18n.locale.split('-')[0]
       const minutes=Math.round(left/60)
@@ -189,8 +208,14 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
       if(locale==='ru')return left<60?'≈ '+left+' с':'≈ '+(hours?hours+' ч ':'')+(rest?rest+' мин':'')
       return '≈ '+this.$filters.formatCounterSeconds(left)
     }
-    const seconds = Math.round((this.$typedGetters['printer/getTimeEstimates'].eta - Date.now()) / 1000)
-    return seconds > 0 ? this.$filters.formatCounterSeconds(seconds) : '—'
+    // Warm-up and priming can consume minutes while advancing only a few G-code bytes.
+    const estimates = this.$typedGetters['printer/getTimeEstimates']
+    const early = layer === 1 || this.$typedGetters['printer/getFileRelativePrintProgress'] < 0.01
+    const seconds = Math.round(early
+      ? (estimates.actualLeft > 0 ? estimates.actualLeft : estimates.slicerLeft)
+      : (estimates.eta - Date.now()) / 1000)
+    if (Number.isFinite(seconds) && seconds > 0) return this.$filters.formatCounterSeconds(seconds)
+    return early ? '0:00' : '—'
   }
 
   get liveSpeed () {
@@ -339,24 +364,27 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
   get estimateKey () {return JSON.stringify([this.state?.filename,this.state?.currentJob])}
   async readPhoneEstimate () {
     const key=this.estimateKey, filename=this.state?.filename
-    if (!this.phone || !filename || (!this.printing && !this.paused)) return
-    if (this.phoneEstimate?.key===key && Date.now()<this.phoneEstimate.retry) return
-    const cached=this.$typedState.printer.printer.print_stats?.filename===filename &&
-      this.$typedGetters['printer/getPrinterFile']?.estimated_time
-    let seconds=Number(cached)||0
-    this.phoneEstimate={key,seconds,retry:Date.now()+30000}
-    if (!seconds) {
-      try {
-        const metadata=await printerApi.metadata(filename)
-        seconds=Number(metadata?.estimated_time)||0
-      } catch {return}
+    if (!filename || (!this.printing && !this.paused)) {
+      this.phoneEstimate = null
+      return
     }
-    if(this.estimateKey===key && seconds>0 && Number.isFinite(seconds))this.phoneEstimate={key,seconds,retry:Infinity}
+    if (!this.phone || (this.phoneEstimate?.key === key && Date.now() < this.phoneEstimate.retry)) return
+    // A replacement G-code can reuse both the filename and a missing history ID.
+    const request = { key, seconds: 0, retry: Date.now() + 30000 }
+    this.phoneEstimate = request
+    try {
+      const metadata = await printerApi.metadata(filename, { fresh: true })
+      const seconds = Number(metadata?.estimated_time)
+      if (this.phoneEstimate === request && this.estimateKey === key && seconds > 0 && Number.isFinite(seconds)) {
+        this.phoneEstimate = { key, seconds, retry: Infinity }
+      }
+    } catch { /* Retry on a later status refresh. */ }
   }
   get stateLabel () { if (this.connectionError || !this.state?.ready) return u1t("Нет готового соединения с принтером"); return ({ standby: u1t("Готов к печати"), complete: u1t("Печать завершена"), cancelled: u1t("Печать отменена"), printing: u1t("Печать"), paused: u1t("Пауза"), error: u1t("Ошибка") } as Record<string, string>)[this.state.state] || this.state.state }
   get elapsed () { const s = Math.max(0, Math.floor(this.state?.duration || 0)); return Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') }
   grams (value: number) { return value.toLocaleString(this.$i18n.locale, { maximumFractionDigits: 1 }) }
-  resetPlan () { this.plan = null; this.confirmed = false }
+  planRevision = 0
+  resetPlan () { this.planRevision++; this.filesLoading = false; this.plan = null; this.confirmed = false }
   stopStream: (() => void) | null = null
   reconcileTimer: number | null = null
   refreshPending = false
@@ -373,6 +401,7 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
     if (info?.capabilities) modules.state.capabilities = info.capabilities
     this.stockMode = stockControls(info)
     this.splitSpeed = info?.split_speed ?? null
+    if (this.flowSession) this.flowSession.active = !!this.splitSpeed?.boost
   }
 
   reconcile () {
@@ -394,7 +423,19 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
     try {
       const state = await u1DataRequest<State>('print_player_state', {panel:true}, 12000)
       if(this.busy || this.refreshPending || session !== printerStream.session) return
+      if (this.state && state.duration < this.state.duration) {
+        this.phoneEstimate = null
+        // History may be unavailable across a same-file restart missed by the stream.
+        if (this.flowSession?.started && state.filename === this.state.filename &&
+            (!state.currentJob || !this.state.currentJob) &&
+            ['printing', 'paused'].includes(this.state.state) && ['printing', 'paused'].includes(state.state)) {
+          this.flowSession.reset()
+        }
+      }
       this.state = state
+      const live = printerStream.status.print_stats
+      const alreadyLive = live?.filename === state.filename && (live.state === 'printing' || live.state === 'paused')
+      this.flowSession?.observeSnapshot(state.state, state.currentJob, state.filename, alreadyLive)
       if (progressRevision !== this.progressRevision) this.updateProgress()
       void this.readPhoneEstimate()
       this.updateProfile(revision === this.profileRevision ? state.profile :
@@ -403,6 +444,7 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
     } catch (error) {
       if (this.busy || this.refreshPending) return
       this.connectionError = (error as Error).message
+      this.phoneEstimate = null
       this.stockMode = false
       this.state = this.splitSpeed = null
     } finally {
@@ -415,18 +457,44 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
   }
   play () { if (this.paused) this.confirm(this.state?.canAcknowledgeFault ? 'ack_fault' : this.state?.canAcknowledgeBed ? 'ack_bed' : 'resume'); else this.openStart() }
   confirm (action: 'resume' | 'cancel' | 'ack_bed' | 'ack_fault') { this.error = ''; this.pendingAction = action; this.faultResolved = false; this.pendingFaultToken = this.state?.pauseFaultToken || null; this.pendingJob = this.state?.currentJob || null; this.confirmOpen = true }
-  async chooseFavorite (filename: string) { await this.openStart(); this.filename = filename; this.resetPlan() }
-  async openStart () {
-    this.reviewModel=null
-    this.startOpen = true; this.error = ''; this.resetPlan(); this.filesLoading = true
-    try { this.files = await printerApi.files(); if (!this.filename && this.state?.filename && this.files.includes(this.state.filename)) this.filename = this.state.filename } catch (error) { this.error = (error as Error).message } finally { this.filesLoading = false }
+  chooseFavorite (filename: string) { return this.openStart(filename) }
+  async openStart (favorite?: string) {
+    if (this.busy) return
+    this.reviewModel = null
+    this.startOpen = true
+    this.error = ''
+    this.resetPlan()
+    const revision = this.planRevision
+    this.filesLoading = true
+    this.files = []
+    this.filename = ''
+    try {
+      const files = await printerApi.files()
+      if (!this.startOpen || revision !== this.planRevision) return
+      this.files = files
+      const selected = favorite || this.state?.filename
+      if (selected && files.includes(selected)) this.filename = selected
+    } catch (error) {
+      if (this.startOpen && revision === this.planRevision) this.error = (error as Error).message
+    } finally {
+      if (revision === this.planRevision) this.filesLoading = false
+    }
   }
   async prepare () {
+    if (!this.startOpen || this.filesLoading || this.busy || !this.filename || !this.state?.canStart) return
     this.action = 'prepare'; this.error = ''; this.resetPlan()
-    try { this.plan = await u1DataRequest<Plan>('print_player_prepare', { ...(this.reviewModel ? {ready:this.reviewModel} : {}), filename: this.filename, mapping: this.mapping, bedLevel: this.bedLevel, flowCalibration: this.flowCalibration }) } catch (error) { this.error = (error as Error).message } finally { this.action = '' }
+    const revision = this.planRevision
+    try {
+      const plan = await u1DataRequest<Plan>('print_player_prepare', { ...(this.reviewModel ? {ready:this.reviewModel} : {}), filename: this.filename, mapping: this.mapping, bedLevel: this.bedLevel, flowCalibration: this.flowCalibration })
+      if (!this.startOpen || revision !== this.planRevision) return
+      if (plan.filename !== this.filename) throw Error(u1t('План изменился. Обновите окно.'))
+      this.plan = plan
+    } catch (error) {
+      if (this.startOpen && revision === this.planRevision) this.error = (error as Error).message
+    } finally { this.action = '' }
   }
   async start () {
-    if (!this.plan || !this.confirmed || this.busy) return
+    if (!this.startOpen || !this.plan || this.plan.filename !== this.filename || !this.confirmed || this.busy || !this.state?.canStart) return
     this.action = 'start'; this.error = ''
     try { const result = await u1DataRequest<{message: string}>('print_player_start', { token: this.plan.token, confirmed: true }); this.notice = result.message; this.startOpen = false } catch (error) { this.error = (error as Error).message } finally { this.resetPlan(); this.action = ''; this.load() }
   }
@@ -439,9 +507,15 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
   }
   mounted () {
     this.stopStream = printerStream.subscribe(changes => {
+      if (changes.has('reset') || changes.has('restart')) this.flowSession?.reset()
       if (changes.has('reset') || changes.has('connected') || changes.has('job')) {
         // Privileges and job IDs come exclusively from a fresh Companion snapshot.
         const stats = printerStream.status.print_stats
+        // A whole job can pass while the tab is hidden and polling is suspended.
+        const patch = printerStream.printPatch
+        this.flowSession?.observeStream(patch?.state, patch?.filename, changes.has('newJob'))
+        if (changes.has('reset') || changes.has('newJob') ||
+            (stats?.state && stats.state !== 'printing' && stats.state !== 'paused')) this.phoneEstimate = null
         if (changes.has('reset') || changes.has('newJob') || !stats || this.state?.filename !== stats.filename ||
             this.state?.state !== stats.state) {
           this.state = null
@@ -559,6 +633,14 @@ export default class U1PrintPlayer extends Mixins(FilesMixin) {
 
 <style scoped>
 @media(max-width:600px){
+  .player-overview { grid-template-columns:minmax(0,1fr) }
+  .player-preview { display:none }
+  .phone-monitor { display:grid; grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; gap:8px }
+  .phone-model { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; justify-items:center; gap:6px; padding:10px 8px; border:1px solid #446077; border-radius:14px; background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--companion-accent) 15%,#102334),#091624 80%); min-height:108px }
+  .phone-model img { width:100%; min-width:0; height:65px; object-fit:contain }
+  .phone-model b { font-size:15px; font-variant-numeric:tabular-nums; color:#f5f8ff }
+  .phone-model span { grid-column:1/-1; color:#d5e5f0; font-size:12px; text-align:center; overflow-wrap:anywhere; line-height:1.2 }
+  .player-buttons { align-self:stretch; justify-content:space-between }
   .player-progress{margin:0 0 4px}
   .player-body .race{margin:2px 0}
   .player-body .race >>> .score{font-size:12px}

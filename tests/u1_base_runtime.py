@@ -86,6 +86,10 @@ class CompanionOnBase(unittest.TestCase):
         tool.max_velocity = 500
         tool.get_extruder().get_name.return_value = 'extruder'
         tool.get_extruder().get_heater.return_value = self.temperature
+        nozzle = dict(nozzle_diameter=.4, nozzle_volume_type='high_flow')
+        tool.get_extruder().get_status.return_value = nozzle.copy()
+        for name in ('extruder', 'extruder1', 'extruder2', 'extruder3'):
+            machine.parts.setdefault(name, Mock()).get_status.return_value = nozzle.copy()
         machine.parts['print_task_config'] = self.task
         machine.parts['configfile'] = Mock()
         machine.parts['configfile'].get_status.return_value = {
@@ -130,7 +134,7 @@ class CompanionOnBase(unittest.TestCase):
 
     def test_selective_boost_with_actual_sd_dispatch(self):
         velocities = self.run_boost()
-        for actual, expected in zip(velocities[:7], [20, 20, 70, 20, 20, 20, 70], strict=True):
+        for actual, expected in zip(velocities[:7], [20, 20, 500, 20, 20, 20, 500], strict=True):
             self.assertAlmostEqual(actual, expected)
         self.assertAlmostEqual(velocities[7], 42 * 10 / (math.pi * .875**2 * 5))
         self.assertEqual(velocities[8:], [20, 20])
@@ -144,25 +148,25 @@ class CompanionOnBase(unittest.TestCase):
         return [round(v, 8) for v in self.run_boost(lines, surfaces=mask)[:7]]
 
     def test_optional_outer_wall(self):
-        self.assertEqual(self.surface_speeds(1), [20, 20, 20, 70, 20, 20, 20])
+        self.assertEqual(self.surface_speeds(1), [20, 20, 20, 500, 20, 20, 20])
 
     def test_optional_top_surface(self):
-        self.assertEqual(self.surface_speeds(2), [20, 20, 70, 20, 20, 20, 20])
+        self.assertEqual(self.surface_speeds(2), [20, 20, 500, 20, 20, 20, 20])
 
     def test_both_visible_surfaces(self):
-        self.assertEqual(self.surface_speeds(3), [20, 20, 70, 70, 20, 20, 20])
+        self.assertEqual(self.surface_speeds(3), [20, 20, 500, 500, 20, 20, 20])
 
     def test_compact_or_lowercase_direct_motion(self):
         lines = JOB.replace('G1 X21 E0.21', 'g1x21e0.21').replace('G1 X61 E0.51','N21 G1 X61 E0.51')
         actual = self.run_boost(lines)
-        for speed, expected in zip(actual[:7], [20,20,70,20,20,20,70], strict=True):
+        for speed, expected in zip(actual[:7], [20,20,500,20,20,20,500], strict=True):
             self.assertAlmostEqual(speed, expected)
 
     def test_duplicated_layer_comments_do_not_arm_early(self):
         lines = JOB.replace(';LAYER_CHANGE', ';LAYER_CHANGE\n; CHANGE_LAYER',1)
         actual = self.run_boost(lines)
         self.assertEqual(actual[:2], [20,20])
-        self.assertAlmostEqual(actual[2], 70)
+        self.assertAlmostEqual(actual[2], 500)
 
     def test_missing_role_does_not_inherit_inner_wall(self):
         lines = JOB.replace(';TYPE:Inner wall\nG1 X21','G1 X21')
@@ -192,6 +196,49 @@ class CompanionOnBase(unittest.TestCase):
         self.assertEqual(self.machine.stats.state, 'complete')
         self.task.suppress_pressure_advance_reset.assert_not_called()
 
+    def resume_turbo(self, changed):
+        # Resume on H1 without a tool command. H2 must retain its own limit.
+        self.params['filament_vendor'] = ['A']*4
+        self.params['filament_exist'] = [True]*4
+        tool = self.machine.parts['toolhead'].get_extruder()
+        self.machine.gcode.register_command('T1', lambda g: tool.get_name.configure_mock(return_value='extruder1'))
+        self.machine.card.save_environment_data = Mock()
+        lines = JOB.replace('diameter = 1.75', 'diameter = 1.75,1.75').replace('speed = 12', 'speed = 12,10')
+        lines = lines.replace('G1 X21 E0.21', 'G1 X21 E0.21\nPAUSE_BASE\n;TYPE:Inner wall\nG1 X26 E0.26\nT1\n;TYPE:Inner wall\nG1 X28 E0.28')
+        speed = self.connect(lines).split_speed
+        rows = [dict(head=h,limit=limit,temp=220,mode='high_flow',material='PLA',hex='000000')
+                for h,limit in enumerate((41.4,30))]
+        def arm():
+            profiles._apply_control(speed, dict(mode='heads',job=speed.job,heads=rows,turbo=True))
+        self.machine.subscribe('print_stats:start', arm)
+        self.machine.card.do_resume()
+        self.machine.card.work_handler(0)
+        self.assertTrue(self.machine.pause.is_paused)
+        self.assertEqual(self.machine.moves[-1][1],500)
+        self.machine.events['print_stats:start'].remove(arm)
+        count = len(self.machine.moves)
+        for field,value in changed.items():
+            self.params[field][0] = value
+        self.machine.gcode.run_script('RESUME_BASE MOVE=0')
+        self.machine.card.work_handler(0)
+        self.assertEqual(self.machine.stats.state,'complete')
+        self.assertEqual([v for _,v in self.machine.moves[count:count+2]], [20 if changed else 500,500])
+
+    def test_turbo_resume_same_spool(self):
+        self.resume_turbo({})
+
+    def test_turbo_resume_different_vendor(self):
+        self.resume_turbo({'filament_vendor':'B'})
+
+    def test_turbo_resume_different_material(self):
+        self.resume_turbo({'filament_type':'PETG'})
+
+    def test_turbo_resume_different_color(self):
+        self.resume_turbo({'filament_color_rgba':'FF0000FF'})
+
+    def test_turbo_resume_empty(self):
+        self.resume_turbo({'filament_exist':False})
+
     def test_temperature_drift_disarms(self):
         self.temperature.smoothed_temp = 200
         self.assertEqual(self.run_boost(), [20]*10)
@@ -215,7 +262,7 @@ class CompanionOnBase(unittest.TestCase):
         self.task.resume_pressure_advance_reset.assert_called_once_with(adapter.OWNER)
         self.assertIsNone(adapter.plan)
 
-    def group(self, wrong_temp=False, turbo=False):
+    def group(self, wrong_temp=False):
         self.params['filament_exist'] = [True]*4
         extruder = self.machine.parts['toolhead'].get_extruder()
         def select(h):
@@ -226,15 +273,15 @@ class CompanionOnBase(unittest.TestCase):
         swaps = []
         for h in range(1,4):
             self.machine.gcode.register_command('T'+str(h), lambda g, h=h: select(h))
-            swaps.extend(['T'+str(h),';TYPE:Inner wall',f'G1 X{21+h} E0.{21+h}'])
+            swaps.extend(['T'+str(h),';TYPE:Inner wall',f'G1 X{21+h} E0.{21+4*h}'])
         lines = lines.replace('G1 X21 E0.21', 'G1 X21 E0.21\n'+'\n'.join(swaps))
         speed = self.connect(lines).split_speed
         rows = [dict(head=h,limit=v,temp=220,mode='high_flow',material='PLA',hex='000000')
                 for h,v in enumerate((42,30,28,15))]
         def arm():
             def request(plan):
-                return profiles._apply_control(speed, dict(mode='heads',job=speed.job,heads=plan,turbo=turbo))
-            for invalid in (1, 'true', None):
+                return profiles._apply_control(speed, dict(mode='heads',job=speed.job,heads=plan))
+            for invalid in (False, 1, 'true', None):
                 with self.assertRaises(ValueError):
                     profiles._apply_control(speed, dict(mode='heads',job=speed.job,heads=rows,turbo=invalid))
             for invalid in ([rows[0],rows[0]], [rows[0],dict(rows[1],limit=56)],
@@ -243,7 +290,7 @@ class CompanionOnBase(unittest.TestCase):
                     request(invalid)
                 self.assertIsNone(speed.boost)
             result = request(rows)
-            self.assertIs(result['boost']['turbo'],turbo)
+            self.assertIs(result['boost']['turbo'],True)
             self.assertTrue(result['boost']['pending'])
             self.assertEqual(len(result['boost']['heads']),4)
         self.machine.subscribe('print_stats:start',arm)
@@ -257,18 +304,21 @@ class CompanionOnBase(unittest.TestCase):
 
     def test_turbo_uses_flow_and_live_velocity_ceiling(self):
         for velocity,expected in [(800,500),(175,175),(500,500)]:
-            self.assertEqual(profiles.boost_velocity(20,10,.1,3.5,42,velocity,True),expected)
-        self.assertAlmostEqual(profiles.boost_velocity(20,10,.5,3.5,42,500,True),42*10/(math.pi*.875**2*.5))
-        self.assertEqual(profiles.boost_velocity(20,10,0,3.5,42,500,True),20)
-        speeds = self.group(True, True)
+            self.assertEqual(profiles.boost_velocity(20,10,.1,42,velocity),expected)
+        self.assertAlmostEqual(profiles.boost_velocity(20,10,.5,42,500),42*10/(math.pi*.875**2*.5))
+        self.assertEqual(profiles.boost_velocity(20,10,0,42,500),20)
+        speeds = self.group(True)
         self.assertEqual(speeds[:4], [20,20,500,20])
         self.assertEqual(speeds[6:9], [20,20,20])
 
     def test_four_separate_spool_limits(self):
-        self.assertEqual(self.group()[:10],[20,20,70,60,40,30,20,20,20,30])
+        # After the first tool, E increases 0.04 mm per mm of path.
+        limits = [round(q / (math.pi * .875**2 * .04), 5) for q in (30,28,15)]
+        self.assertEqual(self.group()[:10],[20,20,500,*limits,20,20,20,500])
 
     def test_cold_tool_keeps_its_stock_feed_only(self):
-        self.assertEqual(self.group(True)[:10],[20,20,70,20,40,30,20,20,20,30])
+        limits = [round(q / (math.pi * .875**2 * .04), 5) for q in (28,15)]
+        self.assertEqual(self.group(True)[:10],[20,20,500,20,*limits,20,20,20,500])
 
     def test_optional_modules(self):
         for removed, expected in [('virtual-sdcard', (False,False,False)),

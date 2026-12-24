@@ -4,7 +4,7 @@ import { u1DataRequest } from './u1DataClient'
 
 export type HeatZone='nozzle'|'bed'
 type HeatInfo={target:number;min:number;max:number;head:number;locked:boolean}
-export interface SplitSpeed { motionAvailable?:boolean; directControls?:boolean; heat?:{job?:string; nozzle?:HeatInfo; bed?:HeatInfo}; gain?:number; boost?:{head:number;limit:number}; job: string | null; printAvailable: boolean; travelAvailable: boolean; print: number; travel: number }
+export interface SplitSpeed { motionAvailable?:boolean; directControls?:boolean; heat?:{job?:string; nozzle?:HeatInfo; bed?:HeatInfo}; gain?:number; boost?:{head:number;limit:number}; job: string | null; boostOffJob?: string | null; printAvailable: boolean; travelAvailable: boolean; print: number; travel: number }
 
 export type HeatAction = 'up' | 'down' | 'lock' | 'unlock'
 export type ProfileCapabilities = { pressureAdvance: boolean; temperatures: boolean; motion: boolean }

@@ -144,15 +144,15 @@ class Packaging(unittest.TestCase):
         adapter.task.resume_pressure_advance_reset.assert_called_once_with(adapter.OWNER)
     def test_limits(self):
         for mod in (profiles,standalone):
-            self.assertEqual(mod.boost_velocity(80,10,.1,3.5,42,500),280)
-            self.assertAlmostEqual(mod.boost_velocity(80,10,1,3.5,42,500),420/(math.pi*.875**2))
-            self.assertEqual(mod.boost_velocity(80,10,.1,3.5,42,150),150)
-            self.assertEqual(mod.boost_velocity(80,10,.1,.75,9,500),60)
+            self.assertEqual(mod.boost_velocity(80,10,.1,42,500),500)
+            self.assertAlmostEqual(mod.boost_velocity(80,10,1,42,500),420/(math.pi*.875**2))
+            self.assertEqual(mod.boost_velocity(80,10,.1,42,150),150)
+            self.assertAlmostEqual(mod.boost_velocity(80,10,.1,9,500),90/(math.pi*.875**2*.1))
     def test_invalid_boost_inputs(self):
         for mod in (profiles,standalone):
-            for index in range(1,6):
+            for index in range(1,5):
                 for invalid in (math.inf,math.nan,0,-1):
-                    args = [80,10,.1,3.5,42,500]
+                    args = [80,10,.1,42,500]
                     args[index] = invalid
                     self.assertEqual(mod.boost_velocity(*args),80)
 
@@ -163,7 +163,7 @@ class Packaging(unittest.TestCase):
             s.file = object()
             s.vsd = Obj(current_file=s.file)
             s.move = Obj(speed_factor=1/60)
-            s.boost = {'head':0,'limit':42,'scale':3.5,'pending':True}
+            s.boost = {'head':0,'limit':42,'turbo':True,'pending':True}
             line = 'G1 X12 E0.2'
             for item in (';LAYER_CHANGE','; CHANGE_LAYER',';TYPE:Inner wall',line):
                 s.prepare(item)
@@ -186,11 +186,17 @@ class Packaging(unittest.TestCase):
 
     def test_layer_and_role(self):
         s=object.__new__(profiles.SplitPrintSpeed)
+        s.reset()
+        s.boost_type='high_flow'
         s.vsd=Obj(is_cmd_from_sd=lambda:True)
         s.available=lambda:True
-        s.toolhead=Obj(max_velocity=500,get_extruder=lambda:Obj(get_name=lambda:'extruder'))
+        nozzle=Obj(get_name=lambda:'extruder',get_status=lambda t:dict(nozzle_diameter=.4,nozzle_volume_type='high_flow'))
+        s.toolhead=Obj(max_velocity=500,get_extruder=lambda:nozzle)
         s.boost_ready=lambda e:True
-        s.boost={'head':0,'limit':42,'scale':3.5,'pending':True}
+        s.checked_head=None
+        s.task=Obj(get_status=lambda:dict(filament_type=['PLA'],filament_color_rgba=['FFFFFFFF']))
+        s.single_identity=s.single_spool(0)
+        s.boost={'head':0,'limit':42,'turbo':True,'pending':True}
         s.flow_limits={0:12/(math.pi*.875**2)}
         s.factors={'print':100,'travel':100}
         s.gain=0
@@ -200,7 +206,7 @@ class Packaging(unittest.TestCase):
             s.pending='g1'
             return s.motion(line,(0,0,0,0),(10,0,0,.1),80)
         self.assertEqual(move(1),80)
-        self.assertEqual(move(2),280)
+        self.assertEqual(move(2),500)
         self.assertEqual(move(2,'outer wall'),80)
         self.assertEqual(move(2,line='m24'),80)
         s.boost['head']=1
@@ -327,7 +333,8 @@ class FinishFrame(unittest.TestCase):
 class SharedRuntime(unittest.TestCase):
     def test_handler_registry(self):
         import pc_routes
-        self.assertEqual(len(pc_routes.WEB), 75)
+        self.assertEqual(len(pc_routes.WEB), 76)
+        self.assertIn('snapmaker_catalog', direct_api.WEB)
         self.assertIn('diagnostics_state', direct_api.WEB)
         self.assertNotIn('telegram_control', direct_api.WEB)
         self.assertIn('telegram_control', pc_routes.ROUTES)
@@ -726,5 +733,46 @@ class IndependentServices(unittest.TestCase):
             self.assertEqual(request('integration',dict(action=op,payload={}))[0],400)
         self.switch(telegram=False)
         self.assertEqual(request('integration',value)[0],400)
+
+class PrintBedHistory(unittest.TestCase):
+    def test_only_confirmed_print_mesh_resets_reminder(self):
+        import time
+        import u1_maintenance as maintenance
+        start = time.time() - 150
+        job = dict(job_id='B', start_time=start, status='in_progress', print_duration=15, filename='a')
+        stats = dict(state='printing', filename='a', total_duration=150, print_duration=15)
+        mesh = dict(profile_name='default', progress=dict(probe_state='aborted'), probed_matrix=[[0]*3]*3)
+        response = dict(type='response', time=start+120, message='// Mesh Bed Leveling Complete')
+        def api(path):
+            if path.startswith('/server/history/list'): return dict(jobs=[job])
+            if path.startswith('/server/gcode_store'): return dict(gcode_store=[response])
+            if path.startswith('/printer/objects/query'): return dict(status=dict(print_stats=stats, bed_mesh=mesh))
+            raise AssertionError(path)
+        key = maintenance.KEY
+        db = {key:dict(version=1, revision='old', createdAt=start-10, baseSeconds=100,
+                       jobs={}, service=None, bed=None, bedEnabled=True, history=[])}
+        store = Obj(get=lambda ns,k:db[k], put=lambda ns,k,v: db.update({k:v}))
+        worker = maintenance.Maintenance(api)
+        def poll():
+            worker.poll(store, force=True)
+            return db['u1_maintenance_status_v1']['bedDue']
+        self.assertTrue(poll())
+        mesh['progress']['probe_state']='completed'
+        response['time']=start-1
+        self.assertTrue(poll())
+        response['time']=start+120
+        mesh['probed_matrix'][0][0]=math.nan
+        self.assertTrue(poll())
+        mesh['probed_matrix'][0][0]=0
+        self.assertFalse(poll())
+        self.assertEqual(db[key]['bed']['time'],start+120)
+        self.assertEqual(db[key]['bed']['seconds'],100)
+        self.assertNotEqual(db[key]['revision'],'old')
+        worker = maintenance.Maintenance(api)
+        self.assertFalse(poll())
+        job.update(status='completed',end_time=time.time())
+        self.assertFalse(poll())
+        self.assertEqual(len(db[key]['history']),1)
+        self.assertEqual(maintenance.view(db[key])['bedPrints'],1)
 
 if __name__=='__main__':unittest.main()

@@ -59,7 +59,7 @@ it('invalidates old jobs even when the same filename is reused', () => {
   const changed=vi.fn()
   stream.subscribe(changed)
   stream.update({print_stats:{print_duration:0}})
-  expect(changed).toHaveBeenLastCalledWith(new Set(['job','progress','newJob']))
+  expect(changed).toHaveBeenLastCalledWith(new Set(['job','progress','newJob','restart']))
   expect(stream.status.virtual_sdcard).toBeUndefined()
   stream.update({print_stats:{filename:'b.gcode'}})
   expect(displayProgress(job,stream.status)).toBeNull()
@@ -172,4 +172,29 @@ it('keeps the mounted player live for one minute and falls back on disconnect', 
   } finally { vm.$destroy() }
   await vi.advanceTimersByTimeAsync(15000)
   expect(calls).toHaveLength(9)
+})
+
+it('does not reuse an in-flight metadata request when a new print uses the same path', async () => {
+  mocks.get.mockResolvedValueOnce({data:{result:{estimated_time:1800}}})
+    .mockResolvedValueOnce({data:{result:{estimated_time:3600}}})
+  const first = printerApi.metadata('repeat.gcode')
+  const second = printerApi.metadata('repeat.gcode', { fresh: true })
+  expect((await second).estimated_time).toBe(3600)
+  expect((await first).estimated_time).toBe(1800)
+  expect(mocks.get).toHaveBeenCalledTimes(2)
+})
+
+it('keeps ordinary metadata reads together across a separate fresh ETA read', async () => {
+  let release!: () => void
+  mocks.get.mockImplementationOnce(() => new Promise(resolve => {
+    release = () => resolve({data:{result:{estimated_time:1800}}})
+  })).mockResolvedValueOnce({data:{result:{estimated_time:3600}}})
+  const first = printerApi.metadata('repeat.gcode')
+  const fresh = printerApi.metadata('repeat.gcode', { fresh:true })
+  expect(printerApi.metadata('repeat.gcode')).toBe(first)
+  expect((await fresh).estimated_time).toBe(3600)
+  expect(printerApi.metadata('repeat.gcode')).toBe(first)
+  release()
+  expect((await first).estimated_time).toBe(1800)
+  expect(mocks.get).toHaveBeenCalledTimes(2)
 })

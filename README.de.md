@@ -6,7 +6,7 @@
 
 **Print Companion läuft direkt auf dem Snapmaker U1.** Verwalte Spulen, steuere Druckaufträge und behalte die Wartung am Handy oder Computer im Blick. Die inoffizielle Oberfläche basiert auf Snapmaker Fluidd und lokalen Python-Diensten. Die Grundfunktionen brauchen keinen zusätzlichen Server oder ständig eingeschalteten PC. Alexa, Telegram und GPT nutzen eigene Konten und Dienste.
 
-Diese experimentelle Staging-Version teilt den Code mit der CLI. Die vorgeschlagenen [U1-Erweiterungen](https://github.com/Bespok3d/u1-base/issues/10) sind separat. Die Kamera verwendet ein aktuelles Bild ohne zusätzliche Bewegung.
+Diese experimentelle Staging-Version teilt den Code mit der CLI. Die vorgeschlagenen [U1-Erweiterungen](https://github.com/Bespok3d/u1-base/pull/11) sind separat. Die Kamera verwendet ein aktuelles Bild ohne zusätzliche Bewegung.
 
 | Zweig | Installation | Zweck |
 | --- | --- | --- |
@@ -22,6 +22,8 @@ Druckprofile beim Start, Schichtpausen und das Heizen zum Trocknen brauchen in B
 [Installation](INSTALL.de.md) · [Bedienungsanleitung](docs/guide/README.de.md) · [Alexa](alexa-skill/README.de.md) · [Build](docs/BUILD.md)
 
 ## Funktionen
+
+Unter **Bibliothek → Snapmaker-Katalog** die Shop-Region auswählen und **Bibliothek aktualisieren** antippen. Bei einer Anfragebeschränkung oder einem Verbindungsfehler kann Companion die [tägliche Kopie von GitHub](https://github.com/manwhocode/print-companion/tree/catalog-data) verwenden. Bei einem Fehler bleiben die bisherigen Daten und ihr Datum erhalten. Die eigenen Spulen bleiben auf dem U1. EU-Shoplinks enthalten einen Partnercode.
 
 - **[Internetgeschwindigkeit des U1](docs/guide/README.de.md#internetgeschwindigkeit-des-u1)**
 - Farbbibliothek, Hersteller, Materialien und Spulenverwaltung mit Leergewicht, Restmenge und Druckkosten.

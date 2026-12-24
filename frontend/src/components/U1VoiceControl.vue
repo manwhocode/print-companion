@@ -2,7 +2,7 @@
 <script lang="ts">
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 interface State {enabled:boolean;skillId:string;linked:boolean;bridgeKey?:string;endpoint?:string}
 @Component
 export default class U1VoiceControl extends Vue {

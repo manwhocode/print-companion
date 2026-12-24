@@ -29,11 +29,12 @@
 </div>
 </template>
 <script lang="ts">
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 interface Job { id?: string; state: string; message: string; now: number; eligible: boolean; reason: string; currentFilename?: string; resumeAt?: number }
 interface Plan { token: string; minutes: number; filename: string; alreadyPaused: boolean }
 @Component
@@ -46,7 +47,7 @@ export default class U1TimedPause extends Vue {
   confirmed = false
   job: Job | null = null
   plan: Plan | null = null
-  timer: number | null = null
+  stopPolling: (() => void) | null = null
   get active () { return !!this.job && ['pausing','waiting_pause','armed','resuming','checking_resume'].includes(this.job.state) }
   get countdown () { return Math.max(0, Math.ceil(((this.job?.resumeAt || 0) - (this.job?.now || 0)) / 60)) + u1t(" мин") }
   date (value: number) { return new Date(value * 1000).toLocaleString(this.$i18n.locale) }
@@ -59,7 +60,7 @@ export default class U1TimedPause extends Vue {
   async prepare () { this.plan = null; this.confirmed = false; this.busy = true; try { this.plan = await u1DataRequest<Plan>('timed_pause_prepare', { minutes: this.minutes }); this.error = '' } catch (error) { this.error = (error as Error).message } finally { this.busy = false } }
   async arm () { if (!this.plan) return; this.busy = true; try { this.job = await u1DataRequest<Job>('timed_pause_arm', { token: this.plan.token, confirmed: this.confirmed }); this.error = '' } catch (error) { this.error = (error as Error).message } finally { this.plan = null; this.confirmed = false; this.busy = false } }
   async cancel () { this.busy = true; try { this.job = await u1DataRequest<Job>('timed_pause_cancel', { id: this.job?.id }); this.error = '' } catch (error) { this.error = (error as Error).message } finally { this.busy = false } }
-  mounted () { this.load(); this.timer = window.setInterval(() => { if (this.opened || this.active) this.load() }, 5000) }
-  beforeDestroy () { if (this.timer !== null) window.clearInterval(this.timer) }
+  mounted () { this.stopPolling = pollWhileVisible(() => this.load(), 5000, { enabled: () => this.opened || this.active }) }
+  beforeDestroy () { this.stopPolling?.() }
 }
 </script>

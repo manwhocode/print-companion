@@ -59,14 +59,11 @@
 </div>
 </template>
 <script lang="ts">
+import { u1DataRequest, printerApi } from '@/utils/u1PrinterApi'
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
-
-
-
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
-import { httpClientActions as http } from '@/api/httpClientActions'
 interface State { available: boolean; state: string; message: string; runtimeJob: string; currentFilename: string; printState: string; currentLayer: number; parked: boolean; layers?: number[]; done?: number[]; token?: string }
 interface Plan { token: string; filename: string; layers: number[]; total: number; mode: string }
 @Component
@@ -89,7 +86,7 @@ export default class U1MagnetPause extends Vue {
   pendingAck: { token?: string; job?: string; action: string } | null = null
   work = ''
   loading = false
-  timer: number | null = null
+  stopPolling: (() => void) | null = null
   get busy () { return this.work !== '' }
   get active () { return ['printing', 'paused'].includes(this.state?.printState || '') }
   get modeReason () {
@@ -121,7 +118,7 @@ export default class U1MagnetPause extends Vue {
     this.planOpen = true; this.error = ''; this.reset(); await this.load()
     this.switchMode(this.active ? 'current' : 'next')
     this.filesLoading = true
-    try { const result = await http.get<{result: {path: string}[]}>('/server/files/list?root=gcodes'); this.files = result.data.result.filter(f => /\.gcode$/i.test(f.path)).map(f => f.path) } catch (error) { this.error = (error as Error).message } finally { this.filesLoading = false }
+    try { this.files = await printerApi.files() } catch (error) { this.error = (error as Error).message } finally { this.filesLoading = false }
   }
   openManual () { this.error = ''; this.manualConfirmed = false; this.manualJob = this.state?.runtimeJob || ''; this.manualOpen = true }
   async prepare () {
@@ -141,8 +138,8 @@ export default class U1MagnetPause extends Vue {
     this.work = action; this.error = ''; this.pendingAck = { action, job: this.manualJob, token: this.state?.token }
     try { this.state = await u1DataRequest<State>('magnet_action', { action, job: this.manualJob, token: this.state?.token, confirmed: true }, 180000); this.manualOpen = false } catch (error) { this.error = (error as Error).message } finally { this.work = ''; this.load() }
   }
-  mounted () { this.load(); this.timer = window.setInterval(() => this.load(), 5000) }
-  beforeDestroy () { if (this.timer !== null) window.clearInterval(this.timer) }
+  mounted () { this.stopPolling = pollWhileVisible(() => this.load(), 5000) }
+  beforeDestroy () { this.stopPolling?.() }
 }
 </script>
 <style scoped>

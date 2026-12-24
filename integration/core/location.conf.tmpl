@@ -1,0 +1,33 @@
+location = /print-companion/api/ {
+    client_max_body_size 8m;
+    proxy_pass http://127.0.0.1:18787/;
+    proxy_next_upstream off;
+    proxy_read_timeout 1810s;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Companion-Scheme $scheme;
+    proxy_set_header Authorization "";
+    proxy_set_header X-Api-Key "";
+    proxy_set_header Cookie "";
+    add_header X-Content-Type-Options nosniff always;
+}
+location = /print-companion/camera/ {
+    client_max_body_size 128k;
+    client_body_buffer_size 128k;
+    proxy_pass http://127.0.0.1:18786/;
+    proxy_buffering off;
+    proxy_read_timeout 35s;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Companion-Scheme $scheme;
+    proxy_set_header X-U1-Camera-Hook "";
+    proxy_set_header Authorization "";
+    proxy_set_header X-Api-Key "";
+    proxy_set_header Cookie "b3pc_media=$cookie_b3pc_media";
+    add_header X-Content-Type-Options nosniff always;
+}
+location ^~ /print-companion/ {
+    alias $BESPOK3D_PLUGINS/print-companion/files/ui/;
+    index index.html;
+    autoindex off;
+    add_header Cache-Control "no-cache" always;
+    add_header X-Content-Type-Options nosniff always;
+}

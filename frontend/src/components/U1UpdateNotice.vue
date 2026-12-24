@@ -2,7 +2,7 @@
 <script lang="ts">
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 import type { CompanionVersion } from '@/utils/u1UpdateClient'
 import { rememberedCompanionVersion, rememberCompanionVersion, readInstalledCompanionVersion } from '@/utils/u1UpdateClient'
 @Component

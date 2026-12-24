@@ -10,7 +10,6 @@ export interface CalibrationStatus {
   [key: string]: unknown
 }
 export interface CalibrationLog { time: number; message: string; type: string }
-export const calibrationQuery = '/printer/objects/query?webhooks&print_stats&idle_timeout&machine_state_manager&exception_manager&print_task_config&extruder&extruder1&extruder2&extruder3&filament_feed%20left&filament_feed%20right&filament_motion_sensor%20e0_filament&filament_motion_sensor%20e1_filament&filament_motion_sensor%20e2_filament&filament_motion_sensor%20e3_filament'
 
 interface CalibrationFeeder { module_exist: boolean; filament_detected: boolean; disable_auto: boolean; channel_state: string; channel_error: string; channel_error_state: string }
 export function calibrationHeadLoaded (status: CalibrationStatus, slot: number) {

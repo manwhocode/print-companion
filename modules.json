@@ -1,0 +1,82 @@
+{
+  "core": [
+    "Dashboard",
+    "Single accounting worker, authenticated direct API and responsive dashboard."
+  ],
+  "inventory": [
+    "Inventory",
+    "Spool database, colours, remaining weight, backup and restore."
+  ],
+  "usage": [
+    "Usage",
+    "Account for plastic, cost and filament errors once per job."
+  ],
+  "calibration": [
+    "Calibration",
+    "Manage native calibration jobs and their results."
+  ],
+  "models": [
+    "Calibration models",
+    "Serve checked calibration files and optional tower packs."
+  ],
+  "profiles": [
+    "Print profiles",
+    "Spool limits, temperature and K profiles. Selective boost awaits motion events."
+  ],
+  "maintenance": [
+    "Maintenance",
+    "Track service history, intervals and reminders."
+  ],
+  "schedule": [
+    "Scheduling",
+    "Schedule delayed prints and timed pauses."
+  ],
+  "recovery": [
+    "Recovery",
+    "Check and resume the stock recovery state."
+  ],
+  "magnets": [
+    "Magnet pauses",
+    "Prepare layer pauses and guarded parking. Requires new U1 events for motion."
+  ],
+  "drying": [
+    "Drying",
+    "Drying profiles. Heating requires U1 start guards and sensor events."
+  ],
+  "night": [
+    "Night mode",
+    "Control supported fans while respecting thermal interlocks."
+  ],
+  "feeders": [
+    "Feeder settings",
+    "Read feeder and motion settings until dynamic configuration is available."
+  ],
+  "speedtest": [
+    "Speed test",
+    "Measure U1 connectivity with synthetic traffic to Cloudflare."
+  ],
+  "runtime": [
+    "Node.js runtime",
+    "Shared JavaScript executable for Alexa announcements and Telegram live video."
+  ],
+  "camera": [
+    "Camera",
+    "Local camera sessions, light and asynchronous completion photos."
+  ],
+  "telegram": [
+    "Telegram",
+    "Manage printer and live camera from the linked Telegram chat."
+  ],
+  "voice": [
+    "Alexa",
+    "Voice commands and announcements through the linked Alexa account."
+  ],
+  "assistant": [
+    "Assistant",
+    "Ask GPT and review explicitly confirmed actions."
+  ],
+  "home": [
+    "Home",
+    "Open Companion from the root web page, with a fallback to Fluidd."
+  ]
+}

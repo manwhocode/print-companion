@@ -4,25 +4,30 @@
   <u1-settings-content :inline="inline" v-model="opened" content-class="u1-dialog u1-unified-dialog" max-width="620" scrollable>
     <v-card :flat="inline">
       <u1-dialog-close v-if="!inline" @close="opened = false" />
-      <v-card-title class="calibration-title">{{ $u1t("Калибровка филамента") }}<v-btn icon small :aria-label="$u1t('Информация о калибровках')" :aria-expanded="showInfo" @click="showInfo = !showInfo">ⓘ</v-btn><v-spacer /></v-card-title>
+
+      <v-card-title v-if="!inline" class="calibration-title">{{ calLabels.k }}</v-card-title>
       <v-card-text>
-        <v-alert v-if="showInfo" dense outlined type="info">
-          <p>{{ $u1t("Здесь хранится справочная информация о калибровке филамента: её можно посмотреть и использовать для настройки принтера.") }}</p>
-          <p>{{ $u1t("Для назначенной головке катушки сохранённый K применяется модулем «Профили печати». Если включена штатная калибровка перед печатью, K управляет сам U1. Поле «Источник результата» указывает, где получено значение, и не запускает калибровку.") }}</p>
-          <p class="mb-0">{{ $u1t("Для выполнения штатной калибровки U1 используйте отдельную кнопку «Запустить калибровку».") }}</p>
-        </v-alert>
+        <div class="pc-k-nav">
+          <button type="button" v-for="(label,i) in calLabels.tabs" v-show="i !== 0 || moduleOn('calibration')" :key="i" :aria-pressed="tab===i"
+            :disabled="busy" @click="changeTab(i)">{{ label }}</button>
+        </div>
+        <u1-calibration-runner v-if="tab===0 && opened && moduleOn('calibration')" inline @finished="finished" />
         <v-alert v-if="message" dense :type="failed ? 'error' : 'info'">{{ message }}</v-alert>
         <v-progress-linear v-if="loading" indeterminate />
-        <template v-if="ready">
+        <div v-if="ready && tab===2" class="pc-k-storage">
+          <p>{{ calLabels.tabs[2] }} · <strong>{{ individual ? calLabels.spool : calLabels.shared }}</strong></p>
+          <v-switch v-model="modeDraft" :label="$u1t('Сохранять калибровку отдельно для каждой катушки')" :disabled="busy" />
+          <p>{{ $u1t("Переключение не удаляет общие и индивидуальные значения. Режим сохраняется кнопкой ниже.") }}</p>
+          <v-btn color="primary" :disabled="busy || individual===modeDraft" :loading="saving" @click="saveMode">{{ $u1t("Сохранить") }}</v-btn>
+        </div>
+        <template v-if="ready && tab===1">
           <v-radio-group v-model="kind" row :disabled="busy" @change="changeKind">
             <v-radio value="spool" :label="$u1t('Моя катушка')" /><v-radio value="color" :label="$u1t('Общий филамент')" />
           </v-radio-group>
           <v-autocomplete v-model="selectedId" :items="items" :label="kind === 'spool' ? $u1t('Найти катушку') : $u1t('Найти филамент в «Моих цветах»')" outlined dense :disabled="busy" @change="fillValues" />
-          <v-switch v-model="individual" :label="$u1t('Сохранять калибровку отдельно для каждой катушки')" :disabled="busy" @change="fillValues" />
-          <p>{{ $u1t("Переключение не удаляет общие и индивидуальные значения. Режим сохраняется кнопкой ниже.") }}</p>
           <v-alert v-if="selectedId && !record" dense type="warning">{{ $u1t("Общая карточка отсутствует в «Моих цветах». Восстановите её или выберите другую основу катушки.") }}</v-alert>
           <template v-if="record">
-            <p><strong>{{ record.name }}</strong> · {{ record.material }} · {{ record.hex }}</p>
+            <p><strong>{{ record.name }}</strong> · {{ record.manufacturer }} · {{ record.material }} · {{ record.hex }}</p>
             <p>{{ $u1t("Сохраняется:") }} <strong>{{ sourceLabel }}</strong>.</p>
             <p>{{ individualSummary }}</p>
             <p>{{ commonSummary }}</p>
@@ -40,11 +45,11 @@
               </div>
             </v-alert>
             <p class="mt-3">{{ $u1t("Штатная FLOW_CALIBRATE на U1 определяет K. Текущее значение K само по себе не подтверждает выполнение калибровки для этой катушки.") }}</p>
-            <p>{{ $u1t("Эта форма сохраняет результаты в базе и не запускает калибровку. Автоматическое применение к следующей печати можно проверить в окне «Профили печати».") }}</p>
+
           </template>
         </template>
       </v-card-text>
-      <v-card-actions class="calibration-actions">
+      <v-card-actions v-if="tab===1" class="calibration-actions">
         <v-spacer />
         <v-btn color="primary" :loading="saving" :disabled="busy || !record" @click="save">{{ $u1t("Сохранить") }}</v-btn>
         
@@ -55,13 +60,14 @@
 </template>
 
 <script lang="ts">
+import { modules } from '@/utils/u1Modules'
+import { readU1Item, u1DataRequest, printerApi } from '@/utils/u1PrinterApi'
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
+import { helpCopy } from '@/utils/calHelp'
 import U1SettingsContent from './U1SettingsContent.vue'
 import { Component, Prop } from 'vue-property-decorator'
-import { readU1Item, u1DataRequest } from '@/utils/u1DataClient'
-import { httpClientActions as http } from '@/api/httpClientActions'
 import { calibrationNumber, calibrationSummary, type FilamentCalibration } from '@/utils/u1Calibration'
 import type { Entry } from './U1FilamentLibrary.vue'
 import type { Spool } from './U1SpoolInventory.vue'
@@ -69,13 +75,43 @@ import type { Spool } from './U1SpoolInventory.vue'
 interface Library { revision: string; entries: Entry[] }
 interface Inventory { revision: string; spools: Spool[]; heads: (string | null)[]; individualCalibration?: boolean }
 
-@Component({components:{U1SettingsContent}})
+@Component({ components: {
+  U1SettingsContent,
+  U1CalibrationRunner: () => import('@/components/U1CalibrationRunner.vue')
+} })
 export default class U1Calibration extends Vue {
+  moduleOn = modules.on
   @Prop({default:false,type:Boolean}) readonly inline!: boolean
   @Prop({default:false,type:Boolean}) readonly hideLauncher!: boolean
   mounted () { if (this.inline) this.openFor('spool') }
   opened = false
-  showInfo = false
+  get calLabels () { return helpCopy(this.$i18n.locale) }
+  tab = 0
+  modeDraft = false
+  changeTab (tab: number) {
+    if (this.busy || this.tab === tab) return
+    this.tab = !tab && !modules.on('calibration') ? 1 : tab
+    this.resetConfirm = false
+    this.message = ''
+    this.failed = false
+    if (tab === 1) this.openFor(this.kind, this.selectedId, tab)
+    if (tab === 2) this.modeDraft = this.individual
+  }
+  finished () {
+    this.$emit('saved')
+    if (this.tab === 0) this.openFor(this.kind, this.selectedId, 0)
+  }
+  async saveMode () {
+    if (this.busy || this.individual === this.modeDraft) return
+    this.saving = true
+    this.failed = false
+    this.message = ''
+    try {
+      await u1DataRequest('calibration_mode', {individual: this.modeDraft, revision: this.inventory.revision})
+      this.$emit('saved')
+      await this.openAfterReset(this.calLabels.saved)
+    } catch (error) { this.failed = true; this.message = String(error) } finally { this.saving = false }
+  }
   loading = false
   saving = false
   reading = false
@@ -113,11 +149,12 @@ export default class U1Calibration extends Vue {
     // Local calendar date, independent of UTC offset.
     const today = new Date()
     this.date = value?.date || `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-    this.method = value?.method || u1t("Вручную")
+    this.method = value?.method === 'Штатная калибровка U1 (K)' ? this.methods[1] : value?.method || u1t("Вручную")
     this.notes = value?.notes || ''
   }
-  async openFor (kind: 'spool' | 'color', id = '') {
+  async openFor (kind: 'spool' | 'color', id = '', tab = id ? 1 : 0) {
     if (this.busy) return
+    this.tab = !tab && !modules.on('calibration') ? 1 : tab
     this.opened = true
     this.ready = false
     this.loading = true
@@ -131,8 +168,9 @@ export default class U1Calibration extends Vue {
       ])
       this.library = library.data.result.value
       this.inventory = inventory.data.result.value
-      this.individual = this.inventory.individualCalibration === true
+      this.individual = this.modeDraft = this.inventory.individualCalibration === true
       this.ready = true
+      if (this.kind === 'spool' && !this.selectedId) this.selectedId = this.inventory.heads.find(Boolean) || ''
       this.fillValues()
     } catch (error) { this.failed = true; this.message = String(error) } finally { this.loading = false }
   }
@@ -142,9 +180,7 @@ export default class U1Calibration extends Vue {
     this.reading = true
     this.failed = false
     try {
-      const object = slot === 0 ? 'extruder' : 'extruder' + slot
-      const result = await http.get<{result: {status: Record<string, {pressure_advance?: number}>}}>('/printer/objects/query?' + object)
-      const value = result.data.result.status[object]?.pressure_advance
+      const value = await printerApi.pressure(slot)
       if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(u1t("Принтер не вернул K."))
       this.pressureAdvance = String(value)
       this.message = u1t("Прочитан текущий K головки {p0}: {p1}. Проверьте, что он относится к выбранной катушке, затем сохраните.", { p0: slot + 1, p1: value })
@@ -161,14 +197,15 @@ export default class U1Calibration extends Vue {
       await this.openAfterReset()
     } catch (error) { this.failed = true; this.message = String(error) } finally { this.saving = false }
   }
-  async openAfterReset () {
+  async openAfterReset (notice = "") {
     const [library, inventory] = await Promise.all([
       readU1Item<Library>('u1_filament_library_v1'), readU1Item<Inventory>('u1_spool_inventory_v1')
     ])
     this.library = library.data.result.value
     this.inventory = inventory.data.result.value
+    this.individual = this.modeDraft = this.inventory.individualCalibration === true
     this.fillValues()
-    this.message = u1t("Сохранённая калибровка сброшена. Текущий K головки не изменялся.")
+    this.message = notice || u1t("Сохранённая калибровка сброшена. Текущий K головки не изменялся.")
   }
   async save () {
     if (!this.record || this.busy) return
@@ -180,21 +217,28 @@ export default class U1Calibration extends Vue {
       if (pressureAdvance !== undefined) {
         if (!this.date || !/^\d{4}-\d{2}-\d{2}$/.test(this.date)) throw new Error(u1t("Укажите дату калибровки."))
         if (typeof this.method !== 'string' || !this.method.trim()) throw new Error(u1t("Укажите метод калибровки."))
-        value = { ...this.record.calibration, date: this.date, method: this.method.trim(), ...(this.notes.trim() ? { notes: this.notes.trim() } : {}),
+        value = { ...this.record.calibration, date: this.date, method: this.method.trim() === this.methods[1] ? 'Штатная калибровка U1 (K)' : this.method.trim(), ...(this.notes.trim() ? { notes: this.notes.trim() } : {}),
           pressureAdvance }
+        if (!this.notes.trim()) delete value.notes
       } else if (this.record.calibration) {
         throw new Error(u1t("Укажите K для сохранённой калибровки."))
       }
       await u1DataRequest('calibration', { kind: this.kind, id: this.selectedId, individual: this.individual, value,
         libraryRevision: this.library.revision, inventoryRevision: this.inventory.revision })
       this.$emit('saved')
-      this.opened = false
+      if (this.inline) await this.openAfterReset(this.calLabels.saved)
+      else this.opened = false
     } catch (error) { this.failed = true; this.message = String(error) } finally { this.saving = false }
   }
 }
 </script>
 
 <style scoped>
+.pc-k-nav {display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 16px}
+.pc-k-nav button {flex:1 1 74px;border:1px solid #54718c;border-radius:9px;min-height:44px;padding:6px;font-weight:600;overflow-wrap:anywhere;color:inherit}
+.pc-k-nav button[aria-pressed=true] {background:var(--u1-dialog-accent,#bdff36);color:#091422}
+.pc-k-nav button:focus-visible {outline:2px solid currentColor}
+
 .calibration-reset-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px }
 .calibration-title { gap: 6px; word-break: normal }
 .calibration-title .v-btn { flex-shrink: 0 }

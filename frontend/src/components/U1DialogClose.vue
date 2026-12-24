@@ -86,7 +86,10 @@ export default Vue.extend({ name: 'U1DialogClose' })
 }
 .u1-unified-dialog .u1-close-button.v-btn { position:absolute; top:12px; inset-inline-end:12px; z-index:8; width:96px !important; min-width:96px !important; max-width:96px !important; height:36px !important; min-height:36px !important; padding:0 10px !important; margin:0 !important; border-radius:8px; font-size:12px !important; pointer-events:auto }
 .u1-unified-dialog .u1-close-button .v-btn__content { white-space:nowrap !important; opacity:1 }
-.u1-unified-dialog > .v-card > .v-card__title { min-height:60px; padding-inline-end:124px !important; line-height:1.3; word-break:normal }
+.u1-unified-dialog > .v-card > .v-card__title { min-height:60px; padding-inline-end:124px !important; line-height:1.3; word-break:normal; overflow-wrap:anywhere; white-space:normal }
 .u1-unified-dialog > .v-card > h2 { min-height:40px; padding-inline-end:112px; line-height:1.3 }
 .u1-unified-dialog > .v-card > .v-card__actions { flex-wrap:wrap; gap:6px }
+@media (max-width:600px) {
+  .u1-unified-dialog .u1-close-button.v-btn { top:8px; height:44px !important; min-height:44px !important }
+}
 </style>

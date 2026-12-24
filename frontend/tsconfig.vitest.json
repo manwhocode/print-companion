@@ -4,6 +4,8 @@
     "tests/**/*",
     "src/**/__tests__/*",
     "env.d.ts",
+    "src/typings/**/*.d.ts",
+    "src/plugins/*.ts",
   ],
   "exclude": [],
   "compilerOptions": {
@@ -12,7 +14,8 @@
     "lib": [],
     "types": [
       "node",
-      "jsdom"
+      "jsdom",
+      "vuetify-confirm"
     ]
   }
 }

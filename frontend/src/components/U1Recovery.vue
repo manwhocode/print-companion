@@ -44,7 +44,7 @@ import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 interface Checkpoint { id: string; time: number; filename: string; layer: number | null; filePosition: number; endedAs?: string }
 interface Plan { token: string; filename: string }
 interface Status {

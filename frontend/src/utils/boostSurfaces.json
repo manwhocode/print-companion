@@ -1,0 +1,156 @@
+{
+  "ru": [
+    "Ускорять внешние стенки",
+    "Ускорять верхние поверхности",
+    "Со второго слоя ускоряем внутренние стенки и заполнение. Можно добавить видимые поверхности для этой печати. Возможны следы на поверхности. Мосты и нависания остаются на скорости из файла.",
+    "Турбо · Максимальная скорость",
+    "Каждая выбранная линия ускоряется до лимита расхода катушки или скорости U1. Замедление для охлаждения может пропасть. Следи за подачей и качеством."
+  ],
+  "en": [
+    "Speed up outer walls",
+    "Speed up top surfaces",
+    "Boost speeds up inner walls and infill from layer two. You can include visible surfaces for this print. Surface finish may change. Bridges and overhangs keep their original speeds.",
+    "Turbo · Maximum speed",
+    "Each selected move targets the spool flow limit or U1 speed limit. This can override cooling slowdowns. Monitor extrusion and quality."
+  ],
+  "de": [
+    "Außenwände beschleunigen",
+    "Oberseiten beschleunigen",
+    "Ab Schicht zwei werden Innenwände und Füllung beschleunigt. Sichtflächen können für diesen Druck einbezogen werden. Die Oberflächenqualität kann sich ändern. Brücken und Überhänge bleiben unverändert.",
+    "Turbo · Höchstgeschwindigkeit",
+    "Jede gewählte Bewegung nutzt das Durchflusslimit der Spule oder das Tempolimit des U1. Die Verlangsamung zur Kühlung kann entfallen. Extrusion und Qualität prüfen."
+  ],
+  "fr": [
+    "Accélérer les parois externes",
+    "Accélérer les surfaces supérieures",
+    "Dès la deuxième couche, les parois internes et le remplissage sont accélérés. Inclure les faces visibles peut modifier la finition de cette impression. Les ponts et les surplombs gardent leur vitesse.",
+    "Turbo · Vitesse maximale",
+    "Chaque trajet choisi vise la limite de débit de la bobine ou de vitesse de la U1. Le ralentissement pour refroidir peut disparaître. Surveillez l’extrusion et la qualité."
+  ],
+  "es": [
+    "Acelerar paredes exteriores",
+    "Acelerar superficies superiores",
+    "Desde la segunda capa se aceleran las paredes interiores y el relleno. Incluir superficies visibles puede cambiar el acabado de esta impresión. Los puentes y voladizos conservan su velocidad.",
+    "Turbo · Velocidad máxima",
+    "Cada movimiento elegido usa el límite de caudal de la bobina o de velocidad de la U1. Puede anular la reducción de velocidad para enfriar. Vigila la extrusión y la calidad."
+  ],
+  "it": [
+    "Accelera pareti esterne",
+    "Accelera superfici superiori",
+    "Dal secondo strato si accelerano le pareti interne e il riempimento. Includere le superfici visibili può cambiare la finitura di questa stampa. Ponti e sporgenze mantengono la loro velocità.",
+    "Turbo · Velocità massima",
+    "Ogni movimento scelto punta al limite di flusso della bobina o di velocità della U1. Può annullare i rallentamenti per il raffreddamento. Controlla estrusione e qualità."
+  ],
+  "pl": [
+    "Przyspiesz ściany zewnętrzne",
+    "Przyspiesz górne powierzchnie",
+    "Od drugiej warstwy przyspieszamy ściany wewnętrzne i wypełnienie. Dodanie widocznych powierzchni może zmienić jakość tego wydruku. Mosty i nawisy zachowują swoją prędkość.",
+    "Turbo · Maksymalna prędkość",
+    "Każdy wybrany ruch dąży do limitu przepływu szpuli lub prędkości U1. Może pominąć zwolnienie na chłodzenie. Obserwuj wytłaczanie i jakość."
+  ],
+  "uk": [
+    "Прискорювати зовнішні стінки",
+    "Прискорювати верхні поверхні",
+    "З другого шару прискорюємо внутрішні стінки й заповнення. Прискорення видимих поверхонь може вплинути на якість цього друку. Швидкість мостів і нависань не змінюється.",
+    "Турбо · Максимальна швидкість",
+    "Кожен вибраний рух прискорюється до межі потоку котушки або швидкості U1. Уповільнення для охолодження може зникнути. Стеж за подачею та якістю."
+  ],
+  "nl": [
+    "Buitenwanden versnellen",
+    "Bovenvlakken versnellen",
+    "Vanaf laag twee versnellen de binnenwanden en de vulling. Zichtbare vlakken versnellen kan de afwerking van deze print veranderen. Bruggen en overhangen behouden hun snelheid.",
+    "Turbo · Maximale snelheid",
+    "Elke gekozen beweging gebruikt de debietlimiet van de spoel of de snelheidslimiet van de U1. Dit kan vertraging voor koeling opheffen. Controleer extrusie en kwaliteit."
+  ],
+  "pt": [
+    "Acelerar paredes externas",
+    "Acelerar superfícies superiores",
+    "A partir da segunda camada, as paredes internas e o preenchimento são acelerados. Incluir superfícies visíveis pode alterar o acabamento desta impressão. Pontes e saliências mantêm a velocidade.",
+    "Turbo · Velocidade máxima",
+    "Cada movimento escolhido visa o limite de fluxo da bobina ou de velocidade da U1. Pode anular a desaceleração para arrefecimento. Verifique a extrusão e a qualidade."
+  ],
+  "cs": [
+    "Zrychlit vnější stěny",
+    "Zrychlit horní plochy",
+    "Od druhé vrstvy se zrychlí vnitřní stěny a výplň. Zrychlení viditelných ploch může ovlivnit kvalitu tohoto tisku. Mosty a převisy si zachovají původní rychlost.",
+    "Turbo · Maximální rychlost",
+    "Každý vybraný pohyb míří k limitu průtoku cívky nebo rychlosti U1. Může zrušit zpomalení pro chlazení. Sledujte vytlačování a kvalitu."
+  ],
+  "hu": [
+    "Külső falak gyorsítása",
+    "Felső felületek gyorsítása",
+    "A második rétegtől a belső falak és a kitöltés nyomtatása gyorsul. A látható felületek gyorsítása befolyásolhatja a felület minőségét. A hidak és túlnyúlások sebessége változatlan.",
+    "Turbo · Maximális sebesség",
+    "A kijelölt mozgásokat az orsó térfogatárama és az U1 sebessége korlátozza. A hűtési lassítás kimaradhat. Figyeld az extrudálást és a minőséget."
+  ],
+  "ja": [
+    "外壁を高速化",
+    "上面を高速化",
+    "2層目から内壁とインフィルを高速化します。今回の印刷で外観部分も高速化すると、仕上がりが変わる場合があります。ブリッジとオーバーハングの速度は変わりません。",
+    "ターボ · 最高速度",
+    "各対象動作でスプールの流量上限またはU1の速度上限まで加速します。冷却のための減速が無効になる場合があります。押出と品質を確認してください。"
+  ],
+  "ko": [
+    "외벽 가속",
+    "윗면 가속",
+    "두 번째 레이어부터 내벽과 채우기를 가속합니다. 이번 출력에서 보이는 표면을 가속하면 마감이 달라질 수 있습니다. 브리지와 오버행은 기존 속도를 유지합니다.",
+    "터보 · 최고 속도",
+    "선택한 각 이동에서 스풀 유량 또는 U1 속도 한도까지 가속합니다. 냉각을 위한 감속이 무시될 수 있습니다. 압출과 품질을 확인하세요."
+  ],
+  "zh-CN": [
+    "加速外墙",
+    "加速顶面",
+    "从第二层开始加速内墙和填充。本次打印也可以加速可见表面，可能会影响表面质量。桥接和悬垂保持原速。",
+    "涡轮 · 最高速度",
+    "所选动作会加速至线盘流量或 U1 速度上限。可能会跳过冷却减速，请注意挤出和打印质量。"
+  ],
+  "zh-HK": [
+    "加速外牆",
+    "加速頂面",
+    "從第二層開始加速內牆和填充。今次列印也可加速可見表面，可能影響表面質素。橋接及懸垂維持原速。",
+    "渦輪 · 最高速度",
+    "所選動作會加速至線盤流量或 U1 速度上限。可能會略過冷卻減速，請留意擠出及打印品質。"
+  ],
+  "tr": [
+    "Dış duvarları hızlandır",
+    "Üst yüzeyleri hızlandır",
+    "İkinci katmandan itibaren iç duvarlar ve dolgu hızlanır. Görünür yüzeyleri hızlandırmak bu baskının yüzey kalitesini etkileyebilir. Köprü ve çıkıntıların hızı değişmez.",
+    "Turbo · En yüksek hız",
+    "Seçilen her hareket makara akış veya U1 hız sınırına ulaşmayı hedefler. Soğutma için yavaşlama atlanabilir. Ekstrüzyonu ve kaliteyi izleyin."
+  ],
+  "sv": [
+    "Öka farten på ytterväggar",
+    "Öka farten på ovansidor",
+    "Från andra lagret går innerväggar och fyllning snabbare. Högre fart på synliga ytor kan ändra ytfinishen. Broar och överhäng behåller sin hastighet.",
+    "Turbo · Maxhastighet",
+    "Varje vald rörelse begränsas av spolens flöde eller U1:s hastighet. Inbromsning för kylning kan utebli. Kontrollera extrudering och kvalitet."
+  ],
+  "sl": [
+    "Pospeši zunanje stene",
+    "Pospeši zgornje površine",
+    "Od druge plasti se pospešijo notranje stene in polnilo. Hitrejše tiskanje vidnih površin lahko spremeni videz tega izdelka. Mostovi in previsi ohranijo hitrost.",
+    "Turbo · Največja hitrost",
+    "Vsak izbrani gib omejuje pretok koluta ali hitrost U1. Upočasnitev za hlajenje lahko izostane. Spremljajte iztiskanje in kakovost."
+  ],
+  "af": [
+    "Versnel buitemure",
+    "Versnel bovlakke",
+    "Van die tweede laag af versnel die binnemure en invulling. Hoër spoed op sigbare vlakke kan die afwerking van hierdie druk verander. Brûe en oorhange behou hul spoed.",
+    "Turbo · Maksimum spoed",
+    "Elke gekose beweging word deur die spoel se vloei of die U1 se spoed beperk. Verkoelingsvertragings kan verval. Monitor die ekstrusie en gehalte."
+  ],
+  "ar": [
+    "تسريع الجدران الخارجية",
+    "تسريع الأسطح العلوية",
+    "تزداد سرعة الجدران الداخلية والحشو من الطبقة الثانية. قد يؤثر تسريع الأسطح الظاهرة في جودة سطح هذه الطبعة. تبقى سرعة الجسور والأجزاء البارزة كما هي.",
+    "توربو · السرعة القصوى",
+    "تتسارع كل حركة محددة حتى حد تدفق البكرة أو سرعة U1. قد يُلغى التباطؤ اللازم للتبريد. راقب البثق والجودة."
+  ],
+  "ta": [
+    "வெளிச் சுவர்களை விரைவாக்கு",
+    "மேற்பரப்புகளை விரைவாக்கு",
+    "இரண்டாம் அடுக்கிலிருந்து உள் சுவர்களும் நிரப்புதலும் வேகமாக அச்சிடப்படும். தெரியும் பரப்புகளை விரைவாக்கினால் இந்த அச்சின் தரம் மாறலாம். பாலங்கள் மற்றும் நீட்சிகளின் வேகம் மாறாது.",
+    "டர்போ · அதிகபட்ச வேகம்",
+    "தேர்ந்தெடுத்த ஒவ்வொரு இயக்கமும் சுருளின் ஓட்ட வரம்பு அல்லது U1 வேக வரம்பு வரை வேகமடையும். குளிர்விக்க வேகம் குறையாமல் போகலாம். வெளியேற்றத்தையும் தரத்தையும் கவனிக்கவும்."
+  ]
+}

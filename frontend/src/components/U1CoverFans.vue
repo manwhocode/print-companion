@@ -8,6 +8,7 @@
       <v-card-text>
         <v-alert v-if="error" dense type="error" dismissible @input="error = ''">{{ error }}</v-alert>
         <p>{{ $u1t("Только вентиляторы верхнего кожуха. Штатные защиты и автоматическое охлаждение сохраняются и могут повысить скорость, в том числе при выборе 0%.") }}</p>
+        <p v-if="!cover && !busy && !error" role="status">{{ $u1t("Нет готового соединения с принтером") }}</p>
         <template v-if="cover">
           <p v-if="!cover.power_detected">{{ $u1t("Крышка не подключена.") }}</p>
           <div v-for="row in rows" :key="row.key" class="mb-5">
@@ -24,13 +25,14 @@
 </div>
 </template>
 <script lang="ts">
+import { printerStream } from '@/utils/u1PrinterApi'
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
 import { mdiFan } from '@mdi/js'
-import { httpClientActions as http } from '@/api/httpClientActions'
-import { coverCommand, type Cover } from '@/utils/u1CoverFans'
+import { coverStatus, setCoverFan, type Fan, type Cover } from '@/utils/u1CoverFans'
 @Component
 export default class U1CoverFans extends Vue {
   fanIcon = mdiFan
@@ -41,24 +43,79 @@ export default class U1CoverFans extends Vue {
   cover: Cover | null = null
   values = { exhaust: 0, inner: 0 }
   get rows (): {key: 'exhaust' | 'inner'; label:string}[] { return [{ key: 'exhaust', label: u1t("Вытяжка") }, { key: 'inner', label: u1t("Циркуляция") }] }
-  async read () { const r = await http.get<{result: {status: {purifier: Cover}}}>('/printer/objects/query?purifier'); this.cover = r.data.result.status.purifier; return this.cover }
-  actual (key: 'exhaust' | 'inner') { return Math.round((this.cover?.[key === 'inner' ? 'inner_fan' : 'exhaust_fan'].speed || 0) * 100) }
-  async open () {
-    this.opened = true; this.error = ''; this.notice = ''; this.busy = true
-    try { const p = await this.read(); this.values = { exhaust: Math.round(p.exhaust_fan.speed_threshold * 100), inner: this.actual('inner') } } catch (e) { this.error = (e as Error).message } finally { this.busy = false }
+  generation = 0
+  stopPolling: (() => void) | null = null
+  stopStream: (() => void) | null = null
+  mounted () {
+    this.stopStream = printerStream.subscribe(changes => {
+      if (changes.has('reset')) { this.generation++; this.cover=null; return }
+      if (!this.opened || this.busy || document.hidden || !changes.has('fans')) return
+      const status = printerStream.status
+      const current = status.purifier
+      if (status.webhooks?.state === 'ready' && current?.exhaust_fan && current.inner_fan) {
+        this.generation++
+        this.cover = current
+      }
+    })
+    this.stopPolling = pollWhileVisible(() => this.refresh(), () => this.cover && printerStream.status.purifier ? 12000 : 1500, {
+      immediate: false, enabled: () => this.opened && !this.busy && !this.reading
+    })
   }
-  async apply (fan: 'inner' | 'exhaust', percent: number) {
-    if (this.busy) return
-    this.busy = true; this.error = ''; this.notice = ''
+  beforeDestroy () {
+    this.generation++
+    this.stopStream?.()
+    this.stopPolling?.()
+  }
+  reading = false
+  async refresh () {
+    const generation = this.generation
+    this.reading = true
     try {
-      const p = await this.read()
-      const script = coverCommand(p, fan, percent)
-      this.notice = u1t("Команда отправляется. Во время нагрева или перемещений выполнение может ждать штатной очереди U1.")
-      await http.post('/printer/gcode/script', { script }, { timeout: 60000 })
-      this.values[fan] = percent; await this.read()
-      this.notice = u1t("Запрошено {p0}%. Фактически {p1}%. Штатная автоматика и ночной режим имеют приоритет.", { p0: percent, p1: this.actual(fan) })
-    } catch (e) { this.notice = ''; this.error = u1t("Не удалось подтвердить выполнение. Команда могла остаться в очереди U1; повторно автоматически не отправляется. ") + (e as Error).message; try { await this.read() } catch { /* Keep the original command result. */ } } finally { this.busy = false }
+      const current = await coverStatus()
+      if (generation === this.generation && this.opened) this.cover = current.purifier
+    } catch {
+      if (generation===this.generation) this.cover=null
+    } finally { this.reading=false }
   }
+  actual (key: Fan) {
+    return Math.round((this.cover?.[key==='inner'?'inner_fan':'exhaust_fan'].speed ?? 0)*100)
+  }
+  async open () {
+    if (this.busy) return
+    this.generation++
+    this.opened=true
+    this.busy=true
+    this.error=''
+    this.notice=''
+    this.cover=null
+    try {
+      this.cover=(await coverStatus()).purifier
+      this.values={exhaust:this.actual('exhaust'),inner:this.actual('inner')}
+    } catch { this.error=u1t('Нет готового соединения с принтером') }
+    finally { this.busy=false }
+  }
+  async apply (fan:Fan, percent:number) {
+    if (this.busy || !this.opened) return
+    const generation = ++this.generation
+    this.busy=true
+    this.error=''
+    this.notice=''
+    try {
+      const status = await coverStatus()
+      if (!this.opened || this.generation !== generation) return
+      this.cover=status.purifier
+      await setCoverFan(status,fan,percent)
+      this.values[fan]=percent
+      this.cover=(await coverStatus()).purifier
+      this.notice=u1t("Запрошено {p0}%. Фактически {p1}%. Штатная автоматика и ночной режим имеют приоритет.", {p0:percent,p1:this.actual(fan)})
+    } catch (e) {
+      this.error=e instanceof Error && e.name==='Error' && e.message!=='Rejected' ? e.message :
+        u1t("Не удалось подтвердить выполнение. Команда могла остаться в очереди U1; повторно автоматически не отправляется. ")
+      // The visible poll will reconcile the next reading. Never resend a failed command.
+      this.cover=null
+    } finally { this.busy=false }
+  }
+
 }
 </script>
 <style scoped>

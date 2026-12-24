@@ -39,7 +39,7 @@ import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
 import axios from 'axios'
 import i18n, { u1t } from '@/plugins/i18n'
-import { readU1Item } from '@/utils/u1DataClient'
+import { readU1Item } from '@/utils/u1PrinterApi'
 import { remainingGrams, type Spool } from '@/components/U1SpoolInventory.vue'
 
 type StockSortKey = 'hex' | 'name' | 'manufacturer' | 'material' | 'remaining' | 'heads'

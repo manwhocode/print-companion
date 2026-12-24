@@ -420,5 +420,70 @@ export const snapmakerCatalog: CatalogFamily[] = [
   },
 ]
 
-export const snapSpeedPalette = snapmakerCatalog.find(family => family.url === snapSpeedUrl)!
-  .variants.map(([id, name, hex]) => ({ id, name, hex }))
+export interface StoreVariant {
+  id: string
+  handle: string
+  material: string
+  name: string
+  color: string
+  hex: string[]
+}
+
+export const regions = ['EU', 'US', 'AU', 'CA', 'GB', 'JP', 'NCI', 'GLOBAL'] as const
+export type Region = typeof regions[number]
+export function storefront (region: Region) {
+  const sub = region === 'EU' ? 'eu' : region === 'US' ? 'us' : region === 'AU' ? 'au' : 'shop'
+  return 'https://' + sub + '.snapmaker.com'
+}
+
+export function mergeCatalog (rows: StoreVariant[], region: Region = 'EU', added: string[] = []) {
+  const catalog = (region === 'EU' ? snapmakerCatalog : []).map(family => ({ ...family, variants: family.variants.slice() }))
+  const families = new Map(catalog.map(family => [family.url, family]))
+  const existing = new Map<string, CatalogFamily>()
+  const newVariants = new Set(added)
+  for (const family of catalog) for (const [id] of family.variants) existing.set(id, family)
+  const addedIds = new Set<string>()
+  for (const row of rows) {
+    if (!/^[0-9]{1,20}$/.test(row.id) || !/^[a-z0-9-]{1,120}$/.test(row.handle) ||
+        !row.name || !row.color || !row.material || !Array.isArray(row.hex) ||
+        !row.hex.every(v => v === '' || /^#[0-9a-f]{6}$/i.test(v))) continue
+    const url = storefront(region) + '/products/' + row.handle
+    if (row.handle.includes('bundle')) {
+      // Reuse only known bundle swatches, and only for a verified local listing.
+      const bundle = snapmakerCatalog.find(f => f.url.endsWith('/' + row.handle))
+      if (bundle && !families.has(url)) {
+        const variants = bundle.variants.map(([id, color, hex]): CatalogVariant =>
+          [row.id + id.slice(id.indexOf('-')), color, hex])
+        const local = { ...bundle, url, variants }
+        families.set(url, local)
+        catalog.push(local)
+      }
+      continue
+    }
+    const previous = existing.get(row.id)
+    const family = previous || families.get(url) || { name: row.name, material: row.material, url, variants: [] }
+    if (family.material !== row.material) continue
+    if (!families.has(family.url)) {
+      families.set(family.url, family)
+      catalog.push(family)
+    }
+    const index = family.variants.findIndex(([id]) => id === row.id)
+    const [hex, secondary] = row.hex
+    const variant: CatalogVariant = [row.id, row.color, hex || family.variants[index]?.[2] || '']
+    if (secondary) variant.push(secondary)
+    if (index >= 0) family.variants[index] = variant
+    else {
+      family.variants.push(variant)
+      existing.set(row.id, family)
+      if (region === 'EU' || newVariants.has(row.id)) addedIds.add(row.id)
+    }
+  }
+  return { catalog, addedIds }
+}
+
+export function paletteFor (catalog: CatalogFamily[]) {
+  const variants = catalog.find(family => family.url.endsWith('/products/snapspeed-pla-filament'))?.variants || []
+  return variants
+    .filter(([, , hex]) => hex).map(([id, name, hex]) => ({ id, name, hex }))
+}
+export const snapSpeedPalette = paletteFor(snapmakerCatalog)

@@ -66,7 +66,7 @@ import { u1t } from '@/plugins/i18n'
 import Vue from 'vue'
 import U1SettingsContent from './U1SettingsContent.vue'
 import { Component, Prop } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 
 interface ExportFile { format: string; version: number; createdAt: string; data: unknown }
 type Summary = Record<string, number>

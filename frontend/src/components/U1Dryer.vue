@@ -22,11 +22,12 @@
         <p v-if="state && !state.alexaAvailable">{{ $u1t("Для озвучивания подключите Amazon и включите уведомления на проверенном устройстве в «Настройках дополнения → Alexa».") }}</p>
         <v-btn small outlined :disabled="busy || active" @click="saveProfile">{{ $u1t("Сохранить параметры") }} {{ colorId ? $u1t("филамента") : $u1t("материала") }}</v-btn>
         <p class="mt-3">{{ $u1t("Разместите катушку без контакта с горячим столом на термостойкой подставке, вне зоны головок. Проверьте термостойкость пластиковой/бумажной тары и указания производителя. Не выполняйте перемещения и калибровку с катушкой внутри. Для удаления влаги нужен подходящий путь вентиляции.") }}</p>
-        <v-checkbox v-model="confirmed" :label="$u1t('Размещение, термостойкость катушки и свободная зона проверены. Разрешаю нагрев только стола.')" />
+        <v-alert v-if="state && !canHeat" type="warning" dense>{{ unavailableReason }}</v-alert>
+        <v-checkbox v-model="confirmed" :disabled="!canHeat" :label="$u1t('Размещение, термостойкость катушки и свободная зона проверены. Разрешаю нагрев только стола.')" />
         <div class="dryer-actions">
-          <v-btn color="primary" :disabled="busy || active || !confirmed || !state" :loading="busy" @click="action('start')">{{ $u1t("Начать сушку") }}</v-btn>
+          <v-btn color="primary" :disabled="busy || active || !confirmed || !canHeat" :loading="busy" @click="action('start')">{{ $u1t("Начать сушку") }}</v-btn>
           <v-btn v-if="state && ['heating','running'].includes(state.state)" outlined :disabled="busy" @click="action('pause')">{{ $u1t("Пауза · выключить нагрев") }}</v-btn>
-          <v-btn v-if="state?.state === 'paused'" color="primary" outlined :disabled="busy || !confirmed" @click="action('resume')">{{ $u1t("Продолжить") }}</v-btn>
+          <v-btn v-if="state?.state === 'paused'" color="primary" outlined :disabled="busy || !confirmed || !canHeat" @click="action('resume')">{{ $u1t("Продолжить") }}</v-btn>
           <v-btn v-if="active" color="error" outlined :disabled="busy" @click="action('cancel')">{{ $u1t("Отменить · выключить нагрев") }}</v-btn>
         </div>
         <p class="mt-3">{{ $u1t(mode === 'chamber' ? "Таймер идёт при нагретой камере; жёсткий предел всей сессии — 8 часов, включая ожидания. При пороге камеры, ошибке, пропавшем датчике или связи со службой нагрев отключается. Продолжение только вручную после охлаждения камеры ниже порога на 3 °C. После перезапуска сушка не возобновляется. Закрытие окна не останавливает сушку." : "Таймер идёт при нагретом столе; жёсткий предел всей сессии — 8 часов, включая ожидания. При пороге камеры, ошибке, пропавшем датчике или связи со службой нагрев отключается. Продолжение только вручную после охлаждения камеры ниже порога на 3 °C. После перезапуска сушка не возобновляется. Закрытие окна не останавливает сушку.") }}</p>
@@ -38,14 +39,16 @@
 </div>
 </template>
 <script lang="ts">
+import { moduleLabels } from '@/utils/u1Modules'
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { readU1Item, u1DataRequest } from '@/utils/u1DataClient'
+import { readU1Item, u1DataRequest } from '@/utils/u1PrinterApi'
 interface Preset { mode?: 'bed' | 'chamber'; chamberTarget?: number; temperature: number; seconds: number; limit: number }
 interface Profiles { revision: string; entries: Record<string, Preset> }
-interface State { state: string; message: string; remaining: number; bedTemperature: number | null; chamberTemperature: number | null; alexaNotifications: boolean; alexaAvailable: boolean }
+interface State { available?: boolean; commandVersion?: number; state: string; message: string; remaining: number; bedTemperature: number | null; chamberTemperature: number | null; alexaNotifications: boolean; alexaAvailable: boolean }
 interface Color { id: string; name: string; material: string; manufacturer?: string }
 @Component
 export default class U1Dryer extends Vue {
@@ -64,8 +67,15 @@ export default class U1Dryer extends Vue {
   state: State | null = null
   profiles: Profiles = { revision: '', entries: {} }
   colors: Color[] = []
-  timer: number | null = null
+  stopPolling: (() => void) | null = null
   materials = ['PLA', 'PETG', 'TPU', 'ABS', 'ASA', 'PA', 'PC', 'PVA']
+  get canHeat () {
+    return !!this.state && this.state.available === true && (this.state.commandVersion ?? 0) >= (this.mode === 'chamber' ? 3 : 2)
+  }
+  get unavailableReason () {
+    const labels = moduleLabels(this.$i18n.locale)
+    return this.state?.available === false ? labels.dryerUnavailable : labels.incompatible
+  }
   get active () { return !!this.state && ['heating', 'running', 'paused', 'interrupted'].includes(this.state.state) }
   get remaining () { return this.state ? Math.ceil(this.state.remaining / 60) + u1t(" мин") : '—' }
   get key () { return this.colorId ? 'color:' + this.colorId : 'material:' + this.material }
@@ -74,6 +84,8 @@ export default class U1Dryer extends Vue {
   selectMaterial () { this.colorId = null; this.selectColor() }
   selectColor () { const p = this.profiles.entries[this.key]; this.mode = p?.mode ?? 'bed'; this.chamberTarget = p?.chamberTarget ?? 40; this.temperature = p?.temperature ?? 40; this.hours = p ? p.seconds / 3600 : 4; this.limit = p?.limit ?? 60; this.confirmed = false }
   async open () {
+    this.confirmed = false
+    this.state = null
     this.opened = true
     await this.load()
     try { this.profiles = await u1DataRequest<Profiles>('dryer_profiles'); this.colors = (await readU1Item<{entries: Color[]}>('u1_filament_library_v1')).data.result.value.entries; if (!this.active) this.selectColor() } catch (error) { this.error = (error as Error).message }
@@ -84,16 +96,28 @@ export default class U1Dryer extends Vue {
     try { this.profiles = await u1DataRequest<Profiles>('dryer_profile_save', { revision: this.profiles.revision, key: this.key, mode: this.mode, chamberTarget: this.chamberTarget, temperature: this.temperature, seconds: this.hours * 3600, limit: this.limit }); this.error = '' } catch (error) { this.error = (error as Error).message } finally { this.busy = false }
   }
   async action (action: string) {
+    if (['start','resume'].includes(action) && (!this.canHeat || !this.confirmed)) return
     this.busy = true
     try { this.state = await u1DataRequest<State>('dryer_action', { action, confirmed: this.confirmed, mode: this.mode, chamberTarget: this.chamberTarget, temperature: this.temperature, seconds: this.hours * 3600, limit: this.limit }); this.error = ''; this.confirmed = false } catch (error) { this.error = (error as Error).message } finally { this.busy = false }
   }
   async load () {
     if (this.loading || this.busy) return
     this.loading = true
-    try { this.state = await u1DataRequest<State>('dryer_state'); this.error = '' } catch (error) { this.error = (error as Error).message } finally { this.loading = false }
+    try {
+      const current = await u1DataRequest<State>('dryer_state')
+      if (!this.busy) {
+        this.state = current
+        if (!this.canHeat) this.confirmed = false
+        this.error = ''
+      }
+    } catch (error) {
+      this.confirmed = false
+      this.state = null
+      this.error = (error as Error).message
+    } finally { this.loading = false }
   }
-  mounted () { this.timer = window.setInterval(() => { if (this.opened) this.load() }, 5000) }
-  beforeDestroy () { if (this.timer !== null) window.clearInterval(this.timer) }
+  mounted () { this.stopPolling = pollWhileVisible(() => this.load(), 5000, { immediate: false, enabled: () => this.opened }) }
+  beforeDestroy () { this.stopPolling?.() }
 }
 </script>
 <style scoped>.dryer-actions { display:flex;flex-wrap:wrap;gap:8px }</style>

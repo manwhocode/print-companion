@@ -1,3 +1,4 @@
+import { printerStream } from '@/utils/u1Live'
 import Vue from 'vue'
 import type { ActionTree } from 'vuex'
 import { consola } from 'consola'
@@ -46,6 +47,8 @@ export const actions = {
    * Fired when the socket closes.
    */
   async onSocketClose ({ dispatch, commit, state }, event: CloseEvent) {
+    commit('setAcceptNotifications', false)
+    printerStream.reset()
     const retry = state.disconnecting
     const modules = ['server', 'power', 'webcams', 'jobQueue', 'socket', 'wait', 'gcodePreview']
 

@@ -10,12 +10,12 @@ export function tagUrl (preset: NfcPreset, origin: string) {
   // Keep URL NDEF well within NTAG216's 888-byte user memory.
   if (query.toString().length > 650) query.delete('n')
   if (query.toString().length > 650) query.delete('b')
-  return new URL('/u1-filaments-ui/#/u1-filaments?' + query, origin).href
+  return new URL('/print-companion/#/u1-filaments?' + query, origin).href
 }
 export function parseTag (raw: string): NfcPreset {
   const text = raw.trim()
   if (/^u1filament:|^\{/i.test(text)) return parseQr(text)
-  const url = new URL(/^[^\s/]+\/u1-filaments-ui\//i.test(text) ? 'https://' + text : text)
+  const url = new URL(/^[^\s/]+\/(?:u1-filaments-ui|print-companion)\//i.test(text) ? 'https://' + text : text)
   const query = new URLSearchParams(url.hash.split('?')[1] || url.search)
   if (query.get('tag') !== '1') throw new Error('На метке нет данных филамента U1')
   const spoolId = query.get('s')

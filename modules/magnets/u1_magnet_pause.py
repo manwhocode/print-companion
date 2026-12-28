@@ -175,8 +175,6 @@ class MagnetController:
             raise ValueError('Дождитесь завершения штатной операции U1.')
         if stats.get('exception') or self.status('exception_manager').get('exceptions', [True]):
             raise ValueError('Сначала устраните ошибку принтера.')
-        if self.status('purifier').get('power_detected') is not True:
-            raise ValueError('Не подтверждено подключение верхнего кожуха.')
         if not set('xyz').issubset(self.status('toolhead').get('homed_axes', '')):
             raise ValueError('Неизвестны координаты XYZ. Опускание запрещено.')
         if paused and not self.pause.is_paused: raise ValueError('Штатная пауза не подтверждена.')

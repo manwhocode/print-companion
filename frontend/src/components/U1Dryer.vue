@@ -39,6 +39,7 @@
 </div>
 </template>
 <script lang="ts">
+import { coverPower } from '@/utils/u1CoverFans'
 import { moduleLabels } from '@/utils/u1Modules'
 import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
@@ -70,9 +71,10 @@ export default class U1Dryer extends Vue {
   stopPolling: (() => void) | null = null
   materials = ['PLA', 'PETG', 'TPU', 'ABS', 'ASA', 'PA', 'PC', 'PVA']
   get canHeat () {
-    return !!this.state && this.state.available === true && (this.state.commandVersion ?? 0) >= (this.mode === 'chamber' ? 3 : 2)
+    return coverPower.connected && !!this.state && this.state.available === true && (this.state.commandVersion ?? 0) >= (this.mode === 'chamber' ? 3 : 2)
   }
   get unavailableReason () {
+    if (!coverPower.connected) return u1t("Крышка не подключена.")
     const labels = moduleLabels(this.$i18n.locale)
     return this.state?.available === false ? labels.dryerUnavailable : labels.incompatible
   }
@@ -116,7 +118,9 @@ export default class U1Dryer extends Vue {
       this.error = (error as Error).message
     } finally { this.loading = false }
   }
-  mounted () { this.stopPolling = pollWhileVisible(() => this.load(), 5000, { immediate: false, enabled: () => this.opened }) }
+  mounted () {
+    this.$watch(() => coverPower.connected, connected => { if (!connected) this.confirmed = false })
+    this.stopPolling = pollWhileVisible(() => this.load(), 5000, { immediate: false, enabled: () => this.opened }) }
   beforeDestroy () { this.stopPolling?.() }
 }
 </script>

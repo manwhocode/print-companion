@@ -6,7 +6,7 @@ import time
 import uuid
 
 from pc_storage import atomic
-from pc_print_common import digest, numeric
+from pc_print_common import cover_connected, digest, numeric
 from pc_print_control import PrintControl
 
 
@@ -20,7 +20,7 @@ class TimedPause(PrintControl):
             raise ValueError('Сначала отмените сушку.')
         s, identity = self.snapshot()
         token = str(uuid.uuid4())
-        self.plans = {token:{'createdAt':self.clock(),'identity':identity,'minutes':minutes,'filename':s['print_stats']['filename']}}
+        self.plans = {token:{'createdAt':self.clock(),'identity':identity,'cover':cover_connected(s),'minutes':minutes,'filename':s['print_stats']['filename']}}
         return {**self.plans[token], 'token':token, 'alreadyPaused':s['print_stats']['state']=='paused'}
 
     def arm(self, store, payload):
@@ -28,11 +28,11 @@ class TimedPause(PrintControl):
         if not plan or not 0 <= self.clock()-plan['createdAt'] <= 30 or payload.get('confirmed') is not True:
             raise ValueError('Подтверждение истекло. Проверьте таймер заново.')
         s, identity = self.snapshot()
-        if self.active or store.scheduler.active or calibrating(store) or identity != plan['identity']:
+        if self.active or store.scheduler.active or calibrating(store) or identity != plan['identity'] or cover_connected(s) != plan['cover']:
             raise ValueError('Печать или состояние изменились.')
         if self.file.exists(): atomic(self.folder/('before-'+str(uuid.uuid4())+'.json'), self.file.read_bytes())
         self.job = {}
-        self.update(id=str(uuid.uuid4()), identity=identity, filename=plan['filename'], seconds=plan['minutes']*60,
+        self.update(id=str(uuid.uuid4()), identity=identity, cover=plan['cover'], filename=plan['filename'], seconds=plan['minutes']*60,
                     originalBedTarget=s['heater_bed']['target'], originalBedTemperature=s['heater_bed']['temperature'],
                     state='pausing', message='Запрос штатной паузы отправляется один раз.')
         try:
@@ -59,7 +59,7 @@ class TimedPause(PrintControl):
         self.last_poll = mono
         try:
             s, identity = self.snapshot()
-            if identity != self.job['identity']: raise ValueError('Текущее задание изменилось.')
+            if identity != self.job['identity'] or cover_connected(s) != self.job['cover']: raise ValueError('Текущее задание изменилось.')
             paused = s['print_stats']['state']=='paused' and s.get('pause_resume',{}).get('is_paused') is True
             phase = self.job['state']
             if phase == 'checking_resume':

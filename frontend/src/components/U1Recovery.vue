@@ -75,7 +75,6 @@ export default class U1Recovery extends Vue {
     if (this.state?.print_stats?.state === 'paused') reasons.push(u1t("Текущая печать на паузе: это отличается от восстановления после потери питания."))
     if (!Array.isArray(this.state?.exception_manager?.exceptions)) reasons.push(u1t("Не удалось определить активные ошибки."))
     else if (this.state!.exception_manager!.exceptions!.length) reasons.push(u1t("Есть активные сообщения об ошибках U1. Проверьте их на экране принтера."))
-    if (this.state?.purifier?.power_detected !== true) reasons.push(u1t("Подключение верхнего кожуха не подтверждено."))
     return reasons
   }
   async load () {

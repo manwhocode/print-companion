@@ -1,5 +1,7 @@
 """Durable observation checkpoints. Never replay archived motion or fabricate MCU state."""
 import hashlib
+import urllib.parse
+from pc_print_common import print_materials, cover_connected, numeric
 import json
 from pc_json import atomic
 from pathlib import Path
@@ -96,8 +98,8 @@ class Recovery:
         if type(machine.get('main_state')) is bool or machine.get('main_state') not in (0, 'IDLE') or type(machine.get('action_code')) is bool or machine.get('action_code') not in (0, 'IDLE'):
             raise ValueError('U1 не находится в свободном состоянии.')
         errors = s.get('exception_manager', {}).get('exceptions')
-        if not isinstance(errors, list) or errors or s.get('purifier', {}).get('power_detected') is not True:
-            raise ValueError('Проверьте ошибки и подключение верхнего кожуха.')
+        if not isinstance(errors, list) or errors:
+            raise ValueError('Есть активные сообщения об ошибках U1. Проверьте их на экране принтера.')
         for name in ('heater_bed', 'extruder', 'extruder1', 'extruder2', 'extruder3'):
             if s.get(name, {}).get('target') != 0:
                 raise ValueError('Перед подготовкой восстановления выключите текущий нагрев.')
@@ -118,7 +120,14 @@ class Recovery:
         source = source.resolve(strict=True)
         if root not in source.parents or not source.is_file():
             raise ValueError('Исходный G-code не найден в каталоге печати.')
-        h = hashlib.sha256()
+        if not cover_connected(s):
+            name = urllib.parse.quote(str(source.relative_to(root)), safe='')
+            metadata = self.api('/server/files/metadata?filename=' + name)
+            stat = source.stat()
+            if metadata.get('size') != stat.st_size or not numeric(metadata.get('modified')) or abs(metadata['modified'] - stat.st_mtime) > 1:
+                raise ValueError('Метаданные ещё не соответствуют файлу. Дождитесь обработки G-code.')
+            print_materials(s, metadata)
+        h = hashlib.sha256(bytes([cover_connected(s)]))
         with source.open('rb') as stream:
             for chunk in iter(lambda: stream.read(1024 * 1024), b''): h.update(chunk)
         fingerprint = hashlib.sha256(json.dumps({name: hashlib.sha256(data).hexdigest() for name, data in raw.items()}, sort_keys=True).encode() + h.digest()).hexdigest()

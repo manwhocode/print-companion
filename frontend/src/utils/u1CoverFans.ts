@@ -1,5 +1,32 @@
 import { u1t } from '@/plugins/i18n'
-import { printerApi } from './u1PrinterApi'
+import Vue from 'vue'
+import { printerApi, printerStream } from './u1PrinterApi'
+import { pollWhileVisible } from './u1Polling'
+
+export const coverPower = Vue.observable({ connected: false })
+
+export function watchCoverPower () {
+  let revision = 0
+  function update () {
+    const status = printerStream.status
+    coverPower.connected = status.webhooks?.state === 'ready' && status.purifier?.power_detected === true
+    revision++
+  }
+  const unsubscribe = printerStream.subscribe(changes => {
+    if (changes.has('reset') || changes.has('connected') || changes.has('fans') || changes.has('job')) update()
+  })
+  const stop = pollWhileVisible(async () => {
+    if (printerStream.status.purifier) return update()
+    const request = ++revision
+    try {
+      const status = await coverStatus()
+      if (request === revision) coverPower.connected = status.purifier.power_detected === true
+    } catch {
+      if (request === revision) coverPower.connected = false
+    }
+  }, 5000)
+  return () => { revision++; unsubscribe(); stop(); coverPower.connected = false }
+}
 
 export type Fan = 'exhaust' | 'inner'
 type Level = {speed:number; delay:number; speed_threshold:number}
@@ -28,7 +55,7 @@ export async function coverStatus () {
 // Do not change the mode, delay, work counter, minimum fan speed or thermal limits.
 export async function setCoverFan (status:CoverStatus, fan:Fan, percent:number) {
   const p = status.purifier
-  if (!p.power_detected) throw new Error(u1t('Крышка не подключена.'))
+  if (p.power_detected !== true) throw new Error(u1t('Крышка не подключена.'))
   if (!['inner','exhaust'].includes(fan) || !Number.isInteger(percent) || percent<0 || percent>100) {
     throw new Error(u1t('Скорость должна быть от 0 до 100%.'))
   }

@@ -6,7 +6,7 @@ import time
 import uuid
 from pathlib import Path
 from pc_storage import atomic
-from pc_print_common import digest, numeric, native_pause_action
+from pc_print_common import print_materials, cover_connected, digest, numeric, native_pause_action
 
 
 class PrintControl:
@@ -76,11 +76,11 @@ class PrintControl:
         acknowledged=(acknowledge_bed and self.bed_ack_allowed(s)) or (manual and acknowledge_fault and self.pause_fault_ack_allowed(s))
         if safety and (s.get('exception_manager', {}).get('exceptions', [True]) or (stats.get('exception') and not acknowledged)):
             raise ValueError('На принтере есть ошибка. Автоматическое продолжение запрещено.')
-        if safety and s.get('purifier', {}).get('power_detected') is not True:
-            raise ValueError('Подключение верхнего кожуха не подтверждено.')
         if not history or history[0].get('status') != 'in_progress' or history[0].get('filename') != stats.get('filename'):
             raise ValueError('Текущее задание не подтверждено историей печати.')
         row = history[0]
+        if safety and not cover_connected(s) and (not manual or stats['state'] == 'paused'):
+            print_materials(s, row.get('metadata') or {})
         if not row.get('job_id') or not numeric(row.get('start_time'), 1):
             raise ValueError('Не удалось определить экземпляр печати.')
         sd = s.get('virtual_sdcard', {}); position = sd.get('file_position')

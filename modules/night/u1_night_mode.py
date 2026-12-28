@@ -32,6 +32,10 @@ class NightMode:
     def configure(self,payload):
         if payload.get('revision')!=self.data['revision']:raise ValueError('Настройки изменились. Обновите окно.')
         value=validate({k:payload.get(k) for k in ('mode','start','end','zone')})
+        if value['mode'] != 'off':
+            status = self.api(QUERY)['status']
+            if status.get('webhooks', {}).get('state') != 'ready' or status.get('purifier', {}).get('power_detected') is not True:
+                raise ValueError('Крышка не подключена.')
         if self.file.exists():atomic(self.folder/('before-'+str(uuid.uuid4())+'.json'),self.file.read_bytes())
         self.data={**self.data,**value,'revision':str(uuid.uuid4()),'message':'Настройки сохранены; ожидается проверка U1.'};self.save();self.last_poll=0
         return self.state()
@@ -43,7 +47,7 @@ class NightMode:
         return saved and p.get('mode')==1 and p.get('desired_chamber_temp')==saved['desired_chamber_temp'] and p.get('critical_chamber_temp')==saved['critical_chamber_temp'] and p.get('exhaust_fan',{}).get('speed_threshold')==0
     def restore(self,p):
         saved=self.data['saved']
-        if not saved:return
+        if not saved or p.get('power_detected') is not True:return
         if self.owned(p):
             self.command('SET_PURIFIER_MODE MODE=1 DESIRE_TEMP=%g ALARM_TEMP=%g FAN_SPEED=%g DYNAMIC_FAN_CONTROL=1'%(saved['desired_chamber_temp'],saved['critical_chamber_temp'],saved['threshold']))
         # A new native mode/threshold takes priority; never overwrite it.
@@ -57,7 +61,7 @@ class NightMode:
             now=datetime.datetime.now(zone(self.data['zone']));wanted=self.data['mode']=='on' or self.data['mode']=='schedule' and in_window(self.data['start'],self.data['end'],now.hour*60+now.minute)
             if not wanted:
                 self.restore(p);message='Выключен; управление штатное.'
-            elif not p.get('power_detected') or s.get('exception_manager',{}).get('exceptions',[True]) or calibrating(store):
+            elif p.get('power_detected') is not True or s.get('exception_manager',{}).get('exceptions',[True]) or calibrating(store):
                 self.restore(p);message='Ограничен: ошибка, калибровка или крышка не подключена.'
             elif p.get('mode')!=1:
                 self.restore(p);message='Ожидание: в режиме прогрева/горячей камеры и простоя управление полностью штатное.'

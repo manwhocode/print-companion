@@ -17,6 +17,13 @@ class Tests(unittest.TestCase):
   self.calls.append(script);self.p['exhaust_fan']['speed_threshold']=0 if 'FAN_SPEED=0 ' in script else .6
  def configure(self,mode):return self.n.configure({'revision':self.n.data['revision'],'mode':mode,'start':'22:00','end':'07:00','zone':'UTC'})
  def tick(self):self.n.tick(self.store,True)
+ def test_missing_cover_blocks_enable_and_commands(self):
+  self.p['power_detected']=False
+  with self.assertRaises(ValueError):self.configure('on')
+  self.p['power_detected']=True;self.configure('on');self.tick()
+  self.p['power_detected']=False;self.configure('off');self.tick()
+  self.assertEqual(len(self.calls),1)
+  self.p['power_detected']=True;self.tick();self.assertEqual(len(self.calls),2)
  def test_default_off_no_commands(self):self.tick();self.assertEqual(self.calls,[])
  def test_once_cool_mode_and_restore(self):
   self.configure('on');self.tick();self.tick();self.assertEqual(len(self.calls),1);self.assertIn('DYNAMIC_FAN_CONTROL=1',self.calls[0]);self.assertIn('ALARM_TEMP=45',self.calls[0]);self.configure('off');self.tick();self.assertIn('FAN_SPEED=0.6',self.calls[-1]);self.assertIsNone(self.n.data['saved'])

@@ -28,10 +28,20 @@ class RecoveryTests(unittest.TestCase):
         self.store = SimpleNamespace(folder=self.root, require_idle=lambda **kw: None,
                                      scheduler=SimpleNamespace(active=False), timed_pause=SimpleNamespace(active=False))
 
+    def test_open_recovery_for_petg(self):
+        self.valid()
+        self.s['purifier']['power_detected'] = False
+        self.material = 'PETG'
+        self.assertTrue(self.r.prepare(self.store)['token'])
+
     def tearDown(self): self.tmp.cleanup()
 
     def api(self, route, payload=None, **kw):
         if route.startswith('/printer/objects/query'): return {'status': copy.deepcopy(self.s)}
+        if route.startswith('/server/files/metadata?'):
+            st = self.source.stat()
+            return dict(size=st.st_size,modified=st.st_mtime,filament_type=getattr(self,'material','ASA'),
+                        filament_weight=[3],filament_used_mm=[120])
         if route == '/server/files/roots': return [{'name': 'gcodes', 'path': str(self.gcodes)}]
         self.calls.append((route, payload))
         if self.fail_send: raise TimeoutError('No acknowledgement')

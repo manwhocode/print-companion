@@ -11,6 +11,32 @@ def digest(value):
 def numeric(value, low=0, high=1e12):
     return type(value) in (float,int) and math.isfinite(value) and low <= value <= high
 
+def cover_connected(status):
+    return (status.get('purifier') or {}).get('power_detected') is True
+
+
+def print_materials(status, metadata):
+    # Only consumed slots matter. See Snapmaker U1 FAQ, supported filaments.
+    weights = metadata.get('filament_weight') or metadata.get('filament_weights')
+    lengths = metadata.get('filament_used_mm')
+    if not isinstance(weights, list) or not 1 <= len(weights) <= 4 or any(not numeric(v) for v in weights):
+        raise ValueError('Не определён расход до четырёх филаментов.')
+    if not isinstance(lengths, list) or len(lengths) != len(weights) or any(not numeric(v) for v in lengths):
+        raise ValueError('Не определены длины филаментов.')
+    used = [i for i, grams in enumerate(weights) if grams or lengths[i]]
+    if not used or any(weights[i] <= 0 for i in used):
+        raise ValueError('Не определена масса используемого филамента.')
+    types = (metadata.get('filament_type') or '').rstrip('; ').split(';')
+    if not cover_connected(status):
+        if len(types) != len(weights):
+            raise ValueError('Подключение верхнего кожуха не подтверждено.')
+        for slot in used:
+            material = types[slot].strip().upper()
+            if material not in ('PLA', 'PETG', 'TPU', 'PVA', 'PCTG'):
+                raise ValueError('T%d · %s · Подключение верхнего кожуха не подтверждено.' % (slot+1, material[:32] or '?'))
+    return weights, types, used
+
+
 def websocket_client():
     # Probe in the service interpreter, not Moonraker's environment.
     try:

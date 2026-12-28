@@ -1,6 +1,6 @@
 <template>
 <div>
-  <v-btn icon class="cover-fan-button" :aria-label="$u1t('Вентиляторы крышки')" :title="$u1t('Вентиляторы крышки')" @click="open"><v-icon>{{ fanIcon }}</v-icon></v-btn>
+  <v-btn icon class="cover-fan-button" :disabled="!power.connected" :aria-label="$u1t('Вентиляторы крышки')" :title="power.connected ? $u1t('Вентиляторы крышки') : $u1t('Крышка не подключена.')" @click="open"><v-icon>{{ fanIcon }}</v-icon></v-btn>
   <v-dialog v-model="opened" content-class="u1-dialog u1-unified-dialog" max-width="480" scrollable>
     <v-card>
       <u1-dialog-close @close="opened = false" />
@@ -10,11 +10,11 @@
         <p>{{ $u1t("Только вентиляторы верхнего кожуха. Штатные защиты и автоматическое охлаждение сохраняются и могут повысить скорость, в том числе при выборе 0%.") }}</p>
         <p v-if="!cover && !busy && !error" role="status">{{ $u1t("Нет готового соединения с принтером") }}</p>
         <template v-if="cover">
-          <p v-if="!cover.power_detected">{{ $u1t("Крышка не подключена.") }}</p>
+          <p v-if="!power.connected || cover.power_detected !== true">{{ $u1t("Крышка не подключена.") }}</p>
           <div v-for="row in rows" :key="row.key" class="mb-5">
             <strong>{{ row.label }}</strong><span class="float-right">{{ $u1t("Сейчас") }} {{ actual(row.key) }}%</span>
-            <v-slider v-model="values[row.key]" min="0" max="100" step="5" thumb-label :disabled="busy || !cover.power_detected" hide-details />
-            <div class="cover-actions"><v-btn outlined :disabled="busy || !cover.power_detected" @click="apply(row.key, 0)">{{ $u1t("0% · выключить") }}</v-btn><v-btn color="primary" :disabled="busy || !cover.power_detected" :loading="busy" @click="apply(row.key, values[row.key])">{{ $u1t("Применить") }} {{ values[row.key] }}%</v-btn></div>
+            <v-slider v-model="values[row.key]" min="0" max="100" step="5" thumb-label :disabled="busy || !power.connected || cover.power_detected !== true" hide-details />
+            <div class="cover-actions"><v-btn outlined :disabled="busy || !power.connected || cover.power_detected !== true" @click="apply(row.key, 0)">{{ $u1t("0% · выключить") }}</v-btn><v-btn color="primary" :disabled="busy || !power.connected || cover.power_detected !== true" :loading="busy" @click="apply(row.key, values[row.key])">{{ $u1t("Применить") }} {{ values[row.key] }}%</v-btn></div>
           </div>
           <p v-if="cover.inner_fan.delay">{{ $u1t("Задержка отключения внутреннего вентилятора:") }} {{ cover.inner_fan.delay }} {{ $u1t("с.") }}</p>
         </template>
@@ -32,9 +32,10 @@ import { u1t } from '@/plugins/i18n'
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
 import { mdiFan } from '@mdi/js'
-import { coverStatus, setCoverFan, type Fan, type Cover } from '@/utils/u1CoverFans'
+import { coverPower, coverStatus, setCoverFan, type Fan, type Cover } from '@/utils/u1CoverFans'
 @Component
 export default class U1CoverFans extends Vue {
+  power = coverPower
   fanIcon = mdiFan
   opened = false
   busy = false
@@ -81,7 +82,7 @@ export default class U1CoverFans extends Vue {
     return Math.round((this.cover?.[key==='inner'?'inner_fan':'exhaust_fan'].speed ?? 0)*100)
   }
   async open () {
-    if (this.busy) return
+    if (this.busy || !this.power.connected) return
     this.generation++
     this.opened=true
     this.busy=true
@@ -95,7 +96,7 @@ export default class U1CoverFans extends Vue {
     finally { this.busy=false }
   }
   async apply (fan:Fan, percent:number) {
-    if (this.busy || !this.opened) return
+    if (this.busy || !this.opened || !this.power.connected) return
     const generation = ++this.generation
     this.busy=true
     this.error=''

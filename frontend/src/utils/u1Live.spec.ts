@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { displayProgress, PrinterStream, printerStream } from './u1Live'
 import { printerApi, u1DataRequest } from './u1PrinterApi'
-import { coverStatus, setCoverFan } from './u1CoverFans'
+import { coverPower, coverStatus, setCoverFan, watchCoverPower } from './u1CoverFans'
 import U1PrintPlayer from '@/components/U1PrintPlayer.vue'
 
 const mocks = vi.hoisted(() => ({get:vi.fn(), post:vi.fn()}))
@@ -30,6 +30,20 @@ afterEach(() => {
   vi.resetAllMocks()
   vi.unstubAllGlobals()
   vi.useRealTimers()
+})
+
+it('tracks optional cover power across unplug, replug and reconnect', () => {
+  printerStream.start(frame)
+  const stop = watchCoverPower()
+  try {
+    expect(coverPower.connected).toBe(true)
+    printerStream.update({purifier:{power_detected:false}})
+    expect(coverPower.connected).toBe(false)
+    printerStream.update({purifier:{power_detected:true}})
+    expect(coverPower.connected).toBe(true)
+    printerStream.reset()
+    expect(coverPower.connected).toBe(false)
+  } finally { stop() }
 })
 
 it('merges partial frames, preserves stable fields and emits one change set per frame', () => {

@@ -340,6 +340,7 @@
 </template>
 
 <script lang="ts">
+import { watchCoverPower } from '@/utils/u1CoverFans'
 import { printerApi, printerStream, u1DataRequest } from '@/utils/u1PrinterApi'
 import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
@@ -795,6 +796,7 @@ export default class U1Filaments extends Vue {
     try { savedTheme = localStorage.getItem(themeStorageKey) } catch { /* Use the default theme. */ }
     this.applyTheme(savedTheme)
     window.addEventListener('u1-open-gpt', this.openGpt)
+    this.stopCover = watchCoverPower()
     this.stopHeads = printerStream.subscribe(changes => {
       if (changes.has('reset')) {
         this.pending = null
@@ -834,6 +836,7 @@ export default class U1Filaments extends Vue {
   beforeDestroy () {
     window.removeEventListener('u1-open-gpt', this.openGpt)
     this.unloadStopped = true
+    this.stopCover?.()
     this.stopHeads?.()
     document.removeEventListener('visibilitychange', this.updateLiveHeads)
     this.stopUnloadPoll?.()
@@ -865,6 +868,7 @@ export default class U1Filaments extends Vue {
     await this.refresh()
   }
   error (e: unknown) { this.failed = true; this.message = e instanceof Error ? e.message : String(e) }
+  stopCover: (() => void) | null = null
   stopHeads: (() => void) | null = null
   headsDirty = false
   @Watch('busy')

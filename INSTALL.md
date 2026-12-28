@@ -2,7 +2,7 @@
 
 [English](INSTALL.md) · [Русский](INSTALL.ru.md) · [Deutsch](INSTALL.de.md)
 
-[Standalone downloads for 0.2.0-pre.21](https://github.com/manwhocode/print-companion/releases/tag/standalone-v0.2.0-pre.21)
+[Standalone downloads for 0.2.0-pre.22](https://github.com/manwhocode/print-companion/releases/tag/standalone-v0.2.0-pre.22)
 
 Choose **CLI Core** for immediate printing, manual pause, spool inventory, usage and print profiles. Choose **CLI** for the full standalone edition. Install one archive only. In Bespok3d the base selection consists of Print Companion, Inventory, Usage and Print Profiles. Telegram and Alexa share one Node.js runtime. Camera and GPT work without it.
 

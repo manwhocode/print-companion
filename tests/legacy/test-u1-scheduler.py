@@ -67,11 +67,35 @@ class Tests(unittest.TestCase):
  def test_changed_file_blocks(self):self.arm();self.file.write_text('changed');self.due();self.assertEqual(self.calls,[]);self.assertEqual(self.s.job['state'],'blocked')
  def test_changed_spool_blocks(self):self.arm();self.data['u1_spool_inventory_v1']['spools'][0]['grams']=90;self.due();self.assertEqual(self.calls,[])
  def test_completed_other_print_blocks_even_when_idle(self):self.arm();self.last=[{'job_id':'22','start_time':self.now+1}];self.due();self.assertEqual(self.calls,[])
- def test_cover_error_queue_heaters_and_dryer_block(self):
+ def test_open_u1_prints_used_pla_and_ignores_unused_asa(self):
+  self.status['purifier']['power_detected']=False
+  self.meta['filament_type']='PLA;ASA;PLA;PLA'
+  self.status['print_task_config']['filament_type'][1]='ASA'
+  plan=self.s.prepare_start(self.store,self.payload())
+  self.s.start_now(self.store,{'token':plan['token'],'confirmed':True})
+  self.assertEqual(len(self.calls),1)
+ def test_open_u1_schedule_and_change_guard(self):
+  self.status.pop('purifier')
+  self.arm();self.due();self.assertEqual(len(self.calls),1)
+ def test_removed_after_arm_stops_schedule(self):
+  self.arm();self.status['purifier']['power_detected']=False;self.due()
+  self.assertEqual(self.calls,[]);self.assertEqual(self.s.job['state'],'blocked')
+ def test_open_u1_needs_matching_consumption_records(self):
+  self.status.pop('purifier')
+  self.meta.update(filament_type='PLA;ASA',filament_weight=[12],filament_used_mm=[30])
+  with self.assertRaises(ValueError):self.prepare()
+ def test_enclosed_material_requires_cover(self):
+  self.status['purifier']['power_detected']=False
+  self.meta['filament_type']='PLA;ASA;PLA;PLA'
+  self.meta['filament_weight'][1]=1;self.meta['filament_used_mm'][1]=10
+  self.status['print_task_config']['filament_type'][1]='ASA'
+  self.data['u1_spool_inventory_v1']['spools'][1]['material']='ASA'
+  with self.assertRaisesRegex(ValueError,'ASA'):self.prepare()
+  self.assertEqual(self.calls,[])
+ def test_error_queue_heaters_and_dryer_block(self):
   self.arm()
-  for name in ('cover','error','queue','heater','dryer','calibration'):
+  for name in ('error','queue','heater','dryer','calibration'):
    status=copy.deepcopy(self.status)
-   if name=='cover':self.status['purifier']['power_detected']=False
    if name=='error':self.status['exception_manager']['exceptions']=[{'code':1}]
    if name=='queue':self.queue=[{'id':'q'}]
    if name=='heater':self.status['heater_bed']['target']=50

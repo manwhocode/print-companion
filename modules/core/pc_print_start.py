@@ -11,7 +11,7 @@ import uuid
 from pc_storage import atomic
 from pc_filament_checks import QUERY, reason, require_idle
 
-from pc_print_common import digest, numeric, native_start, native_pause_action
+from pc_print_common import print_materials, cover_connected, digest, numeric, native_start, native_pause_action
 
 ACTIVE = {'armed','starting'}
 
@@ -67,7 +67,7 @@ class PrintStart:
         if drying_recorded(store.folder):
             raise ValueError('Активна сушка. Отложенный старт отменён.')
         status=self.api(QUERY+'&heater_bed')['status']
-        require_idle(status,cover=True)
+        require_idle(status)
         if any(status.get(name,{}).get('target',1)!=0 for name in ('extruder','extruder1','extruder2','extruder3','heater_bed')):
             raise ValueError('Есть активный нагрев или сушка. Сначала выключите нагрев.')
         queue=self.api('/server/job_queue/status')
@@ -81,14 +81,9 @@ class PrintStart:
             if file_signature['sha256'] != ready_hash(ready) or mapping != [0,1,2,3]:
                 raise ValueError('Файл или назначение головок изменились. Откройте калибровку заново.')
         if metadata.get('slicer') not in ('SnapmakerOrca','OrcaSlicer'):raise ValueError('Для расписания нужен G-code Snapmaker Orca / OrcaSlicer с метаданными.')
-        weights=metadata.get('filament_weight');lengths=metadata.get('filament_used_mm')
-        if not isinstance(weights,list) or not 1<=len(weights)<=4 or any(not numeric(x) for x in weights):raise ValueError('Не определён расход до четырёх филаментов.')
-        if not isinstance(lengths,list) or len(lengths)!=len(weights) or any(not numeric(x) for x in lengths):raise ValueError('Не определены длины филаментов.')
-        used=[i for i,x in enumerate(weights) if x>0 or lengths[i]>0]
-        if not used or any(weights[i]<=0 for i in used):raise ValueError('Не определена масса используемого филамента.')
+        weights, types, used = print_materials(status, metadata)
         if not isinstance(mapping,list) or len(mapping)!=4 or any(type(x) is not int or x not in range(4) for x in mapping) or len({mapping[i] for i in used})!=len(used):
             raise ValueError('Каждому используемому филаменту назначьте отдельную головку.')
-        types=(metadata.get('filament_type') or '').split(';')
         task=status['print_task_config'];inventory=store.get('b3_print_companion','u1_spool_inventory_v1',{});library=store.get('b3_print_companion','u1_filament_library_v1',{})
         usage=store.get('b3_print_companion','u1_spool_usage_v1',{});spools={s['id']:s for s in inventory.get('spools',[])};presets={p['id']:p for p in library.get('entries',[])}
         rows=[];bindings=[]
@@ -115,7 +110,7 @@ class PrintStart:
         last=self.api('/server/history/list?limit=1')['jobs']
         firmware=self.api('/printer/info').get('software_version')
         if not isinstance(firmware,str) or not firmware:raise ValueError('Не определена версия прошивки U1.')
-        snapshot={'firmware':firmware,'file':file_signature,'bindings':bindings,'individualCalibration':inventory.get('individualCalibration',False),
+        snapshot={'cover':cover_connected(status),'firmware':firmware,'file':file_signature,'bindings':bindings,'individualCalibration':inventory.get('individualCalibration',False),
                   'lastJob':[{k:j.get(k) for k in ('job_id','start_time')} for j in last]}
         return {'fingerprint':digest(snapshot),'rows':rows,'estimated':metadata.get('estimated_time')}
 

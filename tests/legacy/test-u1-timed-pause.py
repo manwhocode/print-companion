@@ -49,6 +49,18 @@ class Tests(unittest.TestCase):
         self.advance(2); self.assertEqual(self.timer.job['state'],'resumed')
         self.advance(300); self.assertEqual(self.calls,['pause','resume'])
 
+    def test_open_printer_timer_and_manual_controls(self):
+        self.s['purifier']['power_detected'] = False
+        self.h['metadata'] = dict(filament_type='PLA;ASA;TPU',filament_weights=[0,0,5.7],filament_used_mm=[0,0,1912])
+        self.assertTrue(self.timer.player_state()['canPause'])
+        self.arm();self.advance(61)
+        self.assertEqual(self.calls,['pause','resume'])
+        self.control('pause')
+        self.assertTrue(self.timer.player_state()['canResume'])
+        self.h['metadata']['filament_weights'][1] = 3
+        self.assertFalse(self.timer.player_state()['canResume'])
+        self.assertTrue(self.timer.player_state()['canCancel'])
+
     def test_existing_pause_does_not_pause_again(self):
         self.control('pause'); self.calls=[]; self.arm(); self.assertEqual(self.calls,[])
 

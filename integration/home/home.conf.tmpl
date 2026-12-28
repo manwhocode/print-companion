@@ -1,0 +1,8 @@
+location = / {
+    root $BESPOK3D_PLUGINS/print-companion-home/files;
+    add_header Cache-Control "no-store" always;
+    add_header X-Content-Type-Options nosniff always;
+    if (!-f $BESPOK3D/etc/nginx/locations/print-companion.conf) { rewrite ^ /index.html last; }
+    if (!-f $BESPOK3D_PLUGINS/print-companion/files/ui/index.html) { rewrite ^ /index.html last; }
+    try_files /entry.html /index.html;
+}

@@ -35,3 +35,22 @@ describe('calibration history deletion', () => {
     expect(maintenance.error).toBe('Revision changed')
   })
 })
+
+it('opens both shortcuts independently and clears the previous selection on return', () => {
+  const vm = new Maintenance()
+  vi.spyOn(vm, 'load').mockResolvedValue()
+  const clear = vi.fn()
+  vm.$on('reset-calibrations', clear)
+  vm.open('calibrations')
+  expect(vm.opened && vm.showCalibrations).toBe(true)
+  clear.mockClear()
+  vm.showSection('service')
+  expect(clear).toHaveBeenCalledOnce()
+  expect(vm.showCalibrations).toBe(false)
+  vm.showSection('calibrations')
+  vm.opened = false
+  vm.open()
+  expect(vm.opened).toBe(true)
+  expect(vm.showCalibrations).toBe(false)
+  vm.$destroy()
+})

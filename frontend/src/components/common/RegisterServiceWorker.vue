@@ -55,34 +55,7 @@ export default class RegisterServiceWorker extends Vue {
     this.updateSW && this.updateSW(true)
   }
 
-  async mounted () {
-    // Quick Tunnels cap concurrent requests. Offline precaching can exceed that
-    // cap before live printer data loads; keep it only on the local origin.
-    if (window.location.protocol === 'https:' && /^[a-z0-9-]+\.trycloudflare\.com$/.test(window.location.hostname)) {
-      if ('serviceWorker' in navigator) {
-        try {
-          const scope = new URL('/u1-filaments-ui/', window.location.origin).href
-          for (const registration of await navigator.serviceWorker.getRegistrations()) {
-            if (registration.scope === scope) await registration.unregister()
-          }
-        } catch { consola.debug('[PWA] remote cleanup unavailable') }
-      }
-      return
-    }
-    try {
-      const { registerSW } = await import('virtual:pwa-register')
 
-      this.updateSW = registerSW({
-        immediate: true,
-        onOfflineReady: this.onOfflineReady,
-        onNeedRefresh: this.onNeedRefresh,
-        onRegistered: this.onRegistered,
-        onRegisterError: this.onRegisterError
-      })
-    } catch {
-      consola.error('[PWA] disabled')
-    }
-  }
 }
 </script>
 

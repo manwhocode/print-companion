@@ -8,6 +8,7 @@
       </div>
       <nav :aria-label="$u1t('Ссылки автора')" class="support-socials">
         <v-btn small outlined href="https://www.instagram.com/3dlabstorex/" target="_blank" rel="noopener noreferrer"><v-icon left small>{{ instagramIcon }}</v-icon>Instagram</v-btn>
+        <v-btn small outlined href="https://www.youtube.com/@Snapmaker-U1-Companion" target="_blank" rel="noopener noreferrer"><v-icon left small>{{ youtubeIcon }}</v-icon>YouTube</v-btn>
         <v-btn small outlined href="https://makerworld.com/ru/@user_110109506" target="_blank" rel="noopener noreferrer"><v-icon left small>{{ modelsIcon }}</v-icon>MakerWorld</v-btn>
         <v-btn small outlined href="https://space.snapmaker.com/en/creator/75133?tab=models" target="_blank" rel="noopener noreferrer"><v-icon left small>{{ printerIcon }}</v-icon>Snapmaker Space</v-btn>
       </nav>
@@ -18,12 +19,13 @@
 <script lang="ts">
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { mdiInstagram, mdiCubeOutline, mdiPrinter3dNozzleOutline } from '@mdi/js'
+import { mdiYoutube, mdiInstagram, mdiCubeOutline, mdiPrinter3dNozzleOutline } from '@mdi/js'
 import coffeeButton from '@/assets/buy-me-a-coffee.svg'
 
 @Component
 export default class U1Support extends Vue {
   coffeeButton = coffeeButton
+  youtubeIcon = mdiYoutube
   instagramIcon = mdiInstagram
   modelsIcon = mdiCubeOutline
   printerIcon = mdiPrinter3dNozzleOutline

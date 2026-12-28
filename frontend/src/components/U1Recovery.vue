@@ -44,7 +44,7 @@ import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 interface Checkpoint { id: string; time: number; filename: string; layer: number | null; filePosition: number; endedAs?: string }
 interface Plan { token: string; filename: string }
 interface Status {
@@ -75,7 +75,6 @@ export default class U1Recovery extends Vue {
     if (this.state?.print_stats?.state === 'paused') reasons.push(u1t("Текущая печать на паузе: это отличается от восстановления после потери питания."))
     if (!Array.isArray(this.state?.exception_manager?.exceptions)) reasons.push(u1t("Не удалось определить активные ошибки."))
     else if (this.state!.exception_manager!.exceptions!.length) reasons.push(u1t("Есть активные сообщения об ошибках U1. Проверьте их на экране принтера."))
-    if (this.state?.purifier?.power_detected !== true) reasons.push(u1t("Подключение верхнего кожуха не подтверждено."))
     return reasons
   }
   async load () {

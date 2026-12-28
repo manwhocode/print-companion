@@ -34,6 +34,8 @@ import { ColorSetPlugin } from './plugins/colorSet'
 
 // Main App component
 import App from './App.vue'
+import B3Https from '@/components/B3Https.vue'
+Vue.component('B3Https', B3Https)
 import U1DialogClose from '@/components/U1DialogClose.vue'
 Vue.component('U1DialogClose', U1DialogClose)
 import U1DateField from '@/components/U1DateField.vue'

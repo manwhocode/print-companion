@@ -1,15 +1,25 @@
-# Dependencies and build outputs
-**/node_modules/
-**/dist/
-**/dev-dist/
-**/__pycache__/
+node_modules/
+dist/
+dev-dist/
+__pycache__/
+.mypy_cache/
 *.py[cod]
 *.tsbuildinfo
 *.log
-# Secrets and local/device state
 .env
 .env.*
-!.env.example
+*.key
+/build-*/
+/out/
+/.builder/
+/package.json
+/package-lock.json
+/assets/files/alexa/node
+*.b3
+*.exe
+*.dmg
+*.msi
+*.pem
 **/*-private/
 **/tls/
 **/*-data/
@@ -22,6 +32,7 @@
 *.crt
 *.tar.gz
 *.zip
+!vendor/alexa-runtime.zip
 *.gcode
 *.3mf
 *.stl

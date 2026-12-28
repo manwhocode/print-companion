@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+pid=/run/print-companion-cli.pid
+worker=/usr/lib/print-companion-cli/current/files/start.py
+case "${1:-}" in
+  start)
+    start-stop-daemon -S -q -b -m -p "$pid" -c lava -x /usr/bin/python3 -- -I -B "$worker" ;;
+  stop)
+    if [ -f "$pid" ]; then
+      n=$(cat "$pid")
+      case "$n" in ''|*[!0-9]*) exit 1 ;; esac
+      if [ -d "/proc/$n" ]; then
+        tr '\000' '\n' < "/proc/$n/cmdline" | grep -Fxq "$worker" || exit 1
+        start-stop-daemon -K -q -p "$pid" -x /usr/bin/python3
+        i=0
+        while [ -d "/proc/$n" ]; do
+          i=$((i + 1))
+          [ "$i" -lt 50 ] || exit 1
+          sleep .1
+        done
+      fi
+      rm -f "$pid"
+    fi ;;
+  *) exit 2 ;;
+esac

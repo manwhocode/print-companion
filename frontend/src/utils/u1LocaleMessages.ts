@@ -17,6 +17,8 @@ export function translateU1 (i18n: VueI18n, source: unknown, values: Record<stri
   if (typeof source !== 'string') return source == null ? '' : String(source)
   // Historical native events can contain an English envelope around a Russian reason.
   if (source.startsWith('Magnet pause: ')) return translateU1(i18n, 'Паузы для магнитов') + ': ' + translateU1(i18n, source.slice(14))
+  const cover = source.match(/^(T[1-4] · .{1,32} · )(Подключение верхнего кожуха не подтверждено\.)$/)
+  if (cover) return cover[1] + translateU1(i18n, cover[2])
   const legacyFilament = source.match(/^(T[1-4])(: материал\/цвет файла не совпадает с головкой \d+\.)$/)
   if (legacyFilament) return legacyFilament[1] + translateU1(i18n, legacyFilament[2])
   let key = sourceKeys[source]

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import Vue from 'vue'
 import VueI18n from 'vue-i18n'
 import { translateU1, localizeU1Result, localizeU1AIMessage, localizeU1AIAction } from '@/utils/u1LocaleMessages'
+import keys from '@/locales/u1/keys.json'
 import en from '@/locales/u1/en.json'
 import ru from '@/locales/u1/ru.json'
 import de from '@/locales/u1/de.json'
@@ -79,4 +80,22 @@ describe('independent Print Companion catalogs', () => {
       expect(tokens(en[key]), key).toEqual(tokens(ru[key])); expect(tokens(de[key]), key).toEqual(tokens(ru[key]))
     }
   })
+})
+
+it('includes every temporary flow label in each U1 catalog without fallback', () => {
+  const catalogs = import.meta.glob('../../src/locales/u1/*.json', { eager: true, import: 'default' }) as Record<string, Record<string, string>>
+  const sources = [
+    'Временный лимит',
+    'Задать на одну печать',
+    'Только для текущей или следующей печати в этой вкладке. Профиль катушки не изменится. Включите Turbo отдельно.',
+    'Чтобы изменить лимит, сначала выключите Turbo.',
+    'Проверьте катушку и тип сопла 0,4 мм. Обновите данные принтера.',
+    'Сбросить',
+    'Температура сопла, °C',
+  ] as const
+  const locales = Object.entries(catalogs).filter(([path]) => !path.endsWith('/keys.json'))
+  expect(locales).toHaveLength(21)
+  for (const [path, catalog] of locales) {
+    for (const source of sources) expect(catalog[keys[source]]?.trim(), path + ' ' + source).toBeTruthy()
+  }
 })

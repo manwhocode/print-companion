@@ -21,7 +21,7 @@ import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { Component, Prop } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 interface Plan { token: string; count: number; review: number }
 @Component
 export default class U1LogTools extends Vue {

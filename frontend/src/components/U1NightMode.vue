@@ -4,21 +4,25 @@
   <p>{{ $u1t("Только вентиляторы крышки. Во время печати в штатном режиме охлаждения камеры допускается минимум 0%, но температурная автоматика может повысить скорость. Прогрев и горячая камера остаются под штатным управлением.") }}</p>
   <v-alert v-if="state" dense type="info">{{ state.message }}</v-alert>
   <v-alert v-if="error" dense type="error">{{ error }}</v-alert>
-  <v-select v-model="mode" :items="modes" :label="$u1t('Ночной режим')" dense outlined />
-  <div class="night-times"><v-text-field v-model="start" type="time" :label="$u1t('Начало')" dense outlined /><v-text-field v-model="end" type="time" :label="$u1t('Окончание')" dense outlined /></div>
+  <p v-if="!power.connected" role="status">{{ $u1t("Крышка не подключена.") }}</p>
+  <v-select :disabled="!power.connected" v-model="mode" :items="modes" :label="$u1t('Ночной режим')" dense outlined />
+  <div class="night-times"><v-text-field :disabled="!power.connected" v-model="start" type="time" :label="$u1t('Начало')" dense outlined /><v-text-field :disabled="!power.connected" v-model="end" type="time" :label="$u1t('Окончание')" dense outlined /></div>
   <p>{{ $u1t("Расписание повторяется ежедневно и может пересекать полночь. Часовой пояс:") }} {{ zone }}{{ $u1t(". При окончании возвращается штатный минимум вытяжки; после смены режима камеры приоритет у U1. При простое вентиляторы автоматически не включаются и не выключаются этим дополнением.") }}</p>
-  <v-btn outlined color="primary" :disabled="busy || !state" :loading="busy" @click="save">{{ $u1t("Сохранить ночной режим") }}</v-btn>
+  <v-btn v-if="!power.connected && state && state.mode !== 'off'" outlined :disabled="busy" @click="disable">{{ $u1t("Отключить") }}</v-btn>
+  <v-btn v-else outlined color="primary" :disabled="busy || !state || !power.connected" :loading="busy" @click="save">{{ $u1t("Сохранить ночной режим") }}</v-btn>
 </v-card>
 </template>
 <script lang="ts">
+import { coverPower } from '@/utils/u1CoverFans'
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
+import { u1DataRequest } from '@/utils/u1PrinterApi'
 interface State { revision: string; mode: string; start: string; end: string; zone: string; message: string }
 @Component
 export default class U1NightMode extends Vue {
+  power = coverPower
   state: State | null = null
   mode = 'off'
   start = '22:00'
@@ -27,8 +31,16 @@ export default class U1NightMode extends Vue {
   busy = false
   error = ''
   get modes () { return [{ text: u1t("Выключен"), value: 'off' }, { text: u1t("Включён вручную"), value: 'on' }, { text: u1t("Ежедневно по расписанию"), value: 'schedule' }] }
+  async disable () {
+    if (!this.state || this.busy) return
+    this.mode = 'off'
+    this.start = this.state.start
+    this.end = this.state.end
+    this.zone = this.state.zone
+    await this.save()
+  }
   async save () {
-    if (!this.state) return
+    if (!this.state || (!this.power.connected && this.mode !== 'off')) return
     this.busy = true
     try { this.state = await u1DataRequest<State>('night_configure', { revision: this.state.revision, mode: this.mode, start: this.start, end: this.end, zone: this.zone }); this.error = '' } catch (error) { this.error = (error as Error).message } finally { this.busy = false }
   }

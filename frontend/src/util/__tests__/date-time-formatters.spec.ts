@@ -37,15 +37,15 @@ describe('formatCounterSeconds', () => {
 
 describe('formatDateTime', () => {
   it('Formats as human readable when in future', () => {
-    const dtf = buildTestDateTimeFormatters()
+    timeTravel('2022-11-19 14:32', () => {
+      const dtf = buildTestDateTimeFormatters()
+      const now = Date.now()
+      const oneDay = now + 24 * 60 * 60 * 1000
 
-    const fiveMins = Date.now() + (5 * 60 * 1000)
-
-    expect(dtf.formatRelativeTimeToNow(fiveMins)).toBe('in 5 minutes')
-
-    const oneDay = Date.now() + (24 * 60 * 60 * 1000)
-
-    expect(dtf.formatRelativeTimeToNow(oneDay)).toBe('tomorrow')
+      expect(dtf.formatRelativeTimeToNow(now + 5 * 60 * 1000)).toBe('in 5 minutes')
+      expect(dtf.formatRelativeTimeToNow(oneDay - 1)).toBe('in 24 hours')
+      expect(dtf.formatRelativeTimeToNow(oneDay)).toBe('tomorrow')
+    })
   })
 
   it('Formats as human readable when in past', () => {

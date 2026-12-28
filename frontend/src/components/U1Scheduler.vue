@@ -48,12 +48,12 @@
 </div>
 </template>
 <script lang="ts">
+import { u1DataRequest, printerApi } from '@/utils/u1PrinterApi'
+import { pollWhileVisible } from '@/utils/u1Polling'
 import { u1t } from '@/plugins/i18n'
 
 import Vue from 'vue'
 import { Component } from 'vue-property-decorator'
-import { u1DataRequest } from '@/utils/u1DataClient'
-import { httpClientActions as http } from '@/api/httpClientActions'
 interface Plan {
   id: string; filename: string; startAt: number; finishAt: number; mapping: number[]; mode: string; preparationMinutes: number;
   options: { bed_level: number; flow_calibrate: number };
@@ -83,7 +83,7 @@ export default class U1Scheduler extends Vue {
   job: Job | null = null
   serverNow = 0
   lastNotice = ''
-  timer: number | null = null
+  stopPolling: (() => void) | null = null
   clock: number | null = null
   clearPlan () { this.plan = null; this.consent = false; this.bedClear = false }
   grams (value: number) { return value.toLocaleString(this.$i18n.locale, { maximumFractionDigits: 1 }) }
@@ -93,7 +93,7 @@ export default class U1Scheduler extends Vue {
   async open () {
     this.opened = true
     this.load()
-    try { const response = await http.get<{result: {path: string}[]}>('/server/files/list?root=gcodes'); this.files = response.data.result.filter(item => item.path.toLowerCase().endsWith('.gcode')).map(item => item.path) } catch { this.error = u1t("Не удалось получить список файлов.") }
+    try { this.files = await printerApi.files() } catch { this.error = u1t("Не удалось получить список файлов.") }
   }
   async edit () { if (this.job?.state === 'armed') { await this.cancel(); if (this.job?.state === 'armed') return } if (!this.job?.filename || !this.job.mapping || !this.job.options) return; this.filename = this.job.filename; this.mapping = [...this.job.mapping]; this.mode = 'at'; this.when = ''; this.bedLevel = !!this.job.options.bed_level; this.flowCalibration = !!this.job.options.flow_calibrate; this.clearPlan() }
   async action<T> (operation: string, payload: object) {
@@ -114,7 +114,7 @@ export default class U1Scheduler extends Vue {
       if (['blocked', 'needs_review'].includes(job.state) && this.lastNotice !== job.state + job.updatedAt) { this.lastNotice = job.state + job.updatedAt; this.$store.dispatch('notifications/pushNotification', { type: 'warning', title: u1t("U1: отложенный запуск требует проверки"), description: job.message, snackbar: true, merge: true }) }
     } catch (error) { if (this.opened) this.error = (error as Error).message } finally { this.loading = false }
   }
-  mounted () { this.load(); this.timer = window.setInterval(() => this.load(), 10000); this.clock = window.setInterval(() => { this.serverNow++ }, 1000) }
-  beforeDestroy () { if (this.timer !== null) window.clearInterval(this.timer); if (this.clock !== null) window.clearInterval(this.clock) }
+  mounted () { this.stopPolling = pollWhileVisible(() => this.load(), 10000); this.clock = window.setInterval(() => { this.serverNow++ }, 1000) }
+  beforeDestroy () { this.stopPolling?.(); if (this.clock !== null) window.clearInterval(this.clock) }
 }
 </script>
